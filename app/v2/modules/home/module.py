@@ -20,7 +20,7 @@ class HomeItem(Base):
     __tablename__ = "home_items_v2"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     item_name: Mapped[str] = mapped_column(String(180), nullable=False)
     category: Mapped[str] = mapped_column(String(80), nullable=False, default="")
@@ -82,16 +82,20 @@ def _serialize_expense(item: HomeItemExpense) -> dict:
 
 
 def list_home_item_expenses(db: Session, user: User, item_id: int) -> list[dict]:
-    _require_family(user)
-    item = db.scalar(select(HomeItem).where(
-        HomeItem.id == item_id, HomeItem.family_id == user.family_id,
-        or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
-    ))
+    item_query = select(HomeItem).where(HomeItem.id == item_id, HomeItem.family_id == user.family_id)
+    if user.family_id is None:
+        item_query = item_query.where(HomeItem.owner_id == user.id)
+    else:
+        item_query = item_query.where(or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id))
+    item = db.scalar(item_query)
     if item is None:
         raise HTTPException(status_code=404, detail="Вещь не найдена")
-    rows = db.scalars(select(HomeItemExpense).where(
+    expense_query = select(HomeItemExpense).where(
         HomeItemExpense.item_id == item_id, HomeItemExpense.family_id == user.family_id,
-    ).order_by(HomeItemExpense.occurred_on.desc(), HomeItemExpense.id.desc())).all()
+    )
+    if user.family_id is None:
+        expense_query = expense_query.where(HomeItemExpense.owner_id == user.id)
+    rows = db.scalars(expense_query.order_by(HomeItemExpense.occurred_on.desc(), HomeItemExpense.id.desc())).all()
     return [_serialize_expense(row) for row in rows]
 
 
@@ -210,12 +214,15 @@ def _serialize(item: HomeItem, user_id: int) -> dict:
 
 def list_home_items(db: Session, user: User, search: str = "", category: str = "",
                     room: str = "", shared: bool | None = None) -> list[dict]:
-    if not user.family_id:
-        return []
-    query = select(HomeItem).where(
-        HomeItem.family_id == user.family_id,
-        or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
-    )
+    if user.family_id is None:
+        query = select(HomeItem).where(
+            HomeItem.family_id.is_(None), HomeItem.owner_id == user.id,
+        )
+    else:
+        query = select(HomeItem).where(
+            HomeItem.family_id == user.family_id,
+            or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
+        )
     query = query.order_by(HomeItem.room.asc(), HomeItem.item_name.asc(), HomeItem.id.asc())
     term, category_term, room_term = search.strip().casefold(), category.strip().casefold(), room.strip().casefold()
     rows = db.scalars(query).all()
@@ -257,14 +264,11 @@ def list_home_reminders(
     return sorted(reminders, key=lambda row: (row["date"], row["item_name"]))
 
 
-def _require_family(user: User) -> None:
-    if not user.family_id:
-        raise HTTPException(status_code=409, detail="Сначала создайте семью или присоединитесь к ней")
-
-
 def _editable(db: Session, user: User, item_id: int) -> HomeItem:
-    _require_family(user)
-    item = db.scalar(select(HomeItem).where(HomeItem.id == item_id, HomeItem.family_id == user.family_id))
+    query = select(HomeItem).where(HomeItem.id == item_id, HomeItem.family_id == user.family_id)
+    if user.family_id is None:
+        query = query.where(HomeItem.owner_id == user.id)
+    item = db.scalar(query)
     if item is None:
         raise HTTPException(status_code=404, detail="Вещь не найдена")
     if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
@@ -308,7 +312,6 @@ def build_home_router(session_dependency):
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_item(payload: HomeItemPayload, _csrf: Annotated[None, Depends(require_csrf)],
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        _require_family(user)
         item = HomeItem(family_id=user.family_id, owner_id=user.id, **payload.model_dump())
         return _save(db, item, user)
 
@@ -349,11 +352,12 @@ def build_home_router(session_dependency):
     def post_item_expense(item_id: int, payload: HomeItemExpensePayload,
                           _csrf: Annotated[None, Depends(require_csrf)],
                           user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        _require_family(user)
-        item = db.scalar(select(HomeItem).where(
-            HomeItem.id == item_id, HomeItem.family_id == user.family_id,
-            or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
-        ))
+        item_query = select(HomeItem).where(HomeItem.id == item_id, HomeItem.family_id == user.family_id)
+        if user.family_id is None:
+            item_query = item_query.where(HomeItem.owner_id == user.id)
+        else:
+            item_query = item_query.where(or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id))
+        item = db.scalar(item_query)
         if item is None:
             raise HTTPException(status_code=404, detail="Вещь не найдена")
         expense = HomeItemExpense(
@@ -371,11 +375,13 @@ def build_home_router(session_dependency):
     def delete_item_expense(item_id: int, expense_id: int,
                             _csrf: Annotated[None, Depends(require_csrf)],
                             user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        _require_family(user)
-        expense = db.scalar(select(HomeItemExpense).where(
+        expense_query = select(HomeItemExpense).where(
             HomeItemExpense.id == expense_id, HomeItemExpense.item_id == item_id,
             HomeItemExpense.family_id == user.family_id,
-        ))
+        )
+        if user.family_id is None:
+            expense_query = expense_query.where(HomeItemExpense.owner_id == user.id)
+        expense = db.scalar(expense_query)
         if expense is None:
             raise HTTPException(status_code=404, detail="Расход не найден")
         if expense.owner_id != user.id and not user.is_admin:
