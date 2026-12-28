@@ -133,7 +133,7 @@ def run_browser_checks(base_url: str) -> None:
         # Shopping has explicit list/menu tabs; select Menu before asserting its panel is visible.
         page.locator('[data-shopping-tab="menu"]').click()
         page.locator("#meals-card").wait_for(state="visible")
-        page.locator('[data-shopping-tab="archive"]').click()
+        page.get_by_role("button", name="Рецепты и история").click()
         page.locator("#shopping-recipes-archive").wait_for(state="visible")
         # Verify recipe creation opens, saves, closes, and leaves the rest of the UI interactive.
         recipe_title = "V2 browser smoke recipe"
@@ -585,7 +585,7 @@ def run_browser_checks(base_url: str) -> None:
         # hidden by navigation independently of the ACL.
         page.locator('[data-section-target="shopping"]').click()
         page.locator("#shopping-card").wait_for(state="visible", timeout=10000)
-        page.locator('[data-shopping-tab="archive"]').click()
+        page.get_by_role("button", name="Рецепты и история").click()
         page.locator('[data-section-target="family"]').click()
         page.locator("#storage-card").wait_for(state="visible", timeout=10000)
         for denied_id in (
@@ -598,7 +598,7 @@ def run_browser_checks(base_url: str) -> None:
             )
         # Switching tabs and reloading must not resurrect a denied section.
         page.locator('[data-section-target="shopping"]').click()
-        page.locator('[data-shopping-tab="archive"]').click()
+        page.get_by_role("button", name="Рецепты и история").click()
         page.reload(wait_until="domcontentloaded")
         page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
         assert page.locator("#workspace-switch").input_value() != ""
