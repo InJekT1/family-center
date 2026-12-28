@@ -5,7 +5,7 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.v2.core.database import Base
-from app.v2.modules.family.models import Family
+from app.v2.modules.family.models import Family, WorkspaceAccess
 from app.v2.modules.identity.models import AuthSession, LoginAttempt, User
 from app.v2.modules.tasks.models import Task
 from app.v2.modules.calendar.models import CalendarEvent
@@ -29,7 +29,7 @@ if database_url:
 
 target_metadata = Base.metadata
 MIGRATED_TABLES = {
-    "auth_sessions", "login_attempts", "tasks", "home_item_expenses_v2", "vehicle_maintenance_rules_v2", "calendar_events", "birthdays_v2", "health_records_v2", "home_items_v2", "english_progress_v2",
+    "auth_sessions", "login_attempts", "workspace_access_v2", "tasks", "home_item_expenses_v2", "vehicle_maintenance_rules_v2", "calendar_events", "birthdays_v2", "health_records_v2", "home_items_v2", "english_progress_v2",
     "shopping_items_v2", "shopping_receipts_v2", "shopping_receipt_lines_v2", "shopping_stores_v2", "recipes_v2", "recipe_categories_v2", "weekly_meal_plans_v2", "dated_meal_plans_v2",
     "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
     "finance_accounts_v2", "finance_mandatory_payments_v2", "finance_income_schedules_v2",
