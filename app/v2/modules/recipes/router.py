@@ -1,3 +1,4 @@
+from ...core.workspaces import require_workspace_user
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
@@ -10,7 +11,7 @@ from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest, RecipeCa
 
 def build_recipes_router(session_dependency):
     router = APIRouter(prefix="/api/v2/recipes", tags=["recipes"])
-    current_user = build_current_user_dependency(session_dependency)
+    current_user = require_workspace_user("recipes", session_dependency)
 
     @router.get("")
     def get_recipes(
