@@ -138,6 +138,9 @@ def transfer_general_budget_to_fund(
         "name": destination.name,
         "balance": round(transfer["destination_balance"], 2),
         "general_budget_balance": round(transfer["source_balance"], 2),
+        "source_account_id": transfer["source_account_id"],
+        "destination_account_id": transfer["destination_account_id"],
+        "amount": transfer["amount"],
         "transfer_id": transfer["id"],
     }
 
