@@ -30,7 +30,7 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
     query = db.query(FinanceTransaction)
     if user.family_id:
         query = query.filter(FinanceTransaction.family_id == user.family_id)
-        if not not getattr(user, "workspace_is_guest", False):
+        if getattr(user, "workspace_is_guest", False):
             query = query.filter(FinanceTransaction.is_personal.is_(False))
     else:
         query = query.filter(
@@ -86,7 +86,7 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     query = db.query(FinanceTransaction).filter(FinanceTransaction.id == transaction_id)
     if user.family_id:
         query = query.filter(FinanceTransaction.family_id == user.family_id)
-        if not not getattr(user, "workspace_is_guest", False):
+        if getattr(user, "workspace_is_guest", False):
             query = query.filter(FinanceTransaction.is_personal.is_(False))
     else:
         query = query.filter(
@@ -96,8 +96,8 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     item = query.first()
     if item is None:
         return None
-    if item.user_id != user.id and (item.is_personal or not user.is_admin):
-        raise PermissionError("Изменять операцию может её автор или администратор семьи")
+    if item.user_id != user.id and (item.is_personal or not _can_manage_shared_finance(user)):
+        raise PermissionError("Изменять операцию может её автор или владелец пространства")
     period = None
     if user.family_id:
         period = db.query(FinancePeriod).filter(
@@ -171,7 +171,7 @@ def create_account(db: Session, user: User, payload: FinanceAccountCreate):
 
 
 def create_mandatory(db: Session, user: User, payload: FinanceMandatoryCreate):
-    if not not getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+    if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие обязательные платежи")
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
@@ -392,8 +392,14 @@ def _account_scope(user: User):
         return FinanceAccount.family_id == user.family_id
     return FinanceAccount.family_id.is_(None), FinanceAccount.owner_id == user.id
 
+def _can_manage_shared_finance(user: User) -> bool:
+    if getattr(user, "workspace_is_guest", False):
+        return False
+    return bool(getattr(user, "workspace_is_owner", False) or user.is_admin)
+
+
 def _shared_or_owned_scope(model, user: User):
-    if not not getattr(user, "workspace_is_guest", False):
+    if getattr(user, "workspace_is_guest", False):
         return model.is_shared.is_(True)
     return or_(model.is_shared.is_(True), model.owner_id == user.id)
 
