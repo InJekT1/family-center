@@ -1503,3 +1503,6 @@ html[data-fc-section="shopping"] #family-status-card {
 @media (min-width:721px) { .fc-shopping-tabs { top: 78px; } }
 
 #dated-meal-tools[hidden], .fc-dated-meals-archive[hidden], .fc-shopping-frequent[hidden] { display: none !important; }
+
+#shopping-card #shopping-list .fc-shopping-row { grid-template-columns: 20px minmax(0,1fr) auto auto !important; }
+#shopping-card #shopping-list .fc-shopping-copy { min-width: 0; }
