@@ -1,3 +1,4 @@
+from ...core.workspaces import require_workspace_user
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -12,7 +13,7 @@ from .schemas import EventCreate, EventUpdate, EventBatchComplete, EventBatchDel
 
 def build_calendar_router(session_dependency):
     router = APIRouter(prefix="/api/v2/calendar/events", tags=["calendar"])
-    current_user = build_current_user_dependency(session_dependency)
+    current_user = require_workspace_user("calendar", session_dependency)
 
     @router.get("")
     def get_events(
