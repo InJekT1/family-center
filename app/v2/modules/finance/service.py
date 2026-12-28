@@ -125,7 +125,7 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     if user.family_id:
         family_scope = FinanceTransaction.family_id == user.family_id
         if getattr(user, "workspace_is_guest", False):
-            family_scope = and_(family_scope, FinanceTransaction.is_personal.is_(False))
+            family_scope = and_(family_scope, FinanceTransaction.is_shared.is_(True))
         query = query.filter(or_(family_scope, personal_scope))
     else:
         query = query.filter(personal_scope)
@@ -238,7 +238,27 @@ def create_mandatory(db: Session, user: User, payload: FinanceMandatoryCreate):
 
 
 def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
-    if not user.family_id or not user.is_admin:
+    if user.family_id is None:
+        if getattr(user, "workspace_is_guest", False) or not getattr(user, "workspace_is_owner", False):
+            raise PermissionError("Настраивать даты поступлений может владелец личного пространства")
+        if any(item.user_id != user.id for item in payload.income_dates):
+            raise ValueError("В личном пространстве можно настроить поступления только своего пользователя")
+        owner_id = workspace_owner_id(user)
+        db.query(FinanceIncomeSchedule).filter(
+            FinanceIncomeSchedule.family_id.is_(None),
+            FinanceIncomeSchedule.workspace_owner_id == owner_id,
+        ).delete(synchronize_session=False)
+        latest_day = None
+        for item in payload.income_dates:
+            db.add(FinanceIncomeSchedule(
+                family_id=None, workspace_owner_id=owner_id, user_id=user.id,
+                day_of_month=item.day_of_month, title=item.title.strip() or "Поступление",
+            ))
+            latest_day = max(latest_day or 0, item.day_of_month)
+        user.salary_day = latest_day
+        db.commit()
+        return cycle_summary(db, user)
+    if not user.is_admin:
         raise PermissionError("Настраивать даты поступлений может администратор семьи")
     members = {member.id: member for member in db.query(User).filter(User.family_id == user.family_id).all()}
     if any(item.user_id not in members for item in payload.income_dates):
@@ -263,6 +283,35 @@ def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
 
 
 def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
+    if user.family_id is None:
+        owner_id = workspace_owner_id(user)
+        member = db.get(User, owner_id)
+        schedules = db.query(FinanceIncomeSchedule).filter(
+            FinanceIncomeSchedule.family_id.is_(None),
+            FinanceIncomeSchedule.workspace_owner_id == owner_id,
+        ).order_by(FinanceIncomeSchedule.day_of_month, FinanceIncomeSchedule.user_id).all()
+        income_dates = [{
+            "id": item.id, "user_id": owner_id,
+            "display_name": (member.display_name if member else None) or (member.username if member else "Владелец"),
+            "day_of_month": item.day_of_month, "title": item.title,
+        } for item in schedules]
+        if not income_dates and member is not None and member.salary_day:
+            income_dates.append({
+                "id": None, "user_id": owner_id,
+                "display_name": member.display_name or member.username,
+                "day_of_month": member.salary_day, "title": "Основное поступление",
+            })
+        return {
+            "close_day": 9,
+            "contributors": [{
+                "user_id": owner_id,
+                "display_name": (member.display_name if member else None) or (member.username if member else "Владелец"),
+                "income_dates": [{"id": item["id"], "day_of_month": item["day_of_month"], "title": item["title"]}
+                                 for item in income_dates],
+            }],
+            "income_dates": income_dates,
+            "period": serialize_period(get_or_create_user_period(db, user, timezone_name=timezone_name)),
+        }
     members = db.query(User).filter(User.family_id == user.family_id).order_by(User.display_name).all()
     schedules = db.query(FinanceIncomeSchedule).filter(
         FinanceIncomeSchedule.family_id == user.family_id
@@ -326,13 +375,7 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
             )
         result["period"] = None
         return result
-    query = db.query(FinanceTransaction).filter(
-        FinanceTransaction.family_id == user.family_id,
-        FinanceTransaction.is_archived.is_(False),
-    )
-    if period_id is not None:
-        query = query.filter(FinanceTransaction.period_id == period_id)
-    rows = query.order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
+    rows = list_transactions(db, user, period_id)
     visible = [row for row in rows if not row.is_personal or (
         not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
     )]
@@ -377,18 +420,12 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
         ).order_by(FinancePeriod.end_date.desc()).first()
         if previous_period is not None:
             previous_start, previous_end = previous_period.start_date, previous_period.end_date
-            previous_rows = db.query(FinanceTransaction).filter(
-                FinanceTransaction.family_id == user.family_id,
-                FinanceTransaction.period_id == previous_period.id,
-                FinanceTransaction.is_archived.is_(False),
-            ).all()
+            previous_rows = list_transactions(db, user, previous_period.id)
         else:
-            previous_rows = db.query(FinanceTransaction).filter(
-                FinanceTransaction.family_id == user.family_id,
-                FinanceTransaction.is_archived.is_(False),
-                FinanceTransaction.occurred_at >= datetime.combine(previous_start, datetime.min.time()),
-                FinanceTransaction.occurred_at < datetime.combine(period.start_date, datetime.min.time()),
-            ).all()
+            previous_rows = [
+                row for row in list_transactions(db, user)
+                if previous_start <= row.occurred_at.date() < period.start_date
+            ]
         previous_visible = [row for row in previous_rows if not row.is_personal or (
             not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
         )]
@@ -417,14 +454,22 @@ def serialize_period(period: FinancePeriod):
 
 
 def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
-    if not user.family_id or not user.is_admin:
-        raise PermissionError("Закрывать и открывать финансовый период может администратор семьи")
-    period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
+    if user.family_id is None:
+        if getattr(user, "workspace_is_guest", False) or not getattr(user, "workspace_is_owner", False):
+            raise PermissionError("Закрывать личный финансовый период может только владелец пространства")
+        period = get_or_create_user_period(db, user, timezone_name=timezone_name)
+    else:
+        if not user.is_admin:
+            raise PermissionError("Закрывать финансовый период может администратор семьи")
+        period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
     if period.status == "closed":
         raise ValueError("Период уже закрыт")
     transactions = list_transactions(db, user, period.id)
-    shared = [item for item in transactions if not item.is_personal]
-    members = {member.id: member.display_name for member in db.query(User).filter(User.family_id == user.family_id).all()}
+    shared = transactions if user.family_id is None else [item for item in transactions if not item.is_personal]
+    members = (
+        {member.id: member.display_name for member in db.query(User).filter(User.family_id == user.family_id).all()}
+        if user.family_id is not None else {user.id: user.display_name or user.username}
+    )
     category_totals = {}
     income_by_member = {}
     for item in shared:
@@ -453,15 +498,15 @@ def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
 
 
 def reopen_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
-    if not user.family_id:
-        raise ValueError("Пользователь не состоит в семье")
-    if not user.is_admin:
-        raise PermissionError("Открывать финансовый период может администратор семьи")
-    # Reopening is limited to the currently active calendar cycle. Selecting the
-    # latest closed row could silently reopen an unrelated historical period.
-    period = get_or_create_current_period(
-        db, user.family_id, timezone_name=timezone_name
-    )
+    if user.family_id is None:
+        if getattr(user, "workspace_is_guest", False) or not getattr(user, "workspace_is_owner", False):
+            raise PermissionError("Открывать личный финансовый период может только владелец пространства")
+        period = get_or_create_user_period(db, user, timezone_name=timezone_name)
+    else:
+        if not user.is_admin:
+            raise PermissionError("Открывать финансовый период может администратор семьи")
+        # Reopening is limited to the currently active calendar cycle.
+        period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
     if period.status != "closed":
         raise LookupError("Текущий финансовый период не закрыт")
     period.status = "open"
@@ -473,9 +518,11 @@ def reopen_period(db: Session, user: User, timezone_name: str = "Europe/Moscow")
 
 
 def _account_scope(user: User):
-    if user.family_id:
-        return FinanceAccount.family_id == user.family_id
-    return FinanceAccount.family_id.is_(None), FinanceAccount.owner_id == user.id
+    personal = personal_workspace_scope(
+        FinanceAccount, user,
+        shared_only=bool(getattr(user, "workspace_is_guest", False)),
+    )
+    return personal if user.family_id is None else or_(FinanceAccount.family_id == user.family_id, personal)
 
 def _can_manage_shared_finance(user: User) -> bool:
     if getattr(user, "workspace_is_guest", False):
@@ -850,7 +897,10 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
 
 
 def list_account_entries(db: Session, user: User, account_id: int):
-    scope = FinanceAccount.family_id == user.family_id if user.family_id else FinanceAccount.family_id.is_(None)
+    personal_scope = personal_workspace_scope(
+        FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+    )
+    scope = personal_scope if user.family_id is None else or_(FinanceAccount.family_id == user.family_id, personal_scope)
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
