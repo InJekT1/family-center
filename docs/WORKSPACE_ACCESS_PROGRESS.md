@@ -76,7 +76,7 @@ Status legend:
 - [x] Follow-up CI run `52251276697` also completed successfully after recipe-category ownership hardening.
 - [x] Session TTL configuration is clamped to 30–90 days.
 - [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
-- [~] Add regression coverage for renewal edge cases, revoked sessions, and cookie expiry synchronization.
+- [x] Add regression coverage for renewal inside the 7-day window, no renewal outside it, stable session identity, DB expiry extension, revoked/expired sessions, and synchronized CSRF cookie lifetime.
 - [~] Migration upgrade rehearsal is included in CI; full downgrade rehearsal with representative personal and shared data remains outstanding.
 - [ ] Run a complete no-family account journey through all modules.
 - [ ] Run owner + guest multi-account end-to-end scenarios for each permission combination.
