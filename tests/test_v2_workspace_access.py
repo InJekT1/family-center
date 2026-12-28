@@ -402,6 +402,21 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             self.assertEqual(item.status_code, 201, item.text)
             self.assertEqual(task.json()["created_by_name"], "Гость")
             self.assertEqual(item.json()["created_by_name"], "Гость")
+            marked = guest.patch(
+                f"/api/v2/shopping/items/{item.json()['id']}",
+                headers={"x-csrf-token": guest_csrf, **selected},
+                json={"is_purchased": True},
+            )
+            self.assertEqual(marked.status_code, 200, marked.text)
+            receipt = guest.post("/api/v2/shopping/items/checkout", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={
+                "store_name": "Магазин гостя", "receipt_total": 75,
+                "add_to_budget": False, "item_ids": [item.json()["id"]],
+            })
+            self.assertEqual(receipt.status_code, 201, receipt.text)
+            self.assertEqual(receipt.json()["paid_by_name"], "Гость")
+            receipt_id = receipt.json()["id"]
         finally:
             guest.close()
 
@@ -423,6 +438,13 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         self.assertEqual(saved_task["created_by_name"], "Гость")
         self.assertEqual(saved_item["created_by"], 102)
         self.assertEqual(saved_item["created_by_name"], "Гость")
+        receipts = self.client.get("/api/v2/shopping/items/receipts")
+        self.assertEqual(receipts.status_code, 200, receipts.text)
+        saved_receipt = next(row for row in receipts.json()["items"] if row["id"] == receipt_id)
+        self.assertEqual(saved_receipt["paid_by_user_id"], 102)
+        self.assertEqual(saved_receipt["paid_by_name"], "Гость")
+        self.assertEqual(saved_receipt["created_by"], 102)
+        self.assertEqual(saved_receipt["created_by_name"], "Гость")
 
     def test_dashboard_snapshot_only_includes_authorized_workspace_modules(self):
         from sqlalchemy.orm import Session
