@@ -395,7 +395,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(summary.json()["taken_count"], 1)
         self.assertEqual(summary.json()["skipped_count"], 1)
         self.assertEqual(summary.json()["adherence_percent"], 50.0)
-        self.assertEqual(self.outsider.get(f"/api/v2/health/medication-courses/{course_id}/adherence").status_code, 409)
+        self.assertEqual(self.outsider.get(f"/api/v2/health/medication-courses/{course_id}/adherence").status_code, 404)
 
 
     def test_medication_dose_rejects_invalid_date_and_unscheduled_slots(self):
