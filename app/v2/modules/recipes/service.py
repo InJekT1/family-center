@@ -165,7 +165,7 @@ def add_recipe_ingredients_to_shopping(
 
 DEFAULT_RECIPE_CATEGORIES = (
     "Завтраки", "Салаты", "Супы", "Горячее", "Гарниры",
-    "Выпечка и десерты", "Напитки", "Заготовки", "Праздничное меню",
+    "Выпечка и десерты", "Напитки", "Заготовки", "Праздничное меню", "Другое",
 )
 
 
@@ -228,6 +228,13 @@ def delete_recipe_category(db: Session, user: User, name: str) -> bool:
         return False
     if len(categories) <= 1:
         raise ValueError("Нельзя удалить последнюю категорию")
+    # Preserve recipe visibility in category filters after removing a category.
+    recipe_scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(
+        Recipe.family_id.is_(None), Recipe.owner_id == user.id
+    )
+    db.query(Recipe).filter(recipe_scope, Recipe.category == name).update(
+        {Recipe.category: "Другое"}, synchronize_session=False
+    )
     db.delete(item)
     db.commit()
     return True
