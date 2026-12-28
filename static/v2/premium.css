@@ -1454,3 +1454,20 @@ html[data-fc-section="shopping"] #family-status-card {
 .fc-shopping-fund.is-empty .fc-shopping-fund-limit { color: var(--fc-red); }
 .fc-shopping-fund .fc-small-button { min-height: 34px; padding: 0 10px; font-size: 11px; }
 @media (max-width: 380px) { .fc-shopping-fund { padding: 10px; } .fc-shopping-fund-balance { font-size: 19px; } }
+
+/* Recipe preparation, category selector, and compact dialog controls */
+.fc-recipe-category-row { display:flex; align-items:center; gap:8px; }
+.fc-recipe-category-row select { flex:1; min-width:0; }
+.fc-recipe-steps-editor { display:grid; gap:10px; }
+.fc-recipe-steps-editor label { display:grid; grid-template-columns:1fr auto; gap:6px 8px; align-items:center; }
+.fc-recipe-steps-editor label textarea { grid-column:1 / -1; width:100%; }
+.fc-recipe-step-remove { grid-column:2; grid-row:1; padding:4px 8px; }
+.fc-recipe-steps-view { display:grid; gap:8px; }
+.fc-recipe-step-card { display:grid; grid-template-columns:1fr auto; gap:6px 10px; width:100%; text-align:left; border:1px solid var(--fc-border); border-radius:14px; padding:12px 14px; color:var(--fc-text); background:var(--fc-surface-raised); }
+.fc-recipe-step-card strong { font-size:.88rem; color:var(--fc-accent); }
+.fc-recipe-step-card span:not(.fc-recipe-step-check) { grid-column:1; white-space:pre-wrap; }
+.fc-recipe-step-check { grid-column:2; grid-row:1 / span 2; align-self:center; font-size:1.25rem; color:var(--fc-green); }
+.fc-recipe-step-card.is-done { opacity:.55; background:var(--fc-surface-soft); }
+.fc-recipe-step-card.is-done strong { text-decoration:line-through; }
+.fc-shopping-dialog input[type="checkbox"] { width:20px; height:20px; flex-shrink:0; }
+.fc-recipe-category-row button { flex-shrink:0; min-width:38px; }
