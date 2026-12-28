@@ -616,6 +616,7 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
         FinanceAccount.id == account_id,
         scope,
         FinanceAccount.is_active.is_(True),
+        _shared_or_owned_scope(FinanceAccount, user) if user.family_id else (FinanceAccount.owner_id == user.id),
     ]
     if not user.family_id:
         conditions.append(FinanceAccount.owner_id == user.id)
@@ -873,7 +874,9 @@ def monthly_trend(db: Session, user: User, months: int = 12,
         FinanceTransaction.occurred_at >= datetime.combine(first_month, datetime.min.time()),
         FinanceTransaction.occurred_at < datetime.combine(after_last, datetime.min.time()),
     ).order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
-    visible = [row for row in rows if not row.is_personal or row.user_id == user.id]
+    visible = [row for row in rows if not row.is_personal or (
+        getattr(user, "workspace_is_owner", True) and row.user_id == user.id
+    )]
     buckets = {}
     cursor = first_month
     for _ in range(months):
@@ -916,8 +919,7 @@ def list_mandatory_runs(db: Session, user: User, period_id: int | None = None):
         FinanceMandatoryPaymentRun.family_id == user.family_id,
         FinanceMandatoryPayment.family_id == user.family_id,
         FinanceMandatoryPayment.is_active.is_(True),
-        ((FinanceMandatoryPayment.is_shared.is_(True)) |
-         (FinanceMandatoryPayment.owner_id == user.id)),
+        _shared_or_owned_scope(FinanceMandatoryPayment, user),
     )
     if period_id is not None:
         query = query.filter(FinanceMandatoryPaymentRun.period_id == period_id)
