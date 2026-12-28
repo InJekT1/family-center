@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0037_personal_calendar_events"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0038_personal_home_items"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -58,6 +58,10 @@ class V2MigrationTests(unittest.TestCase):
             self.assertIn("close_snapshot_json", finance_period_columns)
             home_columns = {column["name"] for column in inspect(engine).get_columns("home_items_v2")}
             self.assertTrue({"family_id", "owner_id", "item_name", "category", "room", "storage_location", "brand_model", "serial_number", "purchase_date", "warranty_until", "maintenance_date", "notes", "is_shared"} <= home_columns)
+            home_family_column = next(column for column in inspect(engine).get_columns("home_items_v2") if column["name"] == "family_id")
+            self.assertTrue(home_family_column["nullable"])
+            expense_family_column = next(column for column in inspect(engine).get_columns("home_item_expenses_v2") if column["name"] == "family_id")
+            self.assertTrue(expense_family_column["nullable"])
             growth_columns = {column["name"] for column in inspect(engine).get_columns("child_measurements_v2")}
             self.assertTrue({"family_id", "owner_id", "member_name", "measured_on",
                              "height_cm", "weight_kg", "notes", "is_shared"} <= growth_columns)
