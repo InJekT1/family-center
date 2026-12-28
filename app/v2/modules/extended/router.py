@@ -182,9 +182,9 @@ def _medication_course_scope(user):
 def _can_manage_medication_course(user, course):
     if course.owner_id == user.id:
         return True
-    if hasattr(user, "workspace_is_owner"):
-        return bool(user.workspace_is_owner)
-    return bool(user.is_admin)
+    if getattr(user, "workspace_is_guest", False):
+        return False
+    return bool(getattr(user, "workspace_is_owner", False) or user.is_admin)
 
 
 class VehiclePayload(BaseModel):
