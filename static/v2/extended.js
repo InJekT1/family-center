@@ -363,7 +363,12 @@
         if(!costSummary||Number(activeVehicleId)!==Number(v.id))return;
         const labels={fuel:"Топливо",service:"ТО",repair:"Ремонт",insurance:"Страхование",other:"Прочее"};
         const byType=Object.entries(result.by_type||{}).map(([type,value])=>(labels[type]||type)+": "+Number(value.count||0)+" · "+money(value.amount)).join(" / ");
-        costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы: "+money(result.total_amount)+" · учтено в бюджете: "+money(result.budgeted_amount)+(byType?" · "+byType:"");
+        const serviceRows=vehicleLogs.filter(item=>item.log_type==="service").sort((a,b)=>String(b.event_date||"").localeCompare(String(a.event_date||""))||Number(b.mileage||0)-Number(a.mileage||0));
+        const lastService=serviceRows[0],yearAgo=new Date();yearAgo.setDate(yearAgo.getDate()-365);
+        const serviceSpend=vehicleLogs.filter(item=>["service","repair"].includes(item.log_type)&&String(item.event_date||"")>=yearAgo.toLocaleDateString("sv-SE")).reduce((sum,item)=>sum+Number(item.amount||0),0);
+        const serviceLabel=lastService?"Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км":"Последнее ТО: нет записей";
+        const costPer=result.cost_per_100km==null?"стоимость на 100 км: недостаточно данных":"стоимость на 100 км: "+money(result.cost_per_100km)+" ("+Number(result.mileage_delta_km||0).toLocaleString("ru-RU")+" км)";
+        costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы: "+money(result.total_amount)+" · учтено в бюджете: "+money(result.budgeted_amount)+" · "+serviceLabel+" · ТО и ремонт за 12 месяцев: "+money(serviceSpend)+" · "+costPer+(byType?" · "+byType:"");
       }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
   }
 
