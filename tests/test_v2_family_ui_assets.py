@@ -21,7 +21,7 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         from pathlib import Path
         html = Path("templates/v2/today.html").read_text(encoding="utf-8")
         script = Path("static/v2/today.js").read_text(encoding="utf-8")
-        self.assertGreaterEqual(html.count('data-wake-lock-toggle'), 2)
+        self.assertEqual(html.count('data-wake-lock-toggle'), 1)
         self.assertIn('navigator.wakeLock.request("screen")', script)
         self.assertIn('dialog.addEventListener("cancel"', script)
         self.assertIn('event.target === dialog', script)
