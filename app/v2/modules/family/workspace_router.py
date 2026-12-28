@@ -34,7 +34,7 @@ def build_workspace_router(session_dependency):
         memberships = db.execute(
             select(WorkspaceAccess, User)
             .join(User, User.id == WorkspaceAccess.owner_id)
-            .where(WorkspaceAccess.member_id == user.id, WorkspaceAccess.is_active.is_(True))
+            .where(WorkspaceAccess.member_id == user.id, WorkspaceAccess.is_active.is_(True), User.family_id.is_not(None))
             .order_by(User.display_name, User.username)
         ).all()
         owned = db.execute(
