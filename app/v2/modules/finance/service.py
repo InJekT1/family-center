@@ -65,6 +65,11 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
         family_scope = FinanceTransaction.family_id == user.family_id
         if getattr(user, "workspace_is_guest", False):
             family_scope = and_(family_scope, FinanceTransaction.is_shared.is_(True))
+        else:
+            family_scope = and_(
+                family_scope,
+                or_(FinanceTransaction.is_shared.is_(True), FinanceTransaction.user_id == user.id),
+            )
         query = query.filter(or_(family_scope, personal_scope))
     else:
         query = query.filter(personal_scope)
@@ -126,6 +131,11 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         family_scope = FinanceTransaction.family_id == user.family_id
         if getattr(user, "workspace_is_guest", False):
             family_scope = and_(family_scope, FinanceTransaction.is_shared.is_(True))
+        else:
+            family_scope = and_(
+                family_scope,
+                or_(FinanceTransaction.is_shared.is_(True), FinanceTransaction.user_id == user.id),
+            )
         query = query.filter(or_(family_scope, personal_scope))
     else:
         query = query.filter(personal_scope)
@@ -198,6 +208,11 @@ def archive_transaction(db: Session, user: User, transaction_id: int):
         family_scope = FinanceTransaction.family_id == user.family_id
         if getattr(user, "workspace_is_guest", False):
             family_scope = and_(family_scope, FinanceTransaction.is_shared.is_(True))
+        else:
+            family_scope = and_(
+                family_scope,
+                or_(FinanceTransaction.is_shared.is_(True), FinanceTransaction.user_id == user.id),
+            )
         query = query.filter(or_(family_scope, personal_scope))
     item = query.first()
     if item is None:
