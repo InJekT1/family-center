@@ -2,7 +2,7 @@ import unittest
 
 from sqlalchemy import text
 
-from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceTransaction
+from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceTransaction, FinanceLegacyPeriodSnapshot
 from scripts.finance_migration_audit import audit_materialized_finance
 from scripts.finance_migration_dry_run import build_report
 from scripts.finance_migration_materializer import materialize_finance_report
@@ -24,6 +24,8 @@ class FinanceMigrationAuditTests(unittest.TestCase):
         self.assertEqual(result["provenance"]["status"], "complete")
         family = result["families"][0]
         self.assertEqual(family["counts"]["transactions"], {"expected": 1, "actual": 1})
+        self.assertEqual(family["counts"]["period_close_snapshots"], {"expected": 1, "actual": 1})
+        self.assertEqual(family["legacy_period_snapshots_preserved"], 1)
         self.assertEqual(family["transaction_totals"]["expense"]["amount_sum"], 12.5)
         self.assertEqual(family["period_count"], 1)
         self.assertEqual(family["account_balances"][0]["expected"], 40.0)
@@ -37,6 +39,8 @@ class FinanceMigrationAuditTests(unittest.TestCase):
             tx = connection.execute(FinanceTransaction.__table__.select()).mappings().one()
             self.assertEqual(tx["author_name"], "Legacy Author")
             self.assertTrue(tx["is_archived"])
+            snapshot = connection.execute(FinanceLegacyPeriodSnapshot.__table__.select()).mappings().one()
+            self.assertIn("food_fund_spent", snapshot["snapshot_json"])
 
     def test_audit_detects_changed_transaction_amount_and_account_balance(self):
         with self.engine.begin() as connection:

@@ -15,14 +15,15 @@ DESTINATIONS = {
     "transactions": "finance_transactions_v2",
     "piggy_banks": "finance_accounts_v2",
     "mandatory_payments": "finance_mandatory_payments_v2",
+    "period_close_snapshots": "finance_legacy_period_snapshots_v2",
 }
 
 
 def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[str, Any]:
     """Compare every supported source projection with its mapped staging row.
 
-    Read-only: legacy period-close snapshots are excluded because they are
-    undo payloads, not V2 period history or transaction events.
+    Read-only: archived legacy undo payloads are compared in a dedicated table;
+    active undo snapshots block the dry-run because V2 restore is not implemented.
     """
     if engine.dialect.name != "sqlite":
         raise RuntimeError("finance staging audit is restricted to SQLite")
@@ -70,6 +71,7 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
                 "transactions": family.get("projected_v2_transactions", []),
                 "piggy_banks": family.get("piggy_banks", []),
                 "mandatory_payments": family.get("projected_v2_mandatory_payments", []),
+                "period_close_snapshots": family.get("projected_v2_legacy_period_snapshots", []),
             }
             counts = {kind: {"expected": len(rows), "actual": 0} for kind, rows in projections.items()}
             transaction_totals: dict[str, dict[str, float | int]] = {}
@@ -169,6 +171,18 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
                         for field in ("entry_type", "name", "is_active"):
                             if actual[field] != projection[field]:
                                 issues.append(f"family {family_id}: category {field} mismatch for source #{source_id}")
+                    elif kind == "period_close_snapshots":
+                        from datetime import datetime
+                        expected_created_at = datetime.fromisoformat(projection["created_at_datetime"])
+                        for field, expected in {
+                            "previous_period_label": projection["previous_period_label"],
+                            "next_period_label": projection["next_period_label"],
+                            "snapshot_json": projection["snapshot_json"],
+                            "is_active": projection["is_active"],
+                            "created_at": expected_created_at,
+                        }.items():
+                            if actual[field] != expected:
+                                issues.append(f"family {family_id}: legacy period snapshot {field} mismatch for source #{source_id}")
                     elif kind == "mandatory_payments":
                         for field, expected in {
                             "title": projection["title"], "owner_id": projection["owner_id"],
@@ -228,10 +242,7 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
                 "opening_ledger_entries": {"expected": opening_entries_expected, "actual": opening_entries_actual},
                 "income_schedules_expected": len(expected_schedules),
                 "income_schedules_actual": len(actual_schedules),
-                "legacy_period_snapshots_excluded": sum(
-                    1 for item in family.get("source_identity_manifest", [])
-                    if item.get("source_table") == "period_close_snapshots"
-                ),
+                "legacy_period_snapshots_preserved": counts["period_close_snapshots"]["actual"],
             })
 
     return {

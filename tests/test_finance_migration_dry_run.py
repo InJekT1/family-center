@@ -359,6 +359,8 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         )
         self.assertEqual(manifest_item["source_id"], "8")
         self.assertEqual(len(manifest_item["source_fingerprint"]), 64)
+        self.assertEqual(len(family["projected_v2_legacy_period_snapshots"]), 1)
+        self.assertFalse(family["projected_v2_legacy_period_snapshots"][0]["is_active"])
 
     def test_source_identity_manifest_is_complete_stable_and_fingerprinted(self):
         data = fixture()
@@ -495,19 +497,29 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
         self.assertTrue(any("active-state flag" in reason for reason in reasons))
         self.assertTrue(any("timestamp" in reason for reason in reasons))
 
-    def test_period_snapshot_is_inventoried_but_not_migrated(self):
+    def test_inactive_period_snapshot_is_preserved_for_audit(self):
+        data = fixture()
+        raw_snapshot = '{"family": {"food_fund_spent": 20}}'
+        data["period_close_snapshots"] = [{
+            "id": 7, "family_id": 1, "previous_period": "01.11–30.11",
+            "next_period": "01.12–31.12", "snapshot_json": raw_snapshot,
+            "is_active": False, "created_at": "2026-12-01 10:00:00",
+        }]
+        family = build_report(data)["families"][0]
+        self.assertEqual(family["source_counts"]["period_close_snapshots"], 1)
+        self.assertEqual(family["period_close_snapshots"][0]["payload_top_level_keys"], ["family"])
+        self.assertEqual(family["projected_v2_legacy_period_snapshots"][0]["snapshot_json"], raw_snapshot)
+        self.assertEqual(family["status"], "ready")
+
+    def test_active_period_snapshot_blocks_until_v2_restore_is_supported(self):
         data = fixture()
         data["period_close_snapshots"] = [{
             "id": 7, "family_id": 1, "previous_period": "01.11–30.11",
-            "next_period": "01.12–31.12", "snapshot_json": '{"food_fund_spent": 20}',
+            "next_period": "01.12–31.12", "snapshot_json": "{}",
             "is_active": True, "created_at": "2026-12-01 10:00:00",
         }]
-        report = build_report(data)
-        family = report["families"][0]
-        self.assertEqual(family["source_counts"]["period_close_snapshots"], 1)
-        self.assertEqual(family["period_close_snapshots"][0]["payload_top_level_keys"], ["food_fund_spent"])
-        self.assertTrue(any("semantic review" in warning for warning in family["warnings"]))
-        self.assertFalse(report["migration_performed"])
+        reasons = build_report(data)["families"][0]["blocking_reasons"]
+        self.assertTrue(any("active legacy undo requires a V2 restore workflow" in reason for reason in reasons))
 
     def test_invalid_snapshot_json_blocks_family(self):
         data = fixture()

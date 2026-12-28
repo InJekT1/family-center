@@ -171,6 +171,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             "projected_v2_mandatory_payments": [],
             "mandatory_payment_definitions": 0,
             "period_close_snapshots": [],
+            "projected_v2_legacy_period_snapshots": [],
             "archived_transaction_count": 0,
             "active_transaction_count": 0,
             "salary_contribution_count": 0,
@@ -597,9 +598,10 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             report["blocking_reasons"].append(
                 f"period snapshot {snapshot_id}: malformed or missing active-state flag"
             )
-        if not snapshot.get("created_at"):
+        created_at = _parse_legacy_datetime(snapshot.get("created_at"))
+        if created_at is None:
             report["blocking_reasons"].append(
-                f"period snapshot {snapshot_id}: missing timestamp prevents deterministic ordering"
+                f"period snapshot {snapshot_id}: missing or invalid timestamp prevents deterministic ordering"
             )
         payload = snapshot.get("snapshot_json")
         try:
@@ -609,17 +611,38 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         except (TypeError, ValueError, json.JSONDecodeError) as exc:
             report["blocking_reasons"].append(f"period snapshot {snapshot_id}: invalid JSON payload ({exc})")
             parsed = {}
+        previous_label = snapshot.get("previous_period") or ""
+        next_label = snapshot.get("next_period") or ""
+        if not isinstance(previous_label, str) or len(previous_label) > 80:
+            report["blocking_reasons"].append(f"period snapshot {snapshot_id}: invalid previous-period label")
+            previous_label = str(previous_label)[:80]
+        if not isinstance(next_label, str) or len(next_label) > 80:
+            report["blocking_reasons"].append(f"period snapshot {snapshot_id}: invalid next-period label")
+            next_label = str(next_label)[:80]
+        raw_payload = payload if isinstance(payload, str) else json.dumps(parsed, ensure_ascii=False, separators=(",", ":"))
+        if snapshot_active is True:
+            report["blocking_reasons"].append(
+                f"period snapshot {snapshot_id}: active legacy undo requires a V2 restore workflow; resolve before migration"
+            )
         report["period_close_snapshots"].append({
             "id": snapshot_id,
-            "previous_period": snapshot.get("previous_period") or "",
-            "next_period": snapshot.get("next_period") or "",
+            "previous_period": previous_label,
+            "next_period": next_label,
             "is_active": snapshot_active,
-            "created_at": str(snapshot.get("created_at") or ""),
-            "created_at_present": bool(snapshot.get("created_at")),
+            "created_at": created_at.isoformat() if created_at else "",
+            "created_at_present": created_at is not None,
             "payload_top_level_keys": sorted(str(key) for key in parsed),
         })
+        report["projected_v2_legacy_period_snapshots"].append({
+            "source_id": snapshot_id,
+            "previous_period_label": previous_label,
+            "next_period_label": next_label,
+            "snapshot_json": raw_payload,
+            "is_active": bool(snapshot_active),
+            "created_at_datetime": created_at.isoformat() if created_at else None,
+        })
         report["warnings"].append(
-            f"period snapshot {snapshot_id}: undo snapshot requires semantic review; not mapped to v2 period history"
+            f"period snapshot {snapshot_id}: raw legacy undo payload is retained for audit; automatic V2 restore is not implemented"
         )
 
     for table_name in FINANCE_TABLES[:-1]:
@@ -695,6 +718,7 @@ def reconcile_provenance_manifest(
         "transactions": "finance_transactions_v2",
         "piggy_banks": "finance_accounts_v2",
         "mandatory_payments": "finance_mandatory_payments_v2",
+        "period_close_snapshots": "finance_legacy_period_snapshots_v2",
     }
 
     def valid_fingerprint(value: Any) -> bool:

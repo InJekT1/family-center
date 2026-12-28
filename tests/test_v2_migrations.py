@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0045_finance_account_legacy_metadata"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0046_finance_legacy_period_snapshots"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -34,6 +34,7 @@ class V2MigrationTests(unittest.TestCase):
                 "weekly_meal_plans_v2", "dated_meal_plans_v2", "recipe_categories_v2", "finance_categories_v2",
                 "finance_periods_v2", "finance_transactions_v2", "finance_accounts_v2",
                 "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",
+                "finance_legacy_period_snapshots_v2",
                 "finance_mandatory_payment_runs_v2", "finance_account_transfers_v2",
                 "legacy_record_maps_v2", "workspace_access_v2", "birthdays_v2", "health_records_v2", "home_items_v2", "english_progress_v2", "vehicle_profiles_v2", "vehicle_logs_v2", "family_statuses_v2",
                 "chat_rooms_v2", "chat_messages_v2", "notification_preferences_v2", "vehicle_maintenance_rules_v2",

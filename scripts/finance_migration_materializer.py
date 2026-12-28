@@ -20,20 +20,22 @@ DESTINATION_TABLES = {
     "transactions": "finance_transactions_v2",
     "piggy_banks": "finance_accounts_v2",
     "mandatory_payments": "finance_mandatory_payments_v2",
+    "period_close_snapshots": "finance_legacy_period_snapshots_v2",
 }
 REQUIRED_TABLES = {
     "migration_rehearsal_guard", "legacy_record_maps_v2",
     "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
     "finance_accounts_v2", "finance_account_entries_v2",
     "finance_mandatory_payments_v2", "finance_income_schedules_v2", "families", "users",
+    "finance_legacy_period_snapshots_v2",
 }
 
 
 def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[str, Any]:
     """Materialize representable projections atomically into an explicitly guarded SQLite DB.
 
-    Period-close undo snapshots remain in the legacy source and are deliberately
-    excluded from destination provenance. They are not V2 period history.
+    Inactive legacy undo snapshots are retained verbatim in a dedicated archive table.
+    Active snapshots block materialization until a V2 restore workflow exists.
     """
     if engine.dialect.name != "sqlite":
         raise RuntimeError("finance materialization is restricted to SQLite staging databases")
@@ -379,6 +381,28 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                 ).returning(table.c.id)).scalar_one()
                 add_mapping(manifest_by_key[key], table.name, destination_id)
                 counts["mandatory_payments"] += 1
+
+            for projection in family.get("projected_v2_legacy_period_snapshots", []):
+                key = ("legacy_family_center", "period_close_snapshots", str(projection["source_id"]))
+                expected_created_at = datetime.fromisoformat(projection["created_at_datetime"])
+                expected_values = {
+                    "family_id": family_id,
+                    "previous_period_label": projection["previous_period_label"],
+                    "next_period_label": projection["next_period_label"],
+                    "snapshot_json": projection["snapshot_json"],
+                    "is_active": projection["is_active"],
+                    "created_at": expected_created_at,
+                }
+                if existing_by_key.get(key):
+                    verify_existing_projection(key, "finance_legacy_period_snapshots_v2", expected_values)
+                    skipped_count += 1
+                    continue
+                table = tables["finance_legacy_period_snapshots_v2"]
+                destination_id = connection.execute(table.insert().values(
+                    **expected_values,
+                ).returning(table.c.id)).scalar_one()
+                add_mapping(manifest_by_key[key], table.name, destination_id)
+                counts["period_close_snapshots"] += 1
 
         # Persist provenance in the same transaction as destination rows.
         # Without this insert the report could look complete while every retry

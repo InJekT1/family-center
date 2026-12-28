@@ -9,6 +9,7 @@ from app.v2.modules.finance.models import (
     FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount,
     FinanceMandatoryPayment, FinanceAccountEntry, FinanceAccountTransfer,
     FinanceMandatoryPaymentRun, FinanceIncomeSchedule, LegacyRecordMap,
+    FinanceLegacyPeriodSnapshot,
 )
 from scripts.finance_migration_dry_run import build_report
 from scripts.finance_migration_materializer import materialize_finance_report
@@ -40,6 +41,11 @@ def source_fixture():
             "id": 5, "family_id": 1, "owner_id": 10, "title": "Rent",
             "default_amount": 1000.0, "due_day": 10, "remember_amount": False,
             "is_shared": True, "is_paid_this_month": False,
+        }],
+        "period_close_snapshots": [{
+            "id": 8, "family_id": 1, "previous_period": "2026-01",
+            "next_period": "2026-02", "snapshot_json": '{"family": {"food_fund_spent": 20}}',
+            "is_active": False, "created_at": "2026-02-10 12:00:00",
         }],
     }
 
@@ -87,7 +93,7 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
             self.assertTrue(tx["is_archived"])
         self.assertEqual(result["inserted_counts"], {
             "categories": 1, "transactions": 1, "piggy_banks": 1,
-            "mandatory_payments": 1,
+            "mandatory_payments": 1, "period_close_snapshots": 1,
         })
         self.assertEqual(result["new_period_count"], 1)
         self.assertEqual(result["income_schedules_created"], 2)
@@ -109,14 +115,17 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
             self.assertTrue(account["is_manual_percent"])
             self.assertEqual(account["allowed_users"], "11")
             self.assertEqual(entry["balance_after"], 40.0)
-            self.assertEqual(connection.execute(select(LegacyRecordMap.__table__)).all().__len__(), 4)
+            snapshot = connection.execute(select(FinanceLegacyPeriodSnapshot.__table__)).mappings().one()
+            self.assertEqual(snapshot["snapshot_json"], '{"family": {"food_fund_spent": 20}}')
+            self.assertFalse(snapshot["is_active"])
+            self.assertEqual(connection.execute(select(LegacyRecordMap.__table__)).all().__len__(), 5)
 
     def test_second_run_is_idempotent(self):
         first = materialize_finance_report(self.engine, self.report)
         second = materialize_finance_report(self.engine, self.report)
-        self.assertEqual(first["inserted_provenance_count"], 4)
+        self.assertEqual(first["inserted_provenance_count"], 5)
         self.assertEqual(second["inserted_provenance_count"], 0)
-        self.assertEqual(second["skipped_existing_count"], 4)
+        self.assertEqual(second["skipped_existing_count"], 5)
         self.assertEqual(second["new_period_count"], 0)
 
     def test_retry_rejects_modified_destination_content(self):
@@ -167,7 +176,7 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
                 FinanceCategory.__table__, FinancePeriod.__table__,
                 FinanceTransaction.__table__, FinanceAccount.__table__,
                 FinanceAccountEntry.__table__, FinanceMandatoryPayment.__table__,
-                LegacyRecordMap.__table__,
+                FinanceLegacyPeriodSnapshot.__table__, LegacyRecordMap.__table__,
             ):
                 self.assertEqual(connection.execute(select(table)).all(), [])
 

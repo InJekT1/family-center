@@ -109,3 +109,5 @@ creation time.
 ### Legacy savings-account metadata
 
 V2 finance accounts retain the legacy savings-account fields `sub_tag`, `is_main`, `months_to_goal`, `allocation_percent`, `is_manual_percent`, and the raw `allowed_users` list. The dry-run, staging materializer, and audit compare these values. V2 applies the legacy allow-list semantics at query and mutation time: owner access takes precedence; a non-empty allow-list overrides shared visibility; otherwise shared accounts are visible to family members. The dry-run validates every listed ID belongs to the same family, and the staging materializer verifies those users exist before writing the account.
+
+Inactive legacy period-close undo snapshots are copied verbatim into `finance_legacy_period_snapshots_v2` and reconciled by the migration audit. An active legacy undo snapshot blocks migration because V2's period-close flow does not yet restore the old family, vehicle, account, payment, and transaction state. The original undo payload must not be discarded or misrepresented as V2's period summary.

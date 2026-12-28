@@ -28,6 +28,18 @@ class FinancePeriod(Base):
     __table_args__ = (UniqueConstraint("family_id", "start_date", "end_date", name="uq_finance_period_v2_dates"),)
 
 
+class FinanceLegacyPeriodSnapshot(Base):
+    """Archived legacy undo payload; retained verbatim without implying V2 restore support."""
+    __tablename__ = "finance_legacy_period_snapshots_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    previous_period_label: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    next_period_label: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    snapshot_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class FinanceTransaction(Base):
     __tablename__ = "finance_transactions_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
