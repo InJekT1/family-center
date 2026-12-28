@@ -1,6 +1,6 @@
 """Additional V2 family workflows: vehicle, statuses, chat, notification preferences and medication courses."""
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -12,6 +12,7 @@ from .models import (VehicleProfile, VehicleLog, VehicleMaintenanceRule, Vehicle
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
+from ..family.models import WorkspaceAccess
 from ..finance.models import FinanceTransaction
 from ..finance.schemas import FinanceTransactionCreate
 from ..finance.common import _can_manage_shared_finance
