@@ -13,22 +13,33 @@ from .schemas import DATED_MEAL_TYPES, MEAL_TYPES, MealSlotUpdate
 
 
 def _meal_scope_clause(model, user: User):
-    personal = and_(model.family_id.is_(None), model.user_id == user.id)
+    owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
+    owner_scope = model.workspace_owner_id == owner_id
+    if getattr(user, "workspace_is_guest", False):
+        owner_scope = and_(owner_scope, model.is_shared.is_(True))
+    personal = and_(model.family_id.is_(None), owner_scope)
     if user.family_id is not None:
-        if not getattr(user, "workspace_is_guest", False):
-            return or_(model.family_id == user.family_id, personal)
-        return model.family_id == user.family_id
+        return or_(model.family_id == user.family_id, personal)
     return personal
 
 
 def _meal_write_scope(model, user: User):
+    owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
     if user.family_id is not None:
         return model.family_id == user.family_id
-    return and_(model.family_id.is_(None), model.user_id == user.id)
+    return and_(
+        model.family_id.is_(None),
+        model.workspace_owner_id == owner_id,
+        model.user_id == user.id,
+    )
 
 
 def _new_meal_owner(user: User) -> dict:
-    return {"family_id": user.family_id, "user_id": None if user.family_id is not None else user.id}
+    return {
+        "family_id": user.family_id,
+        "user_id": None if user.family_id is not None else user.id,
+        "workspace_owner_id": int(getattr(user, "workspace_owner_id", user.id) or user.id),
+    }
 
 
 def list_week(db: Session, user: User) -> list[dict]:
