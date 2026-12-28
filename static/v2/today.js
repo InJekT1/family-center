@@ -1180,6 +1180,23 @@
     if (dashboard.hidden) setView(true);
   };
 
+  document.addEventListener("fc-workspace-access-changed", () => {
+    workspaceOptionsLoaded = false;
+    showDashboard().catch(error => {
+      const note = document.getElementById("dashboard-note");
+      if (note) note.textContent = error.message;
+    });
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !dashboard.hidden) {
+      workspaceOptionsLoaded = false;
+      showDashboard().catch(error => {
+        const note = document.getElementById("dashboard-note");
+        if (note) note.textContent = error.message;
+      });
+    }
+  });
+
   document.getElementById("calendar-view-mode")?.addEventListener("change", (event) => {
     calendarViewMode = event.target.value === "week" ? "week" : "day";
     showDashboard().catch((error) => {
