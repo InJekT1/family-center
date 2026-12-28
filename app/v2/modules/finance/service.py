@@ -131,10 +131,15 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         return None
     if item.user_id != user.id and (item.is_personal or not _can_manage_shared_finance(user)):
         raise PermissionError("Изменять операцию может её автор или владелец пространства")
+    if item.family_id is None:
+        period_scope = and_(
+            FinancePeriod.family_id.is_(None),
+            FinancePeriod.workspace_owner_id == workspace_owner_id(user),
+        )
+    else:
+        period_scope = FinancePeriod.family_id == user.family_id
     period = db.query(FinancePeriod).filter(
-        FinancePeriod.id == item.period_id,
-        FinancePeriod.family_id == user.family_id if user.family_id is not None else FinancePeriod.family_id.is_(None),
-        FinancePeriod.workspace_owner_id == workspace_owner_id(user) if user.family_id is None else FinancePeriod.family_id == user.family_id,
+        FinancePeriod.id == item.period_id, period_scope,
     ).first()
     if period is None or period.status != "open":
         raise ValueError("Операции закрытого периода нельзя изменять")
