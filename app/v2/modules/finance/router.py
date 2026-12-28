@@ -53,6 +53,20 @@ def build_finance_router(session_dependency):
             "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name} for x in service.list_categories(db, user)],
         }
 
+    @router.get("/transactions")
+    def get_transactions(period_id: int | None = None, user: User = Depends(current_user),
+                         db: Session = Depends(session_dependency)):
+        return {"items": [serialize_transaction(item) for item in service.list_transactions(db, user, period_id)]}
+
+    @router.get("/transactions/archive")
+    def get_archived_transactions(limit: int = Query(default=100, ge=1, le=200),
+                                  offset: int = Query(default=0, ge=0),
+                                  user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return {"items": [
+            serialize_transaction(item)
+            for item in service.list_archived_transactions(db, user, limit, offset)
+        ]}
+
     @router.get("/forecast")
     def get_spending_forecast(request: Request, user: User = Depends(current_user),
                               db: Session = Depends(session_dependency)):
@@ -386,6 +400,6 @@ def build_finance_router(session_dependency):
 def serialize_transaction(item):
     return {"id": item.id, "entry_type": item.entry_type, "category": item.category, "amount": item.amount,
             "comment": item.comment, "is_personal": item.is_personal, "is_shared": item.is_shared,
-            "is_salary_contribution": item.is_salary_contribution,
+            "is_salary_contribution": item.is_salary_contribution, "is_archived": item.is_archived,
             "author_name": item.author_name, "is_archived": item.is_archived,
             "user_id": item.user_id, "occurred_at": item.occurred_at.isoformat()}
