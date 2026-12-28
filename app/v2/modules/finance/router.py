@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
 
 
 def build_finance_router(session_dependency):
@@ -255,7 +255,7 @@ def build_finance_router(session_dependency):
         ]}
 
     @router.patch("/mandatory/{payment_id}")
-    def patch_mandatory(payment_id: int, payload: FinanceMandatoryCreate,
+    def patch_mandatory(payment_id: int, payload: FinanceMandatoryUpdate,
                         _csrf=Depends(require_csrf), user: User = Depends(current_user),
                         db: Session = Depends(session_dependency)):
         try:
