@@ -133,7 +133,9 @@ def get_tasks_by_ids(db: Session, family_id: int | None, task_ids: list[int],
                      owner_id: int | None = None, include_private: bool = True) -> list[Task]:
     query = select(Task).where(Task.family_id == family_id, Task.id.in_(task_ids))
     if family_id is None:
-        query = query.where(Task.created_by == owner_id)
+        query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
+        if not include_private:
+            query = query.where(Task.is_shared.is_(True))
     elif not include_private:
         query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query).all())
