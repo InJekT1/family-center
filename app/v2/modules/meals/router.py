@@ -8,7 +8,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import DatedMealShoppingRequest, MEAL_TYPES, MealSlotUpdate, WeeklyMealApplyRequest, WeeklyMealShoppingRequest
+from .schemas import DatedMealShoppingRequest, DATED_MEAL_TYPES, MEAL_TYPES, MealSlotUpdate, WeeklyMealApplyRequest, WeeklyMealShoppingRequest
 
 
 def build_meals_router(session_dependency):
@@ -111,7 +111,7 @@ def build_meals_router(session_dependency):
     @router.delete("/dated/{plan_date}/{meal_type}", status_code=status.HTTP_204_NO_CONTENT)
     def remove_dated_slot(plan_date: date, meal_type: str, _csrf=Depends(require_csrf),
                           user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if meal_type not in MEAL_TYPES:
+        if meal_type not in DATED_MEAL_TYPES:
             raise HTTPException(status_code=422, detail="Некорректный приём пищи")
         if not service.delete_dated_slot(db, user, plan_date, meal_type):
             raise HTTPException(status_code=404, detail="Блюдо не найдено")
