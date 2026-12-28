@@ -2,7 +2,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from ...modules.identity.models import User
-from .models import Recipe
+from .models import Recipe, RecipeCategory
 from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest
 from ...modules.shopping.models import ShoppingItem
 from ...modules.shopping.service import shopping_scope_clause, _ensure_store
@@ -161,3 +161,64 @@ def add_recipe_ingredients_to_shopping(
         "created_count": len(created),
         "skipped_count": len(skipped),
     }
+
+
+DEFAULT_RECIPE_CATEGORIES = (
+    "Завтраки", "Салаты", "Супы", "Горячее", "Гарниры",
+    "Выпечка и десерты", "Напитки", "Заготовки", "Праздничное меню",
+)
+
+
+def list_recipe_categories(db: Session, user: User) -> list[str]:
+    scope = RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
+        RecipeCategory.family_id.is_(None), RecipeCategory.owner_id == user.id
+    )
+    saved = list(db.scalars(select(RecipeCategory).where(scope).order_by(RecipeCategory.name)).all())
+    names = [item.name for item in saved]
+    return list(dict.fromkeys([*DEFAULT_RECIPE_CATEGORIES, *names]))
+
+
+def create_recipe_category(db: Session, user: User, name: str) -> RecipeCategory:
+    normalized = " ".join(name.split())
+    existing = list_recipe_categories(db, user)
+    if normalized.casefold() in {item.casefold() for item in existing}:
+        raise ValueError("Такая категория уже существует")
+    item = RecipeCategory(family_id=user.family_id, owner_id=user.id, name=normalized)
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+def rename_recipe_category(db: Session, user: User, old_name: str, new_name: str) -> bool:
+    normalized = " ".join(new_name.split())
+    scope = RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
+        RecipeCategory.family_id.is_(None), RecipeCategory.owner_id == user.id
+    )
+    item = db.scalar(select(RecipeCategory).where(scope, RecipeCategory.name == old_name))
+    if item is None:
+        return False
+    if normalized.casefold() in {name.casefold() for name in list_recipe_categories(db, user) if name.casefold() != old_name.casefold()}:
+        raise ValueError("Такая категория уже существует")
+    item.name = normalized
+    # Keep existing recipes categorized consistently after a rename.
+    recipe_scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(
+        Recipe.family_id.is_(None), Recipe.owner_id == user.id
+    )
+    db.query(Recipe).filter(recipe_scope, Recipe.category == old_name).update(
+        {Recipe.category: normalized}, synchronize_session=False
+    )
+    db.commit()
+    return True
+
+
+def delete_recipe_category(db: Session, user: User, name: str) -> bool:
+    scope = RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
+        RecipeCategory.family_id.is_(None), RecipeCategory.owner_id == user.id
+    )
+    item = db.scalar(select(RecipeCategory).where(scope, RecipeCategory.name == name))
+    if item is None:
+        return False
+    db.delete(item)
+    db.commit()
+    return True
