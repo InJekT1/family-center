@@ -19,7 +19,7 @@ def source_fixture():
         "families": [{"id": 1, "name": "Synthetic staging family", "budget_close_day": 9}],
         "users": [
             {"id": 10, "family_id": 1, "salary_day": 25},
-            {"id": 11, "family_id": 1, "salary_day": 10},
+            {"id": 11, "family_id": 1, "salary_day": None},
         ],
         "categories": [{"id": 2, "family_id": 1, "t_type": "expense", "name": "Food"}],
         "transactions": [{
