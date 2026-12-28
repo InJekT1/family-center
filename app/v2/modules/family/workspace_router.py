@@ -49,6 +49,7 @@ def build_workspace_router(session_dependency):
             .order_by(User.display_name, User.username)
         ).all()
         return {
+            "can_manage": user.family_id is None or bool(user.is_admin),
             "personal": {"owner_id": user.id, "label": "Личное пространство", "is_personal": True},
             "available": [
                 {"owner_id": owner.id, "label": owner.display_name or owner.username,
