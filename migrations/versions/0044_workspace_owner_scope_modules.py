@@ -67,6 +67,26 @@ def upgrade():
                 "WHERE family_id IS NULL AND workspace_owner_id IS NULL"
             ))
 
+    # Personal meal slots are unique per workspace, not per acting member.
+    with op.batch_alter_table("weekly_meal_plans_v2") as batch_op:
+        batch_op.drop_index("uq_weekly_meal_v2_personal_slot")
+        batch_op.create_index(
+            "uq_weekly_meal_v2_personal_slot",
+            ["workspace_owner_id", "day_index", "meal_type"],
+            unique=True,
+            sqlite_where=sa.text("family_id IS NULL"),
+            postgresql_where=sa.text("family_id IS NULL"),
+        )
+    with op.batch_alter_table("dated_meal_plans_v2") as batch_op:
+        batch_op.drop_index("uq_dated_meal_v2_personal_slot")
+        batch_op.create_index(
+            "uq_dated_meal_v2_personal_slot",
+            ["workspace_owner_id", "plan_date", "meal_type"],
+            unique=True,
+            sqlite_where=sa.text("family_id IS NULL"),
+            postgresql_where=sa.text("family_id IS NULL"),
+        )
+
     op.execute(sa.text(
         "UPDATE finance_account_entries_v2 "
         "SET workspace_owner_id = ("
