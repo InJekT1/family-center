@@ -229,11 +229,13 @@ def delete_recipe_category(db: Session, user: User, name: str) -> bool:
     if len(categories) <= 1:
         raise ValueError("Нельзя удалить последнюю категорию")
     # Preserve recipe visibility in category filters after removing a category.
+    remaining = [category.name for category in categories if category.id != item.id]
+    fallback = "Другое" if "Другое" in remaining else remaining[0]
     recipe_scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(
         Recipe.family_id.is_(None), Recipe.owner_id == user.id
     )
     db.query(Recipe).filter(recipe_scope, Recipe.category == name).update(
-        {Recipe.category: "Другое"}, synchronize_session=False
+        {Recipe.category: fallback}, synchronize_session=False
     )
     db.delete(item)
     db.commit()
