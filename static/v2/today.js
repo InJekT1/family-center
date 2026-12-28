@@ -1951,16 +1951,24 @@
     const toggle = document.getElementById("weekly-ingredients-toggle-all"); if (toggle) toggle.textContent = "Снять все отметки";
     document.getElementById("weekly-ingredients-dialog").showModal();
   });
+  document.getElementById("weekly-ingredients-toggle-all")?.addEventListener("click", () => {
+    const boxes = [...document.querySelectorAll('#weekly-ingredients-options input[name="ingredient"]')];
+    const shouldCheck = boxes.some((box) => !box.checked);
+    boxes.forEach((box) => { box.checked = shouldCheck; });
+    document.getElementById("weekly-ingredients-toggle-all").textContent = shouldCheck ? "Снять все отметки" : "Выбрать все";
+  });
   document.getElementById("weekly-ingredients-form")?.addEventListener("submit", async (event) => {
     event.preventDefault(); const form = event.currentTarget;
     const selected = [...form.querySelectorAll('input[name="ingredient"]:checked')].map((node) => node.value);
-    if (!selected.length) { document.getElementById("dashboard-note").textContent = "Отметьте хотя бы один ингредиент."; return; }
+    const error = document.getElementById("weekly-ingredients-error");
+    if (!selected.length) { if (error) { error.textContent = "Отметьте хотя бы один ингредиент."; error.hidden = false; } return; }
+    if (error) { error.hidden = true; error.textContent = ""; }
     const submit = form.querySelector('button[type="submit"]'); submit.disabled = true;
     try {
       const result = await apiRequest("/api/v2/meals/week/add-to-shopping", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store_name: form.elements.store_name.value || "", selected_ingredients: selected }) });
       document.getElementById("weekly-ingredients-dialog").close(); await showDashboard();
       document.getElementById("dashboard-note").textContent = "Из меню добавлено: " + result.created_count + ". Уже есть в списке: " + result.skipped_count + ".";
-    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+    } catch (failure) { if (error) { error.textContent = failure.message; error.hidden = false; } }
     finally { submit.disabled = false; }
   });
 
