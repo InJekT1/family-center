@@ -180,6 +180,37 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     return item
 
 
+def archive_transaction(db: Session, user: User, transaction_id: int):
+    """Soft-archive a transaction without destroying its audit trail."""
+    query = db.query(FinanceTransaction).filter(
+        FinanceTransaction.id == transaction_id,
+        FinanceTransaction.is_archived.is_(False),
+    )
+    personal_scope = personal_workspace_scope(
+        FinanceTransaction, user,
+        shared_only=bool(getattr(user, "workspace_is_guest", False)),
+    )
+    if user.family_id is None:
+        query = query.filter(personal_scope)
+    else:
+        family_scope = FinanceTransaction.family_id == user.family_id
+        if getattr(user, "workspace_is_guest", False):
+            family_scope = and_(family_scope, FinanceTransaction.is_shared.is_(True))
+        query = query.filter(or_(family_scope, personal_scope))
+    item = query.first()
+    if item is None:
+        return None
+    if item.user_id != user.id and (item.is_personal or not _can_manage_shared_finance(user)):
+        raise PermissionError("Архивировать операцию может её автор или владелец пространства")
+    period = db.get(FinancePeriod, item.period_id) if item.period_id is not None else None
+    if period is not None and period.status != "open":
+        raise ValueError("Операции закрытого периода нельзя архивировать")
+    item.is_archived = True
+    db.commit()
+    db.refresh(item)
+    return item
+
+
 def create_category(db: Session, user: User, payload: FinanceCategoryCreate):
     item = FinanceCategory(
         family_id=user.family_id,
