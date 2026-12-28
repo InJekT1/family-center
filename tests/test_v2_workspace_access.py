@@ -457,6 +457,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
                 {item["title"] for item in data["meals"]["recipes"]},
                 {"Общий рецепт для панели"},
             )
+            self.assertEqual(data["workspace_member_count"], 2)
             self.assertEqual(data["tasks"]["items"], [])
             self.assertEqual(data["shopping"]["items"], [])
             self.assertEqual(data["shopping"]["stores"], [])
