@@ -30,7 +30,7 @@ def list_family_tasks(db: Session, user: User, include_completed: bool = True,
                       due_to: datetime | None = None, assignee_id: int | None = None,
                       due_state: str = "all", now: datetime | None = None, q: str = "") -> list[Task]:
     return repository.list_tasks(
-        db, user.family_id, user.id, include_completed, include_archived, due_from, due_to,
+        db, user.family_id, _workspace_owner_id(user), include_completed, include_archived, due_from, due_to,
         assignee_id, due_state, now, q, _include_private_tasks(user),
     )
 
