@@ -63,3 +63,32 @@ a prerequisite check: it does not import users, preserve credentials by itself,
 or certify any other domain. V2 currently verifies bcrypt and PBKDF2-SHA256
 password hashes; unsupported legacy hash formats must be explicitly resolved
 before users are moved.
+
+
+## Explicit identity-only import (local copies only)
+
+`scripts/import_legacy_identity.py` can copy legacy family and user rows into
+an already-migrated, empty V2 SQLite database. It preserves numeric IDs and
+password hashes, normalizes usernames/invite codes the same way the V2 login
+and invite flows do, and fills missing optional columns from V2 defaults.
+
+Default invocation is a dry run:
+
+```bash
+python -m scripts.import_legacy_identity /path/to/legacy-copy.db /path/to/family-center-v2.db
+```
+
+Applying requires all of `--apply`, `--backup-verified`, and (when the
+preflight reports optional-column/default warnings) `--accept-warnings`.
+The importer refuses the source file as a destination, refuses a destination
+that is not already migrated, and refuses any V2 destination containing data
+outside the Alembic version row. Both source and destination are handled as
+separate files; the source is always opened read-only, and destination inserts
+run in one transaction with rollback on error.
+
+This is an identity/family bootstrap only. It does not import finance, shopping,
+tasks, calendar, health, vehicles, chat, birthdays, recipes, meals, English
+vocabulary, or English learning progress. Do not run it against Amvera or any
+real family database yet. First test it on disposable copies, complete the
+remaining domain mappings, and obtain explicit owner approval for any real-data
+operation.
