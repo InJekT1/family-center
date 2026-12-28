@@ -1945,7 +1945,10 @@
     const options = document.getElementById("weekly-ingredients-options"); options.replaceChildren();
     if (!ingredients.length) { const empty = document.createElement("p"); empty.className = "fc-list-empty"; empty.textContent = "Сначала добавьте блюда в недельное меню."; options.append(empty); return; }
     ingredients.forEach((ingredient) => { const label = document.createElement("label"); label.className = "fc-check-line"; const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.name = "ingredient"; checkbox.value = ingredient; checkbox.checked = true; label.append(checkbox, document.createTextNode(" " + ingredient)); options.append(label); });
-    document.getElementById("weekly-ingredients-form").elements.store_name.value = quickShoppingForm?.elements.store_name.value || "";
+    const form = document.getElementById("weekly-ingredients-form");
+    form.elements.store_name.value = quickShoppingForm?.elements.store_name.value || "";
+    const error = document.getElementById("weekly-ingredients-error"); if (error) { error.hidden = true; error.textContent = ""; }
+    const toggle = document.getElementById("weekly-ingredients-toggle-all"); if (toggle) toggle.textContent = "Снять все отметки";
     document.getElementById("weekly-ingredients-dialog").showModal();
   });
   document.getElementById("weekly-ingredients-form")?.addEventListener("submit", async (event) => {
