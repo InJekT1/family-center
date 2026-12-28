@@ -404,7 +404,7 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=403, detail="Для списания расходов в бюджет нужны права на финансы")
         if payload.add_to_budget and payload.amount <= 0:
             raise HTTPException(status_code=422, detail="Для учёта в бюджете укажите сумму больше нуля")
-        values = payload.model_dump(exclude={"add_to_budget"})
+        values = payload.model_dump(exclude={"add_to_budget", "fund_source"})
         item = VehicleLog(vehicle_id=vehicle.id, family_id=vehicle.family_id, owner_id=user.id, workspace_owner_id=vehicle.workspace_owner_id or workspace_owner_id(user), is_shared=vehicle.is_shared,
                           **{**values, "event_date": payload.event_date.isoformat()})
         db.add(item)
@@ -412,6 +412,18 @@ def build_extended_router(session_dependency):
             vehicle.current_mileage = payload.mileage
         if payload.add_to_budget:
             try:
+                if payload.fund_source != "general":
+                    finance_service.ensure_shopping_funds(
+                        db, user, request.app.state.settings.timezone_name
+                    )
+                    fund_name = "Бензин" if payload.fund_source == "fuel" else "ТО и ремонт"
+                    fund_account = next((account for account in finance_service.list_accounts(db, user)
+                                         if account.name == fund_name and (not user.family_id or account.is_shared)), None)
+                    if fund_account is None or finance_service.spend_shopping_fund(
+                        db, user, fund_account.id, payload.amount, payload.title
+                    ) is None:
+                        db.rollback()
+                        raise HTTPException(status_code=409, detail="Недостаточно средств в фонде «" + fund_name + "»")
                 transaction = finance_service.create_transaction(
                     db, user,
                     FinanceTransactionCreate(entry_type="expense", category="Автомобиль",
@@ -423,6 +435,8 @@ def build_extended_router(session_dependency):
                     scope_workspace_owner_id=vehicle.workspace_owner_id,
                     scope_is_personal=(vehicle.family_id is None and not getattr(user, "workspace_is_guest", False)),
                 )
+            except HTTPException:
+                raise
             except ValueError as exc:
                 db.rollback()
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -570,6 +584,18 @@ def build_extended_router(session_dependency):
         db.add(log_entry)
         if payload.add_to_budget:
             try:
+                if payload.fund_source != "general":
+                    finance_service.ensure_shopping_funds(
+                        db, user, request.app.state.settings.timezone_name
+                    )
+                    fund_name = "Бензин" if payload.fund_source == "fuel" else "ТО и ремонт"
+                    fund_account = next((account for account in finance_service.list_accounts(db, user)
+                                         if account.name == fund_name and (not user.family_id or account.is_shared)), None)
+                    if fund_account is None or finance_service.spend_shopping_fund(
+                        db, user, fund_account.id, payload.amount, item.item_name
+                    ) is None:
+                        db.rollback()
+                        raise HTTPException(status_code=409, detail="Недостаточно средств в фонде «" + fund_name + "»")
                 transaction = finance_service.create_transaction(
                     db, user,
                     FinanceTransactionCreate(
@@ -583,6 +609,8 @@ def build_extended_router(session_dependency):
                     scope_workspace_owner_id=vehicle.workspace_owner_id,
                     scope_is_personal=(vehicle.family_id is None and not getattr(user, "workspace_is_guest", False)),
                 )
+            except HTTPException:
+                raise
             except ValueError as exc:
                 db.rollback()
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
