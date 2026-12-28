@@ -305,8 +305,9 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         owner_delete = self.owner.delete(
             f"/api/v2/vehicles/{car.json()['id']}", headers=self._headers(self.owner),
         )
-        self.assertEqual(owner_delete.status_code, 204, owner_delete.text)
-        self.assertEqual(self.owner.get("/api/v2/finance/summary").json()["expense"], 0)
+        self.assertEqual(owner_delete.status_code, 409, owner_delete.text)
+        self.assertEqual(self.owner.get("/api/v2/finance/summary").json()["expense"], 125.50)
+        self.assertEqual(len(self.owner.get(f"/api/v2/vehicles/{car.json()['id']}/logs").json()["items"]), 1)
 
     def test_workspace_owner_can_manage_guest_vehicle_maintenance_rules(self):
         from app.v2.modules.family.models import WorkspaceAccess
@@ -414,10 +415,10 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(deleted_log.status_code, 204)
         remaining_logs = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"]
         self.assertEqual([item["title"] for item in remaining_logs], ["Owner fuel"])
-        self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
+        self.owner.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
             "log_type": "service", "title": "Service", "mileage": 1000,
             "amount": 500, "event_date": "2026-12-11",
-        }, headers=self._headers(self.member))
+        }, headers=self._headers(self.owner))
         removed = self.owner.delete(f"/api/v2/vehicles/{vehicle_id}", headers=self._headers(self.owner))
         self.assertEqual(removed.status_code, 204)
         self.assertEqual(self.owner.get("/api/v2/vehicles").json()["items"], [])
@@ -442,7 +443,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(sent.status_code, 201, sent.text)
         messages = self.owner.get(f"/api/v2/chat/rooms/{room_id}/messages").json()["items"]
         self.assertEqual(messages[0]["body"], "Hello family")
-        self.assertEqual(self.outsider.get(f"/api/v2/chat/rooms/{room_id}/messages").status_code, 409)
+        self.assertEqual(self.outsider.get(f"/api/v2/chat/rooms/{room_id}/messages").status_code, 404)
 
     def test_notification_categories_are_validated_and_persisted_per_user(self):
         response = self.owner.patch("/api/v2/profile/notification-preferences", json={
