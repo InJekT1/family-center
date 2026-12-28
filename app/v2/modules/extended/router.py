@@ -279,7 +279,6 @@ def build_extended_router(session_dependency):
                 detail="Для удаления автомобиля со связанными расходами нужны права на финансы",
             )
         for log in logs:
-            _refund_vehicle_log_fund(db, user, log)
             if log.finance_transaction_id:
                 transaction = db.get(FinanceTransaction, log.finance_transaction_id)
                 if transaction is not None and transaction.family_id == user.family_id and (
@@ -287,6 +286,7 @@ def build_extended_router(session_dependency):
                     or transaction.user_id == user.id
                     or _can_manage_shared_finance(user)
                 ):
+                    _refund_vehicle_log_fund(db, user, log)
                     db.delete(transaction)
             db.delete(log)
         db.delete(vehicle)
@@ -308,13 +308,13 @@ def build_extended_router(session_dependency):
         if item.finance_transaction_id and not has_workspace_permission(user, "finance"):
             raise HTTPException(status_code=403, detail="Для удаления связанного расхода нужны права на финансы")
         if item.finance_transaction_id:
-            _refund_vehicle_log_fund(db, user, item)
             transaction = db.get(FinanceTransaction, item.finance_transaction_id)
             if transaction is not None and transaction.family_id == user.family_id and (
                 (user.family_id is None and transaction.workspace_owner_id == workspace_owner_id(user))
                 or transaction.user_id == user.id
                 or _can_manage_shared_finance(user)
             ):
+                _refund_vehicle_log_fund(db, user, item)
                 db.delete(transaction)
         vehicle = _get_vehicle(db, user, vehicle_id)
         if vehicle is not None and item.mileage == vehicle.current_mileage:
