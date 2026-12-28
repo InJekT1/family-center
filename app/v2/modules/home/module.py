@@ -73,6 +73,16 @@ class HomeItemExpensePayload(BaseModel):
         return value
 
 
+def _is_workspace_guest(user: User) -> bool:
+    return hasattr(user, "workspace_is_owner") and not bool(user.workspace_is_owner)
+
+
+def _can_manage_shared_home(user: User) -> bool:
+    if hasattr(user, "workspace_is_owner"):
+        return bool(user.workspace_is_owner)
+    return bool(user.is_admin)
+
+
 def _serialize_expense(item: HomeItemExpense) -> dict:
     return {
         "id": item.id, "item_id": item.item_id, "expense_type": item.expense_type,
@@ -86,7 +96,10 @@ def list_home_item_expenses(db: Session, user: User, item_id: int) -> list[dict]
     if user.family_id is None:
         item_query = item_query.where(HomeItem.owner_id == user.id)
     else:
-        item_query = item_query.where(or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id))
+        item_query = item_query.where(
+            HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
+            else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
+        )
     item = db.scalar(item_query)
     if item is None:
         raise HTTPException(status_code=404, detail="Вещь не найдена")
@@ -221,7 +234,8 @@ def list_home_items(db: Session, user: User, search: str = "", category: str = "
     else:
         query = select(HomeItem).where(
             HomeItem.family_id == user.family_id,
-            or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
+            HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
+            else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id),
         )
     query = query.order_by(HomeItem.room.asc(), HomeItem.item_name.asc(), HomeItem.id.asc())
     term, category_term, room_term = search.strip().casefold(), category.strip().casefold(), room.strip().casefold()
@@ -269,11 +283,14 @@ def _editable(db: Session, user: User, item_id: int) -> HomeItem:
     if user.family_id is None:
         query = query.where(HomeItem.owner_id == user.id)
     else:
-        query = query.where(or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id))
+        query = query.where(
+            HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
+            else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
+        )
     item = db.scalar(query)
     if item is None:
         raise HTTPException(status_code=404, detail="Вещь не найдена")
-    if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
+    if item.owner_id != user.id and (not _can_manage_shared_home(user) or not item.is_shared):
         raise HTTPException(status_code=403, detail="Изменять запись может её автор или администратор общей записи")
     return item
 
@@ -325,6 +342,8 @@ def build_home_router(session_dependency):
                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         item = _editable(db, user, item_id)
         changes = payload.model_dump(exclude_unset=True)
+        if _is_workspace_guest(user) and changes.get("is_shared") is False:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие вещи")
         if user.family_id is None and changes.get("is_shared") is True:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие записи")
         effective = {
@@ -362,7 +381,10 @@ def build_home_router(session_dependency):
         if user.family_id is None:
             item_query = item_query.where(HomeItem.owner_id == user.id)
         else:
-            item_query = item_query.where(or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id))
+            item_query = item_query.where(
+                HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
+                else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
+            )
         item = db.scalar(item_query)
         if item is None:
             raise HTTPException(status_code=404, detail="Вещь не найдена")
@@ -391,12 +413,13 @@ def build_home_router(session_dependency):
             expense_query = expense_query.where(HomeItemExpense.owner_id == user.id)
         else:
             expense_query = expense_query.where(
-                or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
+                HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
+                else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
             )
         expense = db.scalar(expense_query)
         if expense is None:
             raise HTTPException(status_code=404, detail="Расход не найден")
-        if expense.owner_id != user.id and not user.is_admin:
+        if expense.owner_id != user.id and not _can_manage_shared_home(user):
             raise HTTPException(status_code=403, detail="Удалить запись может её автор или администратор семьи")
         db.delete(expense)
         db.commit()
