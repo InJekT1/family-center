@@ -65,7 +65,7 @@ class V2FinanceUiAssetTests(unittest.TestCase):
         finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
         styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
         self.assertIn("fc-finance-edit-form", finance)
-        self.assertIn(r"/^\\d+([.,]\\d{1,2})?$/", finance)
+        self.assertIn(r"/^\d+([.,]\d{1,2})?$/", finance)
         self.assertIn('method: "PATCH"', finance)
         self.assertIn('method: "DELETE"', finance)
         self.assertIn('remove.textContent = "Точно?"', finance)
