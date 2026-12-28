@@ -91,6 +91,44 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(self.outsider.get("/api/v2/vehicle").status_code, 200)
         self.assertIsNone(self.outsider.get("/api/v2/vehicle").json()["vehicle"])
 
+    def test_vehicle_log_spends_and_refunds_the_selected_vehicle_fund(self):
+        income = self.owner.post("/api/v2/finance/transactions", json={
+            "entry_type": "income", "category": "Income", "amount": 1000,
+            "comment": "Vehicle fund seed", "is_shared": True,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(income.status_code, 201, income.text)
+        funds = self.owner.get("/api/v2/vehicles/funds")
+        self.assertEqual(funds.status_code, 200, funds.text)
+        fuel = next(item for item in funds.json()["items"] if item["name"] == "Бензин")
+        topup = self.owner.post("/api/v2/vehicles/funds/topup", json={
+            "fund_name": "Бензин", "amount": 100,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(topup.status_code, 200, topup.text)
+
+        vehicle = self.owner.post("/api/v2/vehicles", json={
+            "name": "Fund car", "current_mileage": 10000, "last_oil_mileage": 9000,
+            "oil_interval": 10000, "is_shared": True,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(vehicle.status_code, 201, vehicle.text)
+        vehicle_id = vehicle.json()["id"]
+        log = self.member.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
+            "log_type": "fuel", "title": "Fuel receipt", "mileage": 10000,
+            "amount": 50, "event_date": date.today().isoformat(),
+            "add_to_budget": True, "fund_source": "fuel",
+        }, headers=self._headers(self.member))
+        self.assertEqual(log.status_code, 201, log.text)
+        self.assertEqual(log.json()["fund_source"], "fuel")
+        funds = self.owner.get("/api/v2/vehicles/funds").json()
+        self.assertEqual(next(item for item in funds["items"] if item["name"] == "Бензин")["balance"], 50)
+
+        deleted = self.member.delete(
+            f"/api/v2/vehicles/{vehicle_id}/logs/{log.json()['id']}",
+            headers=self._headers(self.member),
+        )
+        self.assertEqual(deleted.status_code, 204, deleted.text)
+        funds = self.owner.get("/api/v2/vehicles/funds").json()
+        self.assertEqual(next(item for item in funds["items"] if item["name"] == "Бензин")["balance"], 100)
+
     def test_multiple_vehicles_keep_profiles_and_logs_isolated(self):
         first = self.owner.put("/api/v2/vehicle", json={
             "name": "Primary", "make_model": "Model A", "current_mileage": 40000,
