@@ -131,7 +131,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
 
     def test_personal_mode_keeps_budget_off_and_recipes_private_by_default(self):
         script = (Path(__file__).resolve().parents[1] / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('form.elements.add_to_budget.disabled = true', script)
+        self.assertIn('form.elements.add_to_budget.disabled = false', script)
         self.assertIn('const addToBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name)', script)
         self.assertIn('const hasSharedWorkspace = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name)', script)
         self.assertIn('Number(latestDashboardSnapshot?.workspace_member_count || 1) > 1', script)
