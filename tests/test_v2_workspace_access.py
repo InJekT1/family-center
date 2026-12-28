@@ -136,6 +136,9 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         self.assertTrue(updated.json()["can_finance"])
         removed = self.client.delete("/api/v2/workspaces/access/102", headers=headers)
         self.assertEqual(removed.status_code, 204)
+        members = self.client.get("/api/v2/workspaces").json()["members"]
+        revoked = next(item for item in members if item["member_id"] == 102)
+        self.assertFalse(revoked["is_active"])
 
     def test_module_routes_use_selected_workspace_and_filter_private_recipes(self):
         from sqlalchemy.orm import Session
