@@ -756,6 +756,7 @@
         recipeSelect.replaceChildren(...recipeOptions);
         recipeSelect.value = slot?.recipe_id ? String(slot.recipe_id) : "";
         document.getElementById("meal-slot-custom-title").value = slot?.custom_title || "";
+        document.getElementById("meal-slot-is-shared").checked = Boolean(slot?.is_shared);
         hiddenForm.elements.day_index.value = String(selectedWeekDay);
         document.getElementById("meal-slot-day").value = String(selectedWeekDay);
         hiddenForm.elements.meal_type.value = mealType;
@@ -2095,7 +2096,10 @@
     try {
       await apiRequest("/api/v2/meals/week/" + hiddenForm.elements.day_index.value + "/" + hiddenForm.elements.meal_type.value, {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipe_id: recipeId ? Number(recipeId) : null, custom_title: customTitle })
+        body: JSON.stringify({
+          recipe_id: recipeId ? Number(recipeId) : null, custom_title: customTitle,
+          is_shared: document.getElementById("meal-slot-is-shared").checked
+        })
       });
       document.getElementById("meal-slot-dialog").close();
       // Keep the user inside the Menu tab after a successful save and make the
@@ -2453,9 +2457,10 @@
       form.dataset.recipeId = "";
       const recipeError = document.getElementById("recipe-form-error");
       if (recipeError) { recipeError.hidden = true; recipeError.textContent = ""; }
-      const hasFamily = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
-      form.elements.is_shared.disabled = !hasFamily;
-      form.elements.is_shared.checked = hasFamily;
+      const hasSharedWorkspace = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name)
+        || Number(latestDashboardSnapshot?.workspace_member_count || 1) > 1;
+      form.elements.is_shared.disabled = false;
+      form.elements.is_shared.checked = hasSharedWorkspace;
       const title = document.getElementById("recipe-editor-title");
       if (title) title.textContent = "Новый рецепт";
       const submit = form.querySelector('button[type="submit"]');
@@ -2521,7 +2526,7 @@
     form.elements.title.value = recipe.title || ""; await ensureRecipeCategories(); form.elements.category.value = recipe.category || "Завтраки";
     form.elements.ingredients.value = recipe.ingredients || ""; setRecipeStepValues(recipe.instructions || "");
     form.elements.is_shared.checked = Boolean(recipe.is_shared);
-    form.elements.is_shared.disabled = !Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
+    form.elements.is_shared.disabled = false;
     document.getElementById("recipe-editor-title").textContent = "Редактировать рецепт";
     form.querySelector('button[type="submit"]').textContent = "Сохранить изменения";
     document.getElementById("recipe-detail-dialog").close(); document.getElementById("recipe-editor-dialog").showModal();
@@ -2561,7 +2566,10 @@
     try {
       await apiRequest("/api/v2/meals/dated/" + values.get("plan_date") + "/" + values.get("meal_type"), {
         method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipe_id: Number(recipeId), custom_title: "" })
+        body: JSON.stringify({
+          recipe_id: Number(recipeId), custom_title: "",
+          is_shared: Boolean((latestDashboardSnapshot?.meals?.recipes || []).find((item) => String(item.id) === String(recipeId))?.is_shared)
+        })
       });
       document.getElementById("recipe-menu-date-dialog").close(); setShoppingTab("menu"); await showDashboard();
       document.getElementById("dashboard-note").textContent = "Рецепт добавлен в меню на " + values.get("plan_date") + ".";
