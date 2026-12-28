@@ -1,5 +1,6 @@
 """Per-account access rules, including legacy per-user allow lists."""
 from sqlalchemy import and_, func, or_
+from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 
 from ..identity.models import User
 from .models import FinanceAccount
@@ -7,7 +8,9 @@ from .models import FinanceAccount
 def account_visibility_scope(user: User):
     """Match legacy account visibility: owner, explicit allow-list, else shared."""
     if not user.family_id:
-        return FinanceAccount.owner_id == user.id
+        return personal_workspace_scope(
+            FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+        )
     compact = func.replace(
         func.replace(
             func.replace(
