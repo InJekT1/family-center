@@ -18,13 +18,14 @@ def build_finance_router(session_dependency):
             transactions = service.list_transactions(db, user)
             return {
                 "period": None,
-                "income": 0,
-                "expense": 0,
-                "balance": 0,
-                "personal_income": round(sum(x.amount for x in transactions if x.entry_type == "income"), 2),
-                "personal_expense": round(sum(x.amount for x in transactions if x.entry_type == "expense"), 2),
+                "income": round(sum(x.amount for x in transactions if x.entry_type == "income" and not x.is_personal), 2),
+                "expense": round(sum(x.amount for x in transactions if x.entry_type == "expense" and not x.is_personal), 2),
+                "balance": round(sum(x.amount if x.entry_type == "income" else -x.amount for x in transactions), 2),
+                "personal_income": round(sum(x.amount for x in transactions if x.entry_type == "income" and x.is_personal), 2),
+                "personal_expense": round(sum(x.amount for x in transactions if x.entry_type == "expense" and x.is_personal), 2),
                 "transactions": [serialize_transaction(x) for x in transactions],
-                "categories": [],
+                "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name}
+                               for x in service.list_categories(db, user)],
             }
         period = service.get_or_create_current_period(db, user.family_id, timezone_name=request.app.state.settings.timezone_name)
         transactions = service.list_transactions(db, user, period.id)
@@ -44,15 +45,11 @@ def build_finance_router(session_dependency):
     @router.get("/forecast")
     def get_spending_forecast(request: Request, user: User = Depends(current_user),
                               db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         return service.spending_forecast(db, user, request.app.state.settings.timezone_name)
 
     @router.get("/trend")
     def trend(request: Request, months: int = 12,
               user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         if months < 1 or months > 36:
             raise HTTPException(status_code=422, detail="Период аналитики должен быть от 1 до 36 месяцев")
         return service.monthly_trend(db, user, months, request.app.state.settings.timezone_name)
