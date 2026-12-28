@@ -585,8 +585,9 @@ def transfer_general_budget_to_fund(
                 update(FinanceAccount).where(
                     FinanceAccount.id == destination.id,
                     FinanceAccount.family_id.is_(None),
-                    FinanceAccount.owner_id == user.id,
+                    FinanceAccount.owner_id == destination.owner_id,
                     FinanceAccount.is_active.is_(True),
+                    _account_visibility_scope(user),
                 ).values(balance=func.round(FinanceAccount.balance + amount, 2))
                 .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
             ).scalar_one_or_none()
