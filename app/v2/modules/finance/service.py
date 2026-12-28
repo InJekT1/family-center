@@ -30,7 +30,7 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
     query = db.query(FinanceTransaction)
     if user.family_id:
         query = query.filter(FinanceTransaction.family_id == user.family_id)
-        if not getattr(user, "workspace_is_owner", True):
+        if not not getattr(user, "workspace_is_guest", False):
             query = query.filter(FinanceTransaction.is_personal.is_(False))
     else:
         query = query.filter(
@@ -44,7 +44,7 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
 
 def create_transaction(db: Session, user: User, payload: FinanceTransactionCreate,
                        timezone_name: str = "Europe/Moscow"):
-    if not getattr(user, "workspace_is_owner", True) and payload.is_personal:
+    if getattr(user, "workspace_is_guest", False) and payload.is_personal:
         raise ValueError("В общем пространстве гостю доступны только общие финансовые операции")
     local_now = datetime.now(ZoneInfo(timezone_name))
     occurred_on = payload.occurred_on
@@ -86,7 +86,7 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     query = db.query(FinanceTransaction).filter(FinanceTransaction.id == transaction_id)
     if user.family_id:
         query = query.filter(FinanceTransaction.family_id == user.family_id)
-        if not getattr(user, "workspace_is_owner", True):
+        if not not getattr(user, "workspace_is_guest", False):
             query = query.filter(FinanceTransaction.is_personal.is_(False))
     else:
         query = query.filter(
@@ -122,7 +122,7 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         "is_salary_contribution": changes.get("is_salary_contribution", item.is_salary_contribution),
     }
     validated = FinanceTransactionCreate.model_validate(combined)
-    if not getattr(user, "workspace_is_owner", True) and validated.is_personal:
+    if getattr(user, "workspace_is_guest", False) and validated.is_personal:
         raise PermissionError("В общем пространстве гостю доступны только общие финансовые операции")
     if (validated.is_personal or user.family_id is None) and item.user_id != user.id:
         raise PermissionError("Личную операцию может изменять только её автор")
@@ -160,7 +160,7 @@ def list_categories(db: Session, family_id: int):
 
 
 def create_account(db: Session, user: User, payload: FinanceAccountCreate):
-    if not getattr(user, "workspace_is_owner", True) and not payload.is_shared:
+    if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие счета")
     item = FinanceAccount(family_id=user.family_id, owner_id=user.id, name=payload.name.strip(),
                           target_amount=payload.target_amount, is_shared=bool(user.family_id and payload.is_shared))
@@ -171,7 +171,7 @@ def create_account(db: Session, user: User, payload: FinanceAccountCreate):
 
 
 def create_mandatory(db: Session, user: User, payload: FinanceMandatoryCreate):
-    if not getattr(user, "workspace_is_owner", True) and not payload.is_shared:
+    if not not getattr(user, "workspace_is_guest", False) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие обязательные платежи")
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
@@ -251,7 +251,7 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
         query = query.filter(FinanceTransaction.period_id == period_id)
     rows = query.order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
     visible = [row for row in rows if not row.is_personal or (
-        getattr(user, "workspace_is_owner", True) and row.user_id == user.id
+        not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
     )]
     members = {
         member.id: member.display_name
@@ -305,7 +305,7 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
                 FinanceTransaction.occurred_at < datetime.combine(period.start_date, datetime.min.time()),
             ).all()
         previous_visible = [row for row in previous_rows if not row.is_personal or (
-            getattr(user, "workspace_is_owner", True) and row.user_id == user.id
+            not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
         )]
         previous = {"shared": {"income": 0.0, "expense": 0.0},
                     "personal": {"income": 0.0, "expense": 0.0}}
@@ -393,7 +393,7 @@ def _account_scope(user: User):
     return FinanceAccount.family_id.is_(None), FinanceAccount.owner_id == user.id
 
 def _shared_or_owned_scope(model, user: User):
-    if not getattr(user, "workspace_is_owner", True):
+    if not not getattr(user, "workspace_is_guest", False):
         return model.is_shared.is_(True)
     return or_(model.is_shared.is_(True), model.owner_id == user.id)
 
@@ -875,7 +875,7 @@ def monthly_trend(db: Session, user: User, months: int = 12,
         FinanceTransaction.occurred_at < datetime.combine(after_last, datetime.min.time()),
     ).order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
     visible = [row for row in rows if not row.is_personal or (
-        getattr(user, "workspace_is_owner", True) and row.user_id == user.id
+        not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
     )]
     buckets = {}
     cursor = first_month
