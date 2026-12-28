@@ -83,7 +83,9 @@ def get_task(db: Session, family_id: int | None, task_id: int, owner_id: int | N
         query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
         if not include_private:
             query = query.where(Task.is_shared.is_(True))
-    elif not include_private:
+    elif include_private:
+        query = query.where(or_(Task.is_shared.is_(True), Task.created_by == owner_id))
+    else:
         query = query.where(Task.is_shared.is_(True))
     return db.scalar(query)
 
@@ -95,7 +97,9 @@ def get_children(db: Session, family_id: int | None, parent_task_id: int,
         query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
         if not include_private:
             query = query.where(Task.is_shared.is_(True))
-    elif not include_private:
+    elif include_private:
+        query = query.where(or_(Task.is_shared.is_(True), Task.created_by == owner_id))
+    else:
         query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query.order_by(Task.id.asc())).all())
 
@@ -136,7 +140,9 @@ def get_tasks_by_ids(db: Session, family_id: int | None, task_ids: list[int],
         query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
         if not include_private:
             query = query.where(Task.is_shared.is_(True))
-    elif not include_private:
+    elif include_private:
+        query = query.where(or_(Task.is_shared.is_(True), Task.created_by == owner_id))
+    else:
         query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query).all())
 
@@ -151,7 +157,9 @@ def list_series(db: Session, family_id: int | None, root_id: int,
         query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
         if not include_private:
             query = query.where(Task.is_shared.is_(True))
-    elif not include_private:
+    elif include_private:
+        query = query.where(or_(Task.is_shared.is_(True), Task.created_by == owner_id))
+    else:
         query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query.order_by(Task.due_at.asc(), Task.id.asc())).all())
 

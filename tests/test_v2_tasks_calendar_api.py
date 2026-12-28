@@ -110,6 +110,72 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         finally:
             client.close()
 
+    def test_family_task_repository_helpers_preserve_private_visibility(self):
+        with Session(self.engine) as db:
+            private = Task(family_id=self.family_id, created_by=2, title="Чужая личная задача",
+                           is_shared=False)
+            shared = Task(family_id=self.family_id, created_by=2, title="Общая задача",
+                          is_shared=True)
+            db.add_all([private, shared])
+            db.flush()
+            private_child = Task(family_id=self.family_id, created_by=2,
+                                 title="Приватная подзадача", is_shared=False,
+                                 parent_task_id=private.id)
+            shared_child = Task(family_id=self.family_id, created_by=2,
+                                title="Общая подзадача", is_shared=True,
+                                parent_task_id=shared.id)
+            db.add_all([private_child, shared_child])
+            db.commit()
+            self.assertIsNone(task_repository.get_task(db, self.family_id, private.id, 1, True))
+            self.assertIsNotNone(task_repository.get_task(db, self.family_id, shared.id, 1, True))
+            self.assertEqual(task_repository.get_children(db, self.family_id, private.id, 1, True), [])
+            self.assertEqual(task_repository.get_children(db, self.family_id, shared.id, 1, True),
+                             [shared_child])
+            visible_ids = {row.id for row in task_repository.get_tasks_by_ids(
+                db, self.family_id, [private.id, shared.id], 1, True
+            )}
+            self.assertEqual(visible_ids, {shared.id})
+            self.assertEqual(task_repository.list_series(
+                db, self.family_id, private.id, 1, True
+            ), [])
+            self.assertEqual(task_repository.list_series(
+                db, self.family_id, shared.id, 1, True
+            ), [shared])
+
+    def test_family_calendar_series_repository_hides_private_occurrences_for_guest(self):
+        from datetime import datetime
+        with Session(self.engine) as db:
+            private = CalendarEvent(
+                family_id=self.family_id, created_by=2, title="Личная серия",
+                starts_at=datetime(2027, 1, 15, 9), is_shared=False,
+            )
+            shared = CalendarEvent(
+                family_id=self.family_id, created_by=2, title="Общая серия",
+                starts_at=datetime(2027, 1, 15, 10), is_shared=True,
+            )
+            db.add_all([private, shared])
+            db.flush()
+            private_next = CalendarEvent(
+                family_id=self.family_id, created_by=2, title="Личная серия",
+                starts_at=datetime(2027, 1, 22, 9), is_shared=False,
+                recurrence_root_id=private.id,
+            )
+            shared_next = CalendarEvent(
+                family_id=self.family_id, created_by=2, title="Общая серия",
+                starts_at=datetime(2027, 1, 22, 10), is_shared=True,
+                recurrence_root_id=shared.id,
+            )
+            db.add_all([private_next, shared_next])
+            db.commit()
+            visible = calendar_repository.list_series(
+                db, self.family_id, shared.id, owner_id=1, include_private=False
+            )
+            self.assertEqual({row.id for row in visible}, {shared.id, shared_next.id})
+            hidden = calendar_repository.list_series(
+                db, self.family_id, private.id, owner_id=1, include_private=False
+            )
+            self.assertEqual(hidden, [])
+
     def test_standalone_task_queries_use_workspace_owner_not_record_author(self):
         with Session(self.engine) as db:
             db.add_all([

@@ -47,6 +47,8 @@ def list_series(db: Session, family_id: int | None, root_id: int,
         query = query.where(func.coalesce(CalendarEvent.workspace_owner_id, CalendarEvent.created_by) == owner_id)
         if not include_private:
             query = query.where(CalendarEvent.is_shared.is_(True))
+    elif not include_private:
+        query = query.where(CalendarEvent.is_shared.is_(True))
     return list(db.scalars(query.order_by(CalendarEvent.starts_at.asc(), CalendarEvent.id.asc())).all())
 
 
