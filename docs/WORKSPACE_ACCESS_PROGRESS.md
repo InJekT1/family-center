@@ -108,3 +108,19 @@ Status legend:
 5. Build and reconcile the legacy-to-V2 import with dry-run/rollback, then run full personal/family and owner/guest E2E suites.
 
 - [x] CI run `52289506199` passed all 52 steps, including the guarded identity-only importer, read-only identity audit, desktop/mobile browser smoke tests, route authorization, JS syntax, and template parsing.
+
+
+### Guest administrator isolation regression
+
+- Guest projections in both `require_workspace_user` and `resolve_workspace_actor`
+  now force `is_admin=False`. A member's administrator flag is scoped to
+  their own family and must never grant administrative authority in another
+  owner's workspace.
+- Added an API regression where a user who is an administrator in a separate
+  family is invited as a guest: they can read shared birthday entries but
+  cannot edit another owner's entry or receive the owner's family invite code
+  through the dashboard.
+- CI run `52290688073` passed all 52 steps, including the birthday API
+  regression, workspace ACL/private-default suite, route authorization,
+  Chromium desktop/mobile smoke tests, migration safety, JavaScript syntax,
+  and template parsing.
