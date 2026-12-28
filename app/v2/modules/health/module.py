@@ -312,8 +312,6 @@ def build_health_router(session_dependency):
         payload: ChildMeasurementPayload, _csrf: Annotated[None, Depends(require_csrf)],
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        if user.family_id is None and not _is_workspace_guest(user) and payload.is_shared:
-            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
         item = ChildMeasurement(
@@ -400,8 +398,6 @@ def build_health_router(session_dependency):
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_record(payload: HealthRecordPayload, _csrf: Annotated[None, Depends(require_csrf)],
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if user.family_id is None and not _is_workspace_guest(user) and payload.is_shared:
-            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие медицинские записи")
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
         item = HealthRecord(
@@ -418,8 +414,6 @@ def build_health_router(session_dependency):
                      _csrf: Annotated[None, Depends(require_csrf)],
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         item = _editable(db, user, record_id)
-        if user.family_id is None and payload.is_shared:
-            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие медицинские записи")
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
         for field in ("member_name", "record_type", "title", "details", "event_date",
