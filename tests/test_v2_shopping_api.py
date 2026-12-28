@@ -627,6 +627,49 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(refreshed["general_budget_balance"], 300)
 
 
+    def test_checkout_insufficient_fund_rolls_back_receipt_expense_and_item_links(self):
+        funds = self.client.get("/api/v2/finance/accounts/shopping-funds")
+        self.assertEqual(funds.status_code, 200, funds.text)
+        products = next(row for row in funds.json()["items"] if row["name"] == "Продукты")
+        topup = self.client.post(
+            f"/api/v2/finance/accounts/shopping-funds/{products['id']}/topup",
+            json={"action": "add", "amount": 50, "comment": "Тестовый лимит"},
+            headers=self.headers(),
+        )
+        self.assertEqual(topup.status_code, 200, topup.text)
+
+        item = self.client.post(
+            "/api/v2/shopping/items", json={"title": "Покупка дороже остатка"},
+            headers=self.headers(),
+        ).json()
+        marked = self.client.patch(
+            f"/api/v2/shopping/items/{item['id']}", json={"is_purchased": True},
+            headers=self.headers(),
+        )
+        self.assertEqual(marked.status_code, 200, marked.text)
+        expense_before = self.client.get("/api/v2/finance/summary").json()["expense"]
+        receipts_before = self.client.get("/api/v2/shopping/items/receipts").json()["total"]
+
+        checkout = self.client.post("/api/v2/shopping/items/checkout", json={
+            "receipt_total": 120, "add_to_budget": True,
+            "fund_account_id": products["id"], "item_ids": [item["id"]],
+        }, headers=self.headers())
+        self.assertEqual(checkout.status_code, 409, checkout.text)
+
+        refreshed_funds = self.client.get("/api/v2/finance/accounts/shopping-funds").json()
+        balance = next(row["balance"] for row in refreshed_funds["items"] if row["id"] == products["id"])
+        self.assertEqual(balance, 50)
+        self.assertEqual(
+            self.client.get("/api/v2/finance/summary").json()["expense"], expense_before,
+        )
+        self.assertEqual(
+            self.client.get("/api/v2/shopping/items/receipts").json()["total"], receipts_before,
+        )
+        current = self.client.get("/api/v2/shopping/items").json()["items"]
+        unchanged = next(row for row in current if row["id"] == item["id"])
+        self.assertTrue(unchanged["is_purchased"])
+        self.assertIsNone(unchanged.get("receipt_id"))
+
     def test_standalone_user_can_top_up_and_spend_personal_shopping_fund(self):
         solo = TestClient(create_app(
             Settings(session_secret="shopping-solo-fund-secret-more-than-32-bytes",
