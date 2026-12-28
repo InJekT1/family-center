@@ -332,6 +332,9 @@ class WorkspaceAccessApiTests(unittest.TestCase):
                 hashed_password=hash_password("workspace test password"),
                 family_id=None,
             ))
+            # Flush the referenced user before inserting its ACL row; SQLite
+            # enforces the owner_id/invited_by foreign keys immediately.
+            db.flush()
             db.add(WorkspaceAccess(
                 owner_id=103, member_id=102, invited_by=103,
                 can_recipes=True, is_active=True,
