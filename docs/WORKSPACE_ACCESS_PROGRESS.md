@@ -56,7 +56,8 @@ Status legend:
 - [x] Personal and family transaction scopes are separated in the finance service.
 - [x] Account transfers debit/credit balances atomically and create transfer + paired ledger entries.
 - [x] Transfer entries are not represented as income/expense transactions, avoiding double counting in monthly totals.
-- [~] Transfer rollback is covered; successful transfers assert one transfer record, exactly two linked ledger rows, equal debit/credit amounts, and unchanged income/expense totals. Shopping fund debits now also have an atomic sufficient-balance condition. Add explicit concurrent-transfer coverage and broaden reconciliation across all account-adjustment pathways.
+- [x] Account adjustments now commit the SQL balance change and its audit-ledger row in one transaction; a ledger/commit failure rolls back the balance update too. API regression verifies add/subtract history reconciles to the resulting balance and that account movements do not change income/expense totals.
+- [~] Transfer rollback is covered; successful transfers assert one transfer record, exactly two linked ledger rows, equal debit/credit amounts, and unchanged income/expense totals. Shopping fund debits also have an atomic sufficient-balance condition. Explicit concurrent-transfer coverage and broader reconciliation of every account-adjustment pathway remain outstanding.
 - [x] Shopping checkout payer, receipt linkage, budget expense, and fund debit are covered together; insufficient funds now block the atomic SQL debit and roll back receipt, expense, and item linkage.
 
 ## 5. Mobile safety and daily-use UX
