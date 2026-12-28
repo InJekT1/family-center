@@ -548,6 +548,35 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         self.assertEqual(workspaces.status_code, 200, workspaces.text)
         self.assertNotIn(103, {item["owner_id"] for item in workspaces.json()["available"]})
 
+    def test_familyless_workspace_acl_is_blocked_at_each_module_boundary(self):
+        from sqlalchemy.orm import Session
+        from app.v2.modules.family.models import WorkspaceAccess
+
+        with Session(self.engine) as db:
+            db.add(WorkspaceAccess(
+                owner_id=103, member_id=102, invited_by=103,
+                can_shopping=True, can_recipes=True, can_finance=True,
+                can_tasks=True, can_auto=True, can_home=True,
+                can_health=True, can_chat=True, is_active=True,
+            ))
+            db.commit()
+
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "103"}
+            for path in (
+                "/api/v2/tasks",
+                "/api/v2/health/records",
+                "/api/v2/home/items",
+                "/api/v2/recipes",
+            ):
+                with self.subTest(path=path):
+                    response = guest.get(path, headers=selected)
+                    self.assertEqual(response.status_code, 409, response.text)
+        finally:
+            guest.close()
+
     def test_user_cannot_grant_access_to_self_or_unknown_user(self):
         headers = {"x-csrf-token": self.csrf}
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
