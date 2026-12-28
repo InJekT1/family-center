@@ -207,7 +207,7 @@ def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | N
     if not _can_manage_event(user, source):
         raise PermissionError("Дублировать событие может его автор или администратор семьи")
     duplicate = CalendarEvent(
-        family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+        family_id=source.family_id, workspace_owner_id=source.workspace_owner_id,
         created_by=user.id, title=source.title,
         notes=source.notes, starts_at=source.starts_at, ends_at=source.ends_at,
         all_day=source.all_day, repeat_interval="once",
