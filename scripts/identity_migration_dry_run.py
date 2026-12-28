@@ -30,7 +30,6 @@ OPTIONAL_COLUMNS = {
               "mute_until", "show_statuses", "salary_day"},
 }
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,31}$")
-SUPPORTED_HASH_PREFIXES = ("$2a$", "$2b$", "$2y$", "pbkdf2_sha256$")
 
 
 def _identifier(value: str) -> str:
@@ -64,7 +63,7 @@ def _hash_scheme(value: Any) -> str:
     """Return a safe scheme label; never include unknown hash contents in reports."""
     if not isinstance(value, str) or not value:
         return "unsupported"
-    if value.startswith(("\\u00242a\\u0024", "\\u00242b\\u0024", "\\u00242y\\u0024")):
+    if value[:4] in {"$2a$", "$2b$", "$2y$"}:
         return "bcrypt"
     if value.startswith("pbkdf2_sha256$"):
         return "pbkdf2_sha256"
@@ -338,7 +337,7 @@ def main() -> int:
     rendered = json.dumps(report, ensure_ascii=False, indent=2)
     if args.json_path:
         args.json_path.parent.mkdir(parents=True, exist_ok=True)
-        args.json_path.write_text(rendered + "\\n", encoding="utf-8")
+        args.json_path.write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
     return 2 if report["status"] == "blocked" else 0
 
