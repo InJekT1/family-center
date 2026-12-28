@@ -343,8 +343,6 @@ def build_health_router(session_dependency):
         item = db.scalar(query)
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
-        if user.family_id is None and not _is_workspace_guest(user) and payload.is_shared:
-            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
         if item.owner_id != user.id and (not _can_manage_shared_health(user) or not item.is_shared):
