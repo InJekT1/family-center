@@ -244,10 +244,10 @@ class V2CalendarAgendaApiTests(unittest.TestCase):
 
     def test_week_agenda_can_include_undated_backlog_without_leaking_private_tasks(self):
         dated = self.client.post("/api/v2/tasks", json={
-            "title": "С датой", "due_at": "2026-12-22T09:00:00",
+            "title": "С датой", "due_at": "2026-12-22T09:00:00", "is_shared": True,
         }, headers=self.headers).json()
         undated = self.client.post("/api/v2/tasks", json={
-            "title": "Без срока",
+            "title": "Без срока", "is_shared": True,
         }, headers=self.headers).json()
         private = self.client.post("/api/v2/tasks", json={
             "title": "Личная без срока", "is_shared": False,
