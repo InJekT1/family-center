@@ -38,11 +38,13 @@ class ShoppingReceipt(Base):
     __tablename__ = "shopping_receipts_v2"
     __table_args__ = (
         Index("ix_shopping_receipts_v2_family_purchased", "family_id", "purchased_at"),
+        Index("ix_shopping_receipts_v2_paid_by_user_id", "paid_by_user_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    paid_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
     store_name: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     total: Mapped[float] = mapped_column(Float, nullable=False)
     finance_transaction_id: Mapped[int | None] = mapped_column(
