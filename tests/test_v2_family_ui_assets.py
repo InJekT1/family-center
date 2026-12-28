@@ -87,7 +87,7 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('button.hidden = tab === "list" || tab === "menu" ? !canShopping : !(canShopping || canRecipes)', today)
         self.assertIn('workspaceListCache = result', today)
         self.assertIn('applyWorkspacePermissions();', today)
-        workspace_change = today[today.indexOf('workspaceSwitch?.addEventListener("change"'):]
+        workspace_change = today[today.index('workspaceSwitch?.addEventListener("change"'):]
         self.assertLess(
             workspace_change.indexOf('applyWorkspacePermissions();'),
             workspace_change.indexOf('await showDashboard();'),
