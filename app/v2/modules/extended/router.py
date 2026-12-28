@@ -172,9 +172,19 @@ def _medication_course_scope(user):
     if user.family_id is None:
         return (MedicationCourse.family_id.is_(None) &
                 (MedicationCourse.owner_id == user.id))
+    if hasattr(user, "workspace_is_owner") and not user.workspace_is_owner:
+        return (MedicationCourse.family_id == user.family_id) & MedicationCourse.is_shared.is_(True)
     return (MedicationCourse.family_id == user.family_id) & (
         MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)
     )
+
+
+def _can_manage_medication_course(user, course):
+    if course.owner_id == user.id:
+        return True
+    if hasattr(user, "workspace_is_owner"):
+        return bool(user.workspace_is_owner)
+    return bool(user.is_admin)
 
 
 class VehiclePayload(BaseModel):
@@ -367,7 +377,7 @@ def build_extended_router(session_dependency):
         item = _get_vehicle(db, user.family_id, vehicle_id, user.id)
         if item is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
-        if item.owner_id != user.id and not user.is_admin:
+        if not _can_manage_medication_course(user, item):
             raise HTTPException(status_code=403, detail="Изменять автомобиль может его владелец или администратор")
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
@@ -828,6 +838,10 @@ def build_extended_router(session_dependency):
     def create_medication_course(payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
         if user.family_id is None and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие курсы")
+        if hasattr(user, "workspace_is_owner") and not user.workspace_is_owner and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие курсы")
+        if hasattr(user, "workspace_is_owner") and not user.workspace_is_owner and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие курсы")
         if payload.end_date and payload.end_date < payload.start_date:
             raise HTTPException(status_code=422, detail="Дата окончания раньше даты начала")
         item = MedicationCourse(family_id=user.family_id, owner_id=user.id, member_name=payload.member_name.strip(), medicine_name=payload.medicine_name.strip(), instructions=payload.instructions.strip(), start_date=payload.start_date.isoformat(), end_date=payload.end_date.isoformat() if payload.end_date else "", schedule_json=json.dumps(payload.schedule), is_shared=payload.is_shared, is_active=True)
@@ -845,10 +859,10 @@ def build_extended_router(session_dependency):
         else:
             query = select(MedicationCourse).where(
                 MedicationCourse.family_id == user.family_id,
-                (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)),
+                (MedicationCourse.is_shared.is_(True) if hasattr(user, "workspace_is_owner") and not user.workspace_is_owner else (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))),
             )
         rows = db.scalars(query.order_by(MedicationCourse.start_date.desc())).all()
-        return {"items": [{"id": x.id, "member_name": x.member_name, "medicine_name": x.medicine_name, "instructions": x.instructions, "start_date": x.start_date, "end_date": x.end_date, "schedule": json.loads(x.schedule_json or "[]"), "is_shared": x.is_shared, "is_active": x.is_active, "can_edit": x.owner_id == user.id or user.is_admin} for x in rows]}
+        return {"items": [{"id": x.id, "member_name": x.member_name, "medicine_name": x.medicine_name, "instructions": x.instructions, "start_date": x.start_date, "end_date": x.end_date, "schedule": json.loads(x.schedule_json or "[]"), "is_shared": x.is_shared, "is_active": x.is_active, "can_edit": x.owner_id == user.id or _can_manage_medication_course(user, x)} for x in rows]}
 
     @router.patch("/api/v2/health/medication-courses/{course_id}")
     def update_medication_course(course_id: int, payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
