@@ -60,6 +60,21 @@ class V2FinanceUiAssetTests(unittest.TestCase):
         self.assertIn('historyButton.setAttribute("aria-expanded", "false")', finance)
 
 
+    def test_transaction_edit_and_archive_use_inline_controls_and_cent_validation(self):
+        root = Path(__file__).resolve().parents[1]
+        finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        self.assertIn("fc-finance-edit-form", finance)
+        self.assertIn(r"/^\\d+([.,]\\d{1,2})?$/", finance)
+        self.assertIn('method: "PATCH"', finance)
+        self.assertIn('method: "DELETE"', finance)
+        self.assertIn('remove.textContent = "Точно?"', finance)
+        self.assertNotIn("window.prompt", finance)
+        self.assertNotIn("window.confirm", finance)
+        self.assertIn(".fc-finance-edit-form", styles)
+
+
+
 if __name__ == "__main__":
     unittest.main()
 
