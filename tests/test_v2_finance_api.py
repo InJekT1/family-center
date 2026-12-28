@@ -707,12 +707,17 @@ class V2FinanceApiTests(unittest.TestCase):
                     user_id=1, entry_type="expense", category="Продукты", amount=1200,
                     comment="Текущий период", is_personal=False,
                     occurred_at=datetime.combine(current_start, datetime.min.time())),
+                FinanceTransaction(family_id=None, workspace_owner_id=1, period_id=previous_period.id,
+                    user_id=1, entry_type="expense", category="Личное пространство", amount=777,
+                    comment="Не должно попадать в семейное сравнение", is_shared=True,
+                    is_personal=True, occurred_at=datetime.combine(previous_start, datetime.min.time())),
             ])
             db.commit()
             user = db.query(User).filter(User.id == 1).one()
             report = finance_service.period_breakdown(db, user, current_period.id)
         comparison = report["comparison"]
         self.assertEqual(comparison["shared"]["expense"], 900)
+        self.assertEqual(comparison["personal"]["expense"], 0)
         self.assertEqual(comparison["previous_start"], previous_start.isoformat())
         self.assertEqual(report["shared"]["expense"], 1200)
 
