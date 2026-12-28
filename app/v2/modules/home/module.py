@@ -382,7 +382,17 @@ def build_home_router(session_dependency):
     @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
     def remove_item(item_id: int, _csrf: Annotated[None, Depends(require_csrf)],
                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        db.delete(_editable(db, user, item_id))
+        item = _editable(db, user, item_id)
+        foreign_expense_id = db.scalar(select(HomeItemExpense.id).where(
+            HomeItemExpense.item_id == item.id,
+            HomeItemExpense.owner_id != user.id,
+        ).limit(1))
+        if foreign_expense_id is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="У вещи есть расходы других участников. Сначала сохраните их историю отдельно.",
+            )
+        db.delete(item)
         db.commit()
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
