@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0046_finance_legacy_period_snapshots"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0053_merge_personal_finance_workspace_heads"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -173,7 +173,7 @@ class V2MigrationTests(unittest.TestCase):
                 column["name"] for column in inspect(engine).get_columns("finance_transactions_v2")
             }
             self.assertTrue({"family_id", "period_id", "user_id", "entry_type", "amount",
-                             "is_personal", "is_salary_contribution"} <= finance_columns)
+                             "is_personal", "is_shared", "is_salary_contribution"} <= finance_columns)
             finance_family_column = next(column for column in inspect(engine).get_columns("finance_transactions_v2") if column["name"] == "family_id")
             finance_period_column = next(column for column in inspect(engine).get_columns("finance_transactions_v2") if column["name"] == "period_id")
             self.assertTrue(finance_family_column["nullable"])
