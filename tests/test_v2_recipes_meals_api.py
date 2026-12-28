@@ -701,9 +701,6 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(invalid.status_code, 422)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_dashboard_snapshot_includes_meals_scheduled_more_than_30_days_ahead(self):
         recipe = self.create_recipe(title="Праздничный пирог")
@@ -723,3 +720,57 @@ if __name__ == "__main__":
             {(item["plan_date"], item["recipe_title"], item["meal_type"]) for item in dated},
         )
         self.assertFalse(any(item["kind"] == "meal" for item in snapshot.json()["priority_items"]))
+
+    def test_recipe_categories_are_persistent_and_shared_with_family(self):
+        listed = self.client.get("/api/v2/recipes/categories")
+        self.assertEqual(listed.status_code, 200, listed.text)
+        self.assertIn("Завтраки", listed.json()["categories"])
+
+        created = self.client.post(
+            "/api/v2/recipes/categories",
+            json={"name": "Домашние супы"},
+            headers=self.headers(),
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        spouse = TestClient(self.app)
+        try:
+            self.login(spouse, "spouse")
+            self.assertIn("Домашние супы", spouse.get("/api/v2/recipes/categories").json()["categories"])
+        finally:
+            spouse.close()
+
+        recipe = self.create_recipe(category="Домашние супы", title="Борщ")
+        renamed = self.client.patch(
+            "/api/v2/recipes/categories/Домашние%20супы",
+            json={"name": "Супы семьи"}, headers=self.headers(),
+        )
+        self.assertEqual(renamed.status_code, 200, renamed.text)
+        self.assertIn("Супы семьи", renamed.json()["categories"])
+        saved_recipe = self.client.get("/api/v2/recipes").json()["recipes"]
+        self.assertEqual(next(item for item in saved_recipe if item["id"] == recipe["id"])["category"], "Супы семьи")
+
+        deleted = self.client.delete("/api/v2/recipes/categories/Супы%20семьи", headers=self.headers())
+        self.assertEqual(deleted.status_code, 204)
+        self.assertNotIn("Супы семьи", self.client.get("/api/v2/recipes/categories").json()["categories"])
+
+    def test_recipe_categories_are_isolated_between_families_and_personal_users(self):
+        created = self.client.post(
+            "/api/v2/recipes/categories", json={"name": "Только семья А"}, headers=self.headers()
+        )
+        self.assertEqual(created.status_code, 201)
+        outsider = TestClient(self.app)
+        solo = TestClient(self.app)
+        try:
+            self.login(outsider, "outsider")
+            self.assertNotIn("Только семья А", outsider.get("/api/v2/recipes/categories").json()["categories"])
+            solo_csrf = self.login(solo, "solo-cook")
+            self.assertNotIn("Только семья А", solo.get("/api/v2/recipes/categories").json()["categories"])
+            response = solo.post("/api/v2/recipes/categories", json={"name": "Личная"}, headers={"x-csrf-token": solo_csrf})
+            self.assertEqual(response.status_code, 201, response.text)
+        finally:
+            outsider.close()
+            solo.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
