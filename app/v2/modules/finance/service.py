@@ -735,7 +735,8 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
 
     try:
         db.add(FinanceAccountEntry(
-            family_id=user.family_id, account_id=account_id, user_id=user.id,
+            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+            account_id=account_id, user_id=user.id,
             action=action, amount=amount_rounded, balance_after=balance_after,
             comment=comment.strip(),
         ))
