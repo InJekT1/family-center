@@ -168,26 +168,32 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         })
         self.assertEqual(updated.status_code, 200, updated.text)
         self.assertTrue(updated.json()["can_finance"])
-        removed = self.client.delete("/api/v2/workspaces/access/102", headers=headers)
-        self.assertEqual(removed.status_code, 204)
-        members = self.client.get("/api/v2/workspaces").json()["members"]
-        revoked = next(item for item in members if item["member_id"] == 102)
-        self.assertFalse(revoked["is_active"])
 
-        # Revocation must invalidate already-known workspace IDs, not merely
-        # hide the workspace from the selector.
-        revoked_guest = self.client.__class__(self.app)
+        # Keep the guest session alive across revocation. A stale selected
+        # workspace header must stop working immediately without re-login.
+        active_guest = self.client.__class__(self.app)
         try:
-            self._login(revoked_guest, "workspace-guest")
-            available = revoked_guest.get("/api/v2/workspaces")
+            self._login(active_guest, "workspace-guest")
+            selected_headers = {"X-Workspace-Owner-ID": "101"}
+            finance_before_revoke = active_guest.get(
+                "/api/v2/finance/summary", headers=selected_headers,
+            )
+            self.assertEqual(finance_before_revoke.status_code, 200, finance_before_revoke.text)
+            removed = self.client.delete("/api/v2/workspaces/access/102", headers=headers)
+            self.assertEqual(removed.status_code, 204)
+            members = self.client.get("/api/v2/workspaces").json()["members"]
+            revoked = next(item for item in members if item["member_id"] == 102)
+            self.assertFalse(revoked["is_active"])
+
+            stale_request = active_guest.get(
+                "/api/v2/finance/summary", headers=selected_headers,
+            )
+            self.assertEqual(stale_request.status_code, 404, stale_request.text)
+            available = active_guest.get("/api/v2/workspaces")
             self.assertEqual(available.status_code, 200, available.text)
             self.assertEqual(available.json()["available"], [])
-            selected = revoked_guest.get(
-                "/api/v2/recipes", headers={"X-Workspace-Owner-ID": "101"},
-            )
-            self.assertEqual(selected.status_code, 404, selected.text)
         finally:
-            revoked_guest.close()
+            active_guest.close()
 
     def test_module_routes_use_selected_workspace_and_filter_private_recipes(self):
         from sqlalchemy.orm import Session
