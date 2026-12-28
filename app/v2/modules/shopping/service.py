@@ -359,7 +359,7 @@ def repeat_purchased_items(db: Session, user: User, item_ids: list[int]) -> list
 
 
 def serialize_item(item: ShoppingItem, db: Session | None = None) -> dict:
-    author = db.get(User, item.created_by) if db is not None and item.family_id is not None else None
+    author = db.get(User, item.created_by) if db is not None else None
     return {
         "id": item.id,
         "title": item.title,
