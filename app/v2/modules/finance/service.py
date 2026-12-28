@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from ..identity.models import User
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
-from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate
 
 from .period_rules import month_day as _month_day, period_bounds, configured_close_day
 from .account_access import account_visibility_scope as _account_visibility_scope
@@ -294,6 +294,59 @@ def create_account(db: Session, user: User, payload: FinanceAccountCreate):
     db.add(item)
     db.commit()
     db.refresh(item)
+    return item
+
+
+def update_account(db: Session, user: User, account_id: int, payload: FinanceAccountUpdate):
+    personal_scope = personal_workspace_scope(
+        FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+    )
+    scope = personal_scope if user.family_id is None else or_(
+        FinanceAccount.family_id == user.family_id, personal_scope
+    )
+    item = db.query(FinanceAccount).filter(
+        FinanceAccount.id == account_id, scope, FinanceAccount.is_active.is_(True),
+        _account_visibility_scope(user),
+    ).first()
+    if item is None:
+        return None
+    if item.owner_id != user.id and not (
+        item.is_shared and _can_manage_shared_finance(user)
+    ):
+        raise PermissionError("Изменять счёт может его автор или владелец пространства")
+    changes = payload.model_dump(exclude_unset=True)
+    if getattr(user, "workspace_is_guest", False) and changes.get("is_shared") is False:
+        raise ValueError("В общем пространстве гостю доступны только общие счета")
+    for field, value in changes.items():
+        setattr(item, field, value.strip() if field == "name" else value)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+def deactivate_account(db: Session, user: User, account_id: int):
+    personal_scope = personal_workspace_scope(
+        FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+    )
+    scope = personal_scope if user.family_id is None else or_(
+        FinanceAccount.family_id == user.family_id, personal_scope
+    )
+    item = db.query(FinanceAccount).filter(
+        FinanceAccount.id == account_id, scope, FinanceAccount.is_active.is_(True),
+        _account_visibility_scope(user),
+    ).first()
+    if item is None:
+        return None
+    if item.owner_id != user.id and not (
+        item.is_shared and _can_manage_shared_finance(user)
+    ):
+        raise PermissionError("Отключить счёт может его автор или владелец пространства")
+    if item.name in (*SHOPPING_FUND_NAMES, "Общий бюджет"):
+        raise ValueError("Системный счёт нельзя отключить")
+    if round(float(item.balance), 2) != 0:
+        raise ValueError("Перед отключением счёта переведите остаток на другой счёт")
+    item.is_active = False
+    db.commit()
     return item
 
 
@@ -1019,7 +1072,6 @@ def list_account_entries(db: Session, user: User, account_id: int):
     scope = personal_scope if user.family_id is None else or_(FinanceAccount.family_id == user.family_id, personal_scope)
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, scope,
-        FinanceAccount.is_active.is_(True),
         _account_visibility_scope(user),
     ).first()
     if account is None:
