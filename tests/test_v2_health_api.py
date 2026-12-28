@@ -225,7 +225,8 @@ class V2HealthApiTests(unittest.TestCase):
             headers={"x-csrf-token": self._csrf(self.member)},
         )
         self.assertEqual(forbidden.status_code, 403)
-        self.assertEqual(self.outsider.get("/api/v2/health/records/measurements").status_code, 409)
+        self.assertEqual(self.outsider.get("/api/v2/health/records/measurements").status_code, 200)
+        self.assertEqual(self.outsider.get("/api/v2/health/records/measurements").json()["items"], [])
 
     def test_health_records_support_date_range_and_reject_invalid_ranges(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
@@ -249,6 +250,10 @@ class V2HealthApiTests(unittest.TestCase):
             "member_name": "Кто-то", "title": "Визит",
         }, headers={"x-csrf-token": self._csrf(self.outsider)})
         self.assertEqual(outsider.status_code, 201, outsider.text)
+        shared = self.outsider.post("/api/v2/health/records", json={
+            "member_name": "Личная запись", "title": "Не общая", "is_shared": True,
+        }, headers={"x-csrf-token": self._csrf(self.outsider)})
+        self.assertEqual(shared.status_code, 422, shared.text)
 
     def test_reminders_endpoint_supports_custom_horizon_and_hides_completed(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
