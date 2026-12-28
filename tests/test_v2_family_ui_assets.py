@@ -20,6 +20,15 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('member.is_active ? "Сохранить права" : "Сохранить и восстановить доступ"', settings)
         self.assertIn("revoke.hidden = !member.is_active", settings)
 
+    def test_english_workspace_shell_opens_before_lazy_course_bundle_finishes(self):
+        root = Path(__file__).resolve().parents[1]
+        loader = (root / "static/v2/english_loader.js").read_text(encoding="utf-8")
+        self.assertIn('const app = document.getElementById("english-app")', loader)
+        self.assertIn('if (app) app.hidden = false', loader)
+        self.assertIn('if (card) card.hidden = true', loader)
+        self.assertLess(loader.index('if (app) app.hidden = false'), loader.index('await ensureLoaded()'))
+        self.assertIn('syncStatus.textContent = error.message', loader)
+
     def test_shopping_wake_lock_and_modal_dismissal_are_explicit(self):
         from pathlib import Path
         html = Path("templates/v2/today.html").read_text(encoding="utf-8")
