@@ -24,7 +24,7 @@ class Recipe(Base):
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     ingredients: Mapped[str] = mapped_column(Text, nullable=False)
     instructions: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
