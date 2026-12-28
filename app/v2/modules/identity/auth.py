@@ -20,6 +20,11 @@ class LoginPayload(BaseModel):
     username: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=1, max_length=1024)
 
+    @field_validator("username")
+    @classmethod
+    def normalize_username(cls, value: str) -> str:
+        return value.strip().lower()
+
 
 class RegistrationPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")

@@ -46,6 +46,16 @@ class V2AuthApiTests(unittest.TestCase):
         self.assertEqual(snapshot.json()["family"]["name"], "Дом")
         self.assertEqual(snapshot.json()["family"]["members"][0]["display_name"], "Тест")
 
+    def test_login_normalizes_legacy_mixed_case_username(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        response = self.client.post(
+            "/api/v2/auth/login",
+            json={"username": "  TEST-USER  ", "password": "strong test password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["user"]["username"], "test-user")
+
     def test_login_rejects_missing_csrf_and_bad_credentials(self):
         no_csrf = self.client.post("/api/v2/auth/login",
             json={"username": "test-user", "password": "strong test password"})

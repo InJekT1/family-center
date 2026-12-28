@@ -106,3 +106,5 @@ Status legend:
 3. Complete shopping checkout ↔ budget ↔ receipt reconciliation, including no-double-count invariants, plus concurrent-transfer/account-adjustment coverage.
 4. Add shopping WebSocket partial updates and chat realtime/reconnect behavior; manually verify Wake Lock, keyboard, dialogs and scroll/focus on iPhone Safari.
 5. Build and reconcile the legacy-to-V2 import with dry-run/rollback, then run full personal/family and owner/guest E2E suites.
+
+- [x] CI run `52289506199` passed all 52 steps, including the guarded identity-only importer, read-only identity audit, desktop/mobile browser smoke tests, route authorization, JS syntax, and template parsing.

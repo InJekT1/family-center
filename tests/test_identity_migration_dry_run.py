@@ -28,7 +28,7 @@ class IdentityMigrationDryRunTests(unittest.TestCase):
                 '$2b$12$abcdefghijklmnopqrstuvwxyz012345678901234567890123456789', 1, 1, 15);
             INSERT INTO users VALUES (11, 'owneruser', 'Guest',
                 'unstructured-private-hash-value', 1, 0, 0);
-            INSERT INTO users VALUES (12, 'solo', 'Solo', 'pbkdf2_sha256$valid', NULL, 0, NULL);
+            INSERT INTO users VALUES (12, 'solo', 'Solo', '$pbkdf2-sha256$29000$c2FsdA$ZGlnaWVzdA', NULL, 0, NULL);
         """)
         connection.commit()
         connection.close()

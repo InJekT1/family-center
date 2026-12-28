@@ -25,7 +25,7 @@ class ImportLegacyIdentityTests(unittest.TestCase):
             );
             INSERT INTO users VALUES (
                 42, 'SoloLearner', 'Solo',
-                'pbkdf2_sha256$29000$salt$digest', NULL, 0
+                '$pbkdf2-sha256$29000$c2FsdA$ZGlnaWVzdA', NULL, 0
             );
         """)
         db.commit()

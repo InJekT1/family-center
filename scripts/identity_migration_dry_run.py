@@ -65,7 +65,7 @@ def _hash_scheme(value: Any) -> str:
         return "unsupported"
     if value[:4] in {"$2a$", "$2b$", "$2y$"}:
         return "bcrypt"
-    if value.startswith("pbkdf2_sha256$"):
+    if value.startswith(("$pbkdf2-sha256$", "pbkdf2_sha256$")):
         return "pbkdf2_sha256"
     return "unsupported"
 
