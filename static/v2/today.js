@@ -117,18 +117,19 @@
   const setShoppingTab = (tab) => {
     if (!shoppingWorkspace || !["list", "menu", "archive"].includes(tab)) return;
     shoppingWorkspace.dataset.shoppingTab = tab;
-    shoppingCard.hidden = tab !== "list";
-    mealsCard.hidden = tab === "list";
+    const canAccess = (node) => Boolean(node) && node.dataset.workspaceAccessHidden !== "true";
+    shoppingCard.hidden = tab !== "list" || !canAccess(shoppingCard);
+    mealsCard.hidden = tab === "list" || !canAccess(mealsCard);
     const entry = document.getElementById("shopping-entry");
-    if (entry) entry.hidden = tab !== "list";
+    if (entry) entry.hidden = tab !== "list" || !canAccess(entry);
     const archiveRecipes = document.getElementById("shopping-recipes-archive");
     const archiveHistory = document.getElementById("shopping-history-archive");
     const datedMenuTools = document.getElementById("dated-meal-tools");
-    const datedMealsArchive = document.querySelector(".fc-dated-meals-archive");
-    if (archiveRecipes) archiveRecipes.hidden = tab !== "archive";
-    if (archiveHistory) archiveHistory.hidden = tab !== "archive";
-    if (datedMenuTools) datedMenuTools.hidden = tab !== "menu";
-    if (datedMealsArchive) datedMealsArchive.hidden = tab !== "menu";
+    const datedMealsArchive = document.getElementById("dated-meals-archive");
+    if (archiveRecipes) archiveRecipes.hidden = tab !== "archive" || !canAccess(archiveRecipes);
+    if (archiveHistory) archiveHistory.hidden = tab !== "archive" || !canAccess(archiveHistory);
+    if (datedMenuTools) datedMenuTools.hidden = tab !== "menu" || !canAccess(datedMenuTools);
+    if (datedMealsArchive) datedMealsArchive.hidden = tab !== "menu" || !canAccess(datedMealsArchive);
     shoppingTabs.forEach((button) => {
       if (button.dataset.shoppingTab === tab) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
@@ -1047,6 +1048,7 @@
     setNodeAccess("birthdays-card", allowed("can_home"));
     setNodeAccess("finance-card", allowed("can_finance"));
     setNodeAccess("shopping-workspace", canShopping || canRecipes);
+    setNodeAccess("meals-card", canShopping || canRecipes);
     setNodeAccess("health-card", allowed("can_health"));
     setNodeAccess("medication-card", allowed("can_health"));
     setNodeAccess("storage-card", allowed("can_home"));
