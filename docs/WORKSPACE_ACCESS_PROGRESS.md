@@ -45,7 +45,7 @@ Status legend:
 - [x] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
 - [x] Health records, growth measurements, and medication courses: guest views are restricted to shared records; private creation in the owner's workspace is rejected.
 - [~] Auto: vehicle records are scoped to the selected family workspace; the module remains an explicit exception granted through `can_auto`. Vehicle and log deletion now enforce author-or-workspace-owner rights, with guest/owner regression coverage; the remaining endpoints still need a full audit.
-- [~] Historical author display remains available after membership revocation: task and shopping records now have a regression proving that the former guest's author ID/name and shared rows remain visible to the owner; audit remaining shared modules.
+- [~] Historical author display remains available after membership revocation: task and shopping records preserve former guest author ID/name and shared rows; dashboard task and shopping cards display `Добавил: …` for multi-member workspaces. Extend equivalent display and retention checks to other shared modules.
 - [ ] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked.
 - [ ] Enforce author-or-workspace-owner deletion rules consistently across every shared module.
 
@@ -54,7 +54,7 @@ Status legend:
 - [x] Personal and family transaction scopes are separated in the finance service.
 - [x] Account transfers debit/credit balances atomically and create transfer + paired ledger entries.
 - [x] Transfer entries are not represented as income/expense transactions, avoiding double counting in monthly totals.
-- [~] Add stronger invariant tests for rollback, concurrent transfers, and account-ledger reconciliation across all transfer pathways.
+- [~] Transfer rollback is covered; successful transfers now assert one transfer record, exactly two linked ledger rows, equal debit/credit amounts, and unchanged income/expense totals. Add explicit concurrent-transfer coverage and broaden reconciliation across all account-adjustment pathways.
 - [x] Shopping checkout payer, receipt linkage, budget expense, and fund debit are covered together; insufficient funds now block the atomic SQL debit and roll back receipt, expense, and item linkage.
 
 ## 5. Mobile safety and daily-use UX
@@ -62,7 +62,7 @@ Status legend:
 - [x] Wake Lock control is wired into the shopping and recipe UI; it re-acquires on visibility return and reports unsupported/failed states. Real-device verification remains pending.
 - [x] Native shopping/recipe dialogs prevent Escape cancellation and backdrop-click dismissal; users must use explicit dialog controls. Swipe/back gesture behavior still requires iPhone Safari verification.
 - [~] Destructive actions have confirmation in several flows; complete module-wide audit and bulk-delete safeguards remain pending.
-- [ ] Shopping/task author labels in shared spaces.
+- [x] Shopping/task author labels are rendered on dashboard cards in multi-member workspaces when the API provides an author name.
 - [ ] Shopping WebSocket updates without full page rerender or loss of scroll/focus.
 - [~] iPhone safe-area CSS and mobile dialog sizing are implemented; verify keyboard behavior, scrolling, and Safari interactions on a real device.
 - [ ] Keep mobile dashboard compact and avoid rendering every module as a large home-screen card.
