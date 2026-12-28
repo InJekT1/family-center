@@ -31,7 +31,7 @@ def upgrade():
 
     op.execute(sa.text(
         "UPDATE finance_account_transfers_v2 SET workspace_owner_id = ("
-        "SELECT owner_id FROM finance_accounts_v2 "
+        "SELECT COALESCE(workspace_owner_id, owner_id) FROM finance_accounts_v2 "
         "WHERE finance_accounts_v2.id = finance_account_transfers_v2.source_account_id"
         ") WHERE family_id IS NULL AND workspace_owner_id IS NULL"
     ))
