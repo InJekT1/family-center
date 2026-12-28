@@ -23,7 +23,7 @@ class Task(Base):
     due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
     repeat_interval: Mapped[str] = mapped_column(String(12), nullable=False, default="once")
     custom_next_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, index=True)
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     is_completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     is_archived: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
