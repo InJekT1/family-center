@@ -55,7 +55,7 @@ class ChildMeasurementPayload(BaseModel):
     height_cm: float | None = Field(default=None, gt=20, le=250)
     weight_kg: float | None = Field(default=None, gt=0.5, le=300)
     notes: str = Field(default="", max_length=500)
-    is_shared: bool = True
+    is_shared: bool = False
 
     @field_validator("member_name")
     @classmethod
