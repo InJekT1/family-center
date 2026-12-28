@@ -137,6 +137,47 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         removed = self.client.delete("/api/v2/workspaces/access/102", headers=headers)
         self.assertEqual(removed.status_code, 204)
 
+    def test_module_routes_use_selected_workspace_and_filter_private_recipes(self):
+        from sqlalchemy.orm import Session
+        from app.v2.modules.identity.models import User
+        from app.v2.modules.recipes.models import Recipe
+
+        with Session(self.engine) as db:
+            owner = db.get(User, 101)
+            family_id = owner.family_id
+            db.add_all([
+                Recipe(family_id=family_id, owner_id=101, category="Другое",
+                       title="Общий рецепт", ingredients="Мука", instructions="",
+                       is_shared=True),
+                Recipe(family_id=family_id, owner_id=101, category="Другое",
+                       title="Личный рецепт", ingredients="Сахар", instructions="",
+                       is_shared=False),
+            ])
+            db.commit()
+
+        headers = {"x-csrf-token": self.csrf}
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_recipes": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            own_space = guest.get("/api/v2/recipes")
+            self.assertEqual(own_space.status_code, 200, own_space.text)
+            self.assertEqual(own_space.json()["recipes"], [])
+
+            selected = guest.get("/api/v2/recipes", headers={"X-Workspace-Owner-ID": "101"})
+            self.assertEqual(selected.status_code, 200, selected.text)
+            titles = {item["title"] for item in selected.json()["recipes"]}
+            self.assertEqual(titles, {"Общий рецепт"})
+
+            denied = guest.get("/api/v2/finance/summary", headers={"X-Workspace-Owner-ID": "101"})
+            self.assertEqual(denied.status_code, 403, denied.text)
+        finally:
+            guest.close()
+
     def test_user_cannot_grant_access_to_self_or_unknown_user(self):
         headers = {"x-csrf-token": self.csrf}
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
