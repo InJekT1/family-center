@@ -147,3 +147,25 @@ Status legend:
   module currently implements quarantine uniformly. The endpoint audit and
   module-specific verification remain open before the family-less guest guard
   can be lifted.
+
+
+## 2026-12-28 implementation update — stages 1 and 2
+
+This update supersedes earlier notes above that said family-less guest access was still blocked. Work is being committed only to `rewrite/family-center-v2`; `main`, pull requests, Amvera, and production data were not changed.
+
+- [x] Personal workspace invitations can now target standalone accounts; the workspace list marks explicitly owner-scoped spaces as ready.
+- [x] The workspace dependency now projects a family-less guest into the selected owner's personal workspace while preserving the guest's actor ID and using the selected owner's `workspace_owner_id` for personal-row isolation.
+- [x] The dashboard aggregate dependency now supports a personal workspace guest and keeps module permissions from the active ACL.
+- [x] Personal guest scopes were wired through shopping, meal plans, recipes/categories, finance transactions/accounts/categories, tasks, calendar events, health records/measurements/medication courses, home inventory/expenses, vehicles/logs/maintenance, and chat rooms/messages.
+- [x] Guest-created content that is permitted in a personal workspace is scoped to the owner and shared explicitly; private rows remain hidden. Guest projections never inherit the guest's own family-admin role.
+- [x] Personal finance categories now have a workspace-owner scope. Standalone finance summary, forecast, trend, and breakdown paths no longer depend on a family period.
+- [x] The previously independent finance-history and workspace-scope Alembic heads are joined by graph-only revision `0047_merge_finance_workspace_heads`; revision `0048_personal_finance_categories` adds owner-scoped category storage. These migrations have not been applied to any database.
+- [~] Personal finance transfers, salary-cycle configuration, mandatory-payment runs, and family-only birthday/status features remain family-bound or unavailable in standalone spaces. They do not grant access to another workspace, but their feature parity remains for the next implementation pass.
+- [~] Author/creator retention and deletion behavior still require the broader stage 4 audit; historical guest records are not automatically reassigned or deleted.
+- [ ] No tests, Alembic upgrade/downgrade rehearsal, browser checks, or iPhone checks were run as part of this implementation batch. The agreed comprehensive regression checkpoint remains pending.
+
+### Next work
+
+1. Complete remaining finance personal-workspace flows and confirm all cross-module write paths use the selected workspace owner.
+2. Finish the author-retention and participant lifecycle audit without changing legacy ownership or deleting records.
+3. Run the single comprehensive regression checkpoint after the implementation stages are complete; fix failures and repeat the full pass.
