@@ -9,7 +9,7 @@ from app.v2.core.database import Base, build_engine, build_session_factory
 from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.birthdays.service import _next_occurrence
-from app.v2.modules.family.models import Family
+from app.v2.modules.family.models import Family, WorkspaceAccess
 from app.v2.modules.identity.models import User
 
 
@@ -105,6 +105,56 @@ class V2BirthdaysApiTests(unittest.TestCase):
         self.assertEqual(created.json()["is_owner"], True)
         member_list = self.member.get("/api/v2/birthdays").json()["items"]
         self.assertTrue(next(item for item in member_list if item["id"] == created.json()["id"])["is_owner"])
+
+    def test_foreign_family_admin_does_not_gain_owner_workspace_admin_rights(self):
+        with Session(self.engine) as db:
+            owner = db.query(User).filter_by(username="birthday-admin").one()
+            guest_family = Family(name="Другая семья", invite_code="other-birthday-family")
+            db.add(guest_family)
+            db.flush()
+            guest = User(
+                username="birthday-guest-admin", display_name="Guest admin",
+                hashed_password=hash_password("guest admin password long enough"),
+                family_id=guest_family.id, is_admin=True,
+            )
+            db.add(guest)
+            db.flush()
+            db.add(WorkspaceAccess(
+                owner_id=owner.id, member_id=guest.id, can_home=True, is_active=True,
+            ))
+            birthday = __import__(
+                "app.v2.modules.birthdays.models", fromlist=["Birthday"]
+            ).Birthday(
+                family_id=owner.family_id, owner_id=owner.id,
+                person_name="Owner private", birth_date="1990-04-15",
+                gift_ideas="", is_shared=True,
+            )
+            db.add(birthday)
+            db.commit()
+            owner_id, birthday_id = owner.id, birthday.id
+
+        guest_client = self._login("birthday-guest-admin", "guest admin password long enough")
+        try:
+            headers = {"X-Workspace-Owner-ID": str(owner_id)}
+            visible = guest_client.get("/api/v2/birthdays", headers=headers)
+            self.assertEqual(visible.status_code, 200, visible.text)
+            self.assertEqual([x["person_name"] for x in visible.json()["items"]], ["Owner private"])
+            csrf = self._csrf(guest_client)
+            changed = guest_client.patch(
+                f"/api/v2/birthdays/{birthday_id}", headers={
+                    **headers, "x-csrf-token": csrf,
+                }, json={
+                    "person_name": "Tampered", "birth_date": "1990-04-15",
+                    "gift_ideas": "Changed", "is_shared": True,
+                },
+            )
+            self.assertEqual(changed.status_code, 403, changed.text)
+
+            dashboard = guest_client.get("/api/v2/dashboard/snapshot", headers=headers)
+            self.assertEqual(dashboard.status_code, 200, dashboard.text)
+            self.assertNotIn("invite_code", dashboard.json()["family"])
+        finally:
+            guest_client.close()
 
     def test_user_without_family_cannot_create_birthday(self):
         response = self.outsider.post(

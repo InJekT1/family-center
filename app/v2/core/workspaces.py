@@ -143,7 +143,9 @@ def require_workspace_user(module_name: str, session_dependency):
             for module, field in MODULE_PERMISSION_FIELDS.items()
         }
         return SimpleNamespace(
-            id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
+            # A guest's admin flag belongs to their own family, not the
+            # selected owner's family. Never project it across workspace boundaries.
+            id=user.id, family_id=owner.family_id, is_admin=False,
             username=user.username, display_name=user.display_name, role=user.role,
             workspace_permissions=permissions, workspace_is_guest=True,
             workspace_is_owner=False, workspace_owner_id=context.owner_id,
@@ -206,7 +208,9 @@ def resolve_workspace_actor(session_dependency):
             module_name="dashboard", access_id=access.id,
         )
         actor = SimpleNamespace(
-            id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
+            # Dashboard services must not treat a guest's home-family
+            # administrator role as authority in the selected workspace.
+            id=user.id, family_id=owner.family_id, is_admin=False,
             username=user.username, display_name=user.display_name, role=user.role,
             workspace_is_guest=True, workspace_is_owner=False,
             workspace_owner_id=selected_owner_id,
