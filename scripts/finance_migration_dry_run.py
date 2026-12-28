@@ -462,6 +462,26 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         if sub_tag is not None and not isinstance(sub_tag, str):
             report["blocking_reasons"].append(f"piggy bank {bank_id}: sub_tag must be text or null")
 
+        raw_allowed_users = row.get("allowed_users", "")
+        if raw_allowed_users is None:
+            raw_allowed_users = ""
+        if not isinstance(raw_allowed_users, str):
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: allowed_users must be text")
+            raw_allowed_users = ""
+        allowed_tokens = [token.strip() for token in raw_allowed_users.split(",") if token.strip()]
+        if any(not token.isdigit() for token in allowed_tokens):
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: allowed_users contains a malformed user id")
+        else:
+            invalid_allowed_ids = [
+                int(token) for token in allowed_tokens
+                if users.get(int(token)) is None or users[int(token)].get("family_id") != family_id
+            ]
+            if invalid_allowed_ids:
+                report["blocking_reasons"].append(
+                    f"piggy bank {bank_id}: allowed_users references users outside this family: "
+                    + ", ".join(map(str, sorted(set(invalid_allowed_ids))))
+                )
+
         # Keep every legacy account's identity and balance visible in the report;
         # never reduce account reconciliation to a family-wide sum.
         report["piggy_banks"].append({
@@ -499,23 +519,6 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
             },
         })
 
-        raw_allowed_users = row.get("allowed_users") or ""
-        if not isinstance(raw_allowed_users, str):
-            report["blocking_reasons"].append(f"piggy bank {bank_id}: allowed_users must be text")
-            raw_allowed_users = ""
-        allowed_tokens = [token.strip() for token in raw_allowed_users.split(",") if token.strip()]
-        if any(not token.isdigit() for token in allowed_tokens):
-            report["blocking_reasons"].append(f"piggy bank {bank_id}: allowed_users contains a malformed user id")
-        else:
-            invalid_allowed_ids = [
-                int(token) for token in allowed_tokens
-                if users.get(int(token)) is None or users[int(token)].get("family_id") != family_id
-            ]
-            if invalid_allowed_ids:
-                report["blocking_reasons"].append(
-                    f"piggy bank {bank_id}: allowed_users references users outside this family: "
-                    + ", ".join(map(str, sorted(set(invalid_allowed_ids))))
-                )
         for field in ("is_main", "is_manual_percent"):
             if field in row and _boolean(row.get(field)) is None:
                 report["blocking_reasons"].append(
