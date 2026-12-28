@@ -1,9 +1,9 @@
 """Additional V2 family workflows: vehicle, statuses, chat, notification preferences and medication courses."""
 import json
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -12,7 +12,6 @@ from .models import (VehicleProfile, VehicleLog, VehicleMaintenanceRule, Vehicle
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
-from ..family.models import WorkspaceAccess
 from ..finance.models import FinanceTransaction
 from ..finance.schemas import FinanceTransactionCreate
 from ..finance.common import _can_manage_shared_finance
@@ -219,7 +218,9 @@ def build_extended_router(session_dependency):
         if item.finance_transaction_id:
             transaction = db.get(FinanceTransaction, item.finance_transaction_id)
             if transaction is not None and transaction.family_id == user.family_id and (
-                transaction.user_id == user.id or _can_manage_shared_finance(user)
+                (user.family_id is None and transaction.workspace_owner_id == workspace_owner_id(user))
+                or transaction.user_id == user.id
+                or _can_manage_shared_finance(user)
             ):
                 db.delete(transaction)
         vehicle = _get_vehicle(db, user, vehicle_id)
