@@ -614,6 +614,7 @@
         : formatDate(item.starts_at) + (item.ends_at ? " — " + formatDate(item.ends_at) : "");
       if (item.repeat_interval !== "once") date.textContent += " · повторяется";
       row.append(title, date);
+      if (item.item_type === "meal") { list.append(row); return; }
       const duplicateEvent = document.createElement("button");
       duplicateEvent.type = "button";
       duplicateEvent.className = "fc-text-button";
