@@ -14,8 +14,8 @@ def _workspace_owner_id(user: User) -> int | None:
 
 
 def _repository_scope_user_id(user: User) -> int:
-    """Use actor identity in family scopes and workspace owner in personal scopes."""
-    return user.id if user.family_id is not None else _workspace_owner_id(user)
+    """Use the selected workspace owner for both legacy personal and family rows."""
+    return int(getattr(user, "workspace_owner_id", user.id) or user.id)
 
 
 def _include_private_tasks(user: User) -> bool:
@@ -54,7 +54,15 @@ def _validate_assignees(db: Session, user: User, is_shared: bool, user_ids: list
         raise ValueError("Личную задачу можно назначить только себе")
     if user.family_id is None:
         if any(user_id != user.id for user_id in user_ids):
-            raise ValueError("В личном пространстве задачу можно назначить только себе")
+            from ..family.models import WorkspaceAccess
+            owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
+            allowed = {owner_id}
+            allowed.update(db.scalars(select(WorkspaceAccess.member_id).where(
+                WorkspaceAccess.owner_id == owner_id,
+                WorkspaceAccess.is_active.is_(True),
+            )).all())
+            if not set(user_ids).issubset(allowed):
+                raise ValueError("Исполнители должны быть участниками этого пространства")
         return
     members = repository.get_family_users(db, user.family_id)
     valid_ids = {member.id for member in members}
