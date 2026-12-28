@@ -201,6 +201,17 @@ def _recipe_category_scope(user: User):
     )
 
 
+def _recipe_category_recipe_scope(user: User):
+    if user.family_id is None:
+        return and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
+    if _workspace_owner(user):
+        return and_(
+            Recipe.family_id == user.family_id,
+            or_(Recipe.is_shared.is_(True), Recipe.owner_id == user.id),
+        )
+    return and_(Recipe.family_id == user.family_id, Recipe.is_shared.is_(True))
+
+
 def list_recipe_categories(db: Session, user: User) -> list[str]:
     scope = _recipe_category_scope(user)
     saved = list(db.scalars(select(RecipeCategory).where(scope).order_by(RecipeCategory.name)).all())
@@ -232,13 +243,13 @@ def rename_recipe_category(db: Session, user: User, old_name: str, new_name: str
     item = db.scalar(select(RecipeCategory).where(scope, RecipeCategory.name == old_name))
     if item is None:
         return False
+    if item.owner_id != user.id and not _can_manage_shared_recipes(user):
+        return False
     if normalized.casefold() in {name.casefold() for name in list_recipe_categories(db, user) if name.casefold() != old_name.casefold()}:
         raise ValueError("Такая категория уже существует")
     item.name = normalized
     # Keep existing recipes categorized consistently after a rename.
-    recipe_scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(
-        Recipe.family_id.is_(None), Recipe.owner_id == user.id
-    )
+    recipe_scope = _recipe_category_recipe_scope(user)
     db.query(Recipe).filter(recipe_scope, Recipe.category == old_name).update(
         {Recipe.category: normalized}, synchronize_session=False
     )
@@ -252,14 +263,14 @@ def delete_recipe_category(db: Session, user: User, name: str) -> bool:
     item = next((category for category in categories if category.name == name), None)
     if item is None:
         return False
+    if item.owner_id != user.id and not _can_manage_shared_recipes(user):
+        return False
     if len(categories) <= 1:
         raise ValueError("Нельзя удалить последнюю категорию")
     # Preserve recipe visibility in category filters after removing a category.
     remaining = [category.name for category in categories if category.id != item.id]
     fallback = "Другое" if "Другое" in remaining else remaining[0]
-    recipe_scope = Recipe.family_id == user.family_id if user.family_id is not None else and_(
-        Recipe.family_id.is_(None), Recipe.owner_id == user.id
-    )
+    recipe_scope = _recipe_category_recipe_scope(user)
     db.query(Recipe).filter(recipe_scope, Recipe.category == name).update(
         {Recipe.category: fallback}, synchronize_session=False
     )
