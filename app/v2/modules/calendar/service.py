@@ -1,8 +1,10 @@
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..identity.models import User
+from ..family.models import WorkspaceAccess
 from ..tasks import repository as task_repository
 from ..tasks.service import serialize_tasks
 from . import repository
@@ -16,8 +18,8 @@ def _workspace_owner_id(user: User) -> int | None:
 
 
 def _repository_scope_user_id(user: User) -> int:
-    """Use actor identity in family task queries and owner identity in personal ones."""
-    return user.id if user.family_id is not None else _workspace_owner_id(user)
+    """Use the selected workspace owner for family and legacy personal rows."""
+    return int(getattr(user, "workspace_owner_id", user.id) or user.id)
 
 
 def _include_private_events(user: User) -> bool:
@@ -38,12 +40,15 @@ def _allowed_ids(event: CalendarEvent) -> set[int]:
 
 
 def can_view_event(event: CalendarEvent, user: User) -> bool:
-    if user.family_id is None:
-        if event.family_id is not None or event.workspace_owner_id != _workspace_owner_id(user):
+    selected_owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
+    if event.family_id is None:
+        if event.workspace_owner_id != selected_owner_id:
             return False
         if getattr(user, "workspace_is_guest", False):
             return bool(event.is_shared and (not _allowed_ids(event) or user.id in _allowed_ids(event)))
         return bool(event.created_by == user.id or event.is_shared)
+    if user.family_id is None:
+        return False
     if getattr(user, "workspace_is_guest", False):
         allowed = _allowed_ids(event)
         return bool(
@@ -61,19 +66,26 @@ def can_view_event(event: CalendarEvent, user: User) -> bool:
     ))
 
 
-def _validate_members(db: Session, family_id: int | None, user_ids: list[int]) -> None:
-    if family_id is None:
-        if user_ids:
-            raise ValueError("В личном пространстве нельзя назначать участников")
+def _validate_members(db: Session, user: User, user_ids: list[int]) -> None:
+    if not user_ids:
         return
-    if repository.family_member_ids(db, family_id, user_ids) != set(user_ids):
-        raise ValueError("В списке доступа есть участник не из вашей семьи")
+    owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
+    allowed_ids = {owner_id}
+    if user.family_id is not None:
+        allowed_ids.update(repository.family_member_ids(db, user.family_id, user_ids))
+    allowed_ids.update(db.scalars(select(WorkspaceAccess.member_id).where(
+        WorkspaceAccess.owner_id == owner_id,
+        WorkspaceAccess.is_active.is_(True),
+        WorkspaceAccess.member_id.in_(user_ids),
+    )).all())
+    if not set(user_ids).issubset(allowed_ids):
+        raise ValueError("В списке доступа есть пользователь не из этого пространства")
 
 
 def list_family_events(db: Session, user: User, from_at: datetime | None = None,
                        to_at: datetime | None = None) -> list[CalendarEvent]:
     return [
-        event for event in repository.list_events(db, user.family_id, from_at, to_at, _workspace_owner_id(user), _include_private_events(user))
+        event for event in repository.list_events(db, user.family_id, from_at, to_at, _repository_scope_user_id(user), _include_private_events(user))
         if can_view_event(event, user)
     ]
 
@@ -176,7 +188,7 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
 def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent:
     if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие события")
-    _validate_members(db, user.family_id, payload.allowed_user_ids)
+    _validate_members(db, user, payload.allowed_user_ids)
     event = CalendarEvent(
         family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
         created_by=user.id, title=payload.title.strip(),
@@ -189,7 +201,7 @@ def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent
 
 
 def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
-    source = repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user), _include_private_events(user))
+    source = repository.get_event(db, user.family_id, event_id, _repository_scope_user_id(user), _include_private_events(user))
     if source is None or not can_view_event(source, user):
         return None
     if not _can_manage_event(user, source):
@@ -215,10 +227,10 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate,
     if not _can_manage_event(user, event):
         raise PermissionError("Изменять событие может его автор или администратор семьи")
     root_id = event.recurrence_root_id or event.id
-    series = repository.list_series(db, user.family_id, root_id, _workspace_owner_id(user), _include_private_events(user))
+    series = repository.list_series(db, user.family_id, root_id, _repository_scope_user_id(user), _include_private_events(user))
     changes = payload.model_dump(exclude_unset=True)
     if "allowed_user_ids" in changes:
-        _validate_members(db, user.family_id, changes["allowed_user_ids"])
+        _validate_members(db, user, changes["allowed_user_ids"])
         changes["allowed_users"] = ",".join(str(uid) for uid in changes.pop("allowed_user_ids"))
     start = changes.get("starts_at", event.starts_at)
     end = changes.get("ends_at", event.ends_at)
