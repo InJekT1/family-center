@@ -458,6 +458,9 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         allocation = _number(row.get("allocation_percent", 0))
         if allocation is None or not 0 <= allocation <= 100:
             report["blocking_reasons"].append(f"piggy bank {bank_id}: allocation_percent must be between 0 and 100")
+        sub_tag = row.get("sub_tag")
+        if sub_tag is not None and not isinstance(sub_tag, str):
+            report["blocking_reasons"].append(f"piggy bank {bank_id}: sub_tag must be text or null")
 
         # Keep every legacy account's identity and balance visible in the report;
         # never reduce account reconciliation to a family-wide sum.
