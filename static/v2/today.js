@@ -2110,33 +2110,70 @@
     }
   });
   const defaultRecipeCategories = ["Завтраки","Салаты","Супы","Горячее","Гарниры","Выпечка и десерты","Напитки","Заготовки","Праздничное меню"];
-  const recipeCategoryStorageKey = "fc-v2-recipe-categories";
-  const getRecipeCategories = () => {
-    try { const raw = localStorage.getItem(recipeCategoryStorageKey); if (raw !== null) { const saved = JSON.parse(raw); if (Array.isArray(saved)) return [...new Set(saved.map((x) => String(x).trim()).filter(Boolean))]; } } catch (_) {}
-    return [...defaultRecipeCategories];
-  };
-  const saveRecipeCategories = (items) => { const normalized = [...new Set(items.map((x) => String(x).trim()).filter(Boolean))]; localStorage.setItem(recipeCategoryStorageKey, JSON.stringify(normalized)); ensureRecipeCategories(); renderRecipeCategoriesList(); };
-  const ensureRecipeCategories = () => {
-    const categories = getRecipeCategories();
+  let recipeCategories = [...defaultRecipeCategories];
+  const ensureRecipeCategories = async () => {
+    const previous = document.getElementById("recipe-category-select")?.value || "";
+    try {
+      const result = await apiRequest("/api/v2/recipes/categories");
+      recipeCategories = Array.isArray(result.categories) ? result.categories : [...defaultRecipeCategories];
+    } catch (error) {
+      document.getElementById("dashboard-note").textContent = "Не удалось загрузить категории рецептов: " + error.message;
+    }
     const selects = [document.getElementById("recipe-category-select"), document.getElementById("recipe-category-filter")].filter(Boolean);
-    selects.forEach((select) => { const selected = select.value; select.replaceChildren(); if (select.id === "recipe-category-filter") { const all = document.createElement("option"); all.value = ""; all.textContent = "Все категории"; select.append(all); }
-      categories.forEach((category) => { const option = document.createElement("option"); option.value = category; option.textContent = category; select.append(option); }); if (categories.includes(selected)) select.value = selected; });
+    selects.forEach((select) => {
+      const selected = select.id === "recipe-category-select" ? previous : select.value;
+      select.replaceChildren();
+      if (select.id === "recipe-category-filter") {
+        const all = document.createElement("option"); all.value = ""; all.textContent = "Все категории"; select.append(all);
+      }
+      recipeCategories.forEach((category) => { const option = document.createElement("option"); option.value = category; option.textContent = category; select.append(option); });
+      if (recipeCategories.includes(selected)) select.value = selected;
+    });
   };
   const renderRecipeCategoriesList = () => {
     const list = document.getElementById("recipe-categories-list"); if (!list) return; list.replaceChildren();
-    getRecipeCategories().forEach((category) => { const row = document.createElement("div"); row.className = "fc-data-row";
+    recipeCategories.forEach((category) => {
+      const row = document.createElement("div"); row.className = "fc-data-row";
       const label = document.createElement("strong"); label.textContent = category;
-      const rename = document.createElement("button"); rename.type = "button"; rename.className = "fc-small-button"; rename.textContent = "Переименовать";
-      rename.addEventListener("click", () => { const next = window.prompt("Новое название категории", category); if (!next || !next.trim() || next.trim() === category) return; const all = getRecipeCategories().map((x) => x === category ? next.trim() : x); saveRecipeCategories(all); });
-      const remove = document.createElement("button"); remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
-      remove.disabled = false; remove.title = "Удалить категорию";
-      remove.addEventListener("click", () => { if (!window.confirm("Удалить категорию «" + category + "» из справочника? Рецепты останутся, но категория не будет в списке.")) return; saveRecipeCategories(getRecipeCategories().filter((x) => x !== category)); });
-      row.append(label, rename, remove); list.append(row);
+      row.append(label);
+      if (!defaultRecipeCategories.includes(category)) {
+        const rename = document.createElement("button"); rename.type = "button"; rename.className = "fc-small-button"; rename.textContent = "Переименовать";
+        rename.addEventListener("click", async () => {
+          const next = window.prompt("Новое название категории", category);
+          if (!next || !next.trim() || next.trim() === category) return;
+          rename.disabled = true;
+          try {
+            await apiRequest("/api/v2/recipes/categories/" + encodeURIComponent(category), { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: next.trim() }) });
+            await ensureRecipeCategories(); renderRecipeCategoriesList(); await showDashboard();
+          } catch (error) { document.getElementById("dashboard-note").textContent = error.message; rename.disabled = false; }
+        });
+        const remove = document.createElement("button"); remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
+        remove.addEventListener("click", async () => {
+          if (!window.confirm("Удалить категорию «" + category + "»? Рецепты сохранятся, но останутся с прежним названием.")) return;
+          remove.disabled = true;
+          try {
+            await apiRequest("/api/v2/recipes/categories/" + encodeURIComponent(category), { method: "DELETE" });
+            await ensureRecipeCategories(); renderRecipeCategoriesList();
+          } catch (error) { document.getElementById("dashboard-note").textContent = error.message; remove.disabled = false; }
+        });
+        row.append(rename, remove);
+      } else {
+        const note = document.createElement("small"); note.textContent = "Встроенная категория"; row.append(note);
+      }
+      list.append(row);
     });
   };
   ensureRecipeCategories();
-  document.getElementById("recipe-categories-manage")?.addEventListener("click", () => { renderRecipeCategoriesList(); document.getElementById("recipe-categories-dialog").showModal(); });
-  document.getElementById("recipe-category-add-form")?.addEventListener("submit", (event) => { event.preventDefault(); const form = event.currentTarget; const value = form.elements.category.value.trim(); if (!value) return; if (getRecipeCategories().some((x) => x.toLocaleLowerCase("ru-RU") === value.toLocaleLowerCase("ru-RU"))) { form.elements.category.setCustomValidity("Такая категория уже есть"); form.elements.category.reportValidity(); return; } saveRecipeCategories([...getRecipeCategories(), value]); form.reset(); });
+  document.getElementById("recipe-categories-manage")?.addEventListener("click", async () => { await ensureRecipeCategories(); renderRecipeCategoriesList(); document.getElementById("recipe-categories-dialog").showModal(); });
+  document.getElementById("recipe-category-add-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault(); const form = event.currentTarget; const value = form.elements.category.value.trim(); if (!value) return;
+    const submit = form.querySelector('button[type="submit"]'); if (submit) submit.disabled = true;
+    try {
+      await apiRequest("/api/v2/recipes/categories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: value }) });
+      form.reset(); await ensureRecipeCategories(); renderRecipeCategoriesList();
+    } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+    finally { if (submit) submit.disabled = false; }
+  });
   const recipeStepsEditor = document.getElementById("recipe-steps-editor");
   const refreshRecipeStepLabels = () => { [...recipeStepsEditor.querySelectorAll("label")].forEach((label,index) => { const textarea=label.querySelector("textarea"); const remove=label.querySelector("button"); label.firstChild.textContent="Шаг "+(index+1); remove.hidden=index===0; textarea.setAttribute("aria-label","Шаг "+(index+1)); }); };
   const addRecipeStep = (value="") => { const label=document.createElement("label"); label.append(document.createTextNode("Шаг "));
