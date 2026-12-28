@@ -63,7 +63,7 @@ def _validate_parent(db: Session, user: User, parent_task_id: int | None,
         return None
     if current_task_id == parent_task_id:
         raise ValueError("Задача не может быть родителем самой себя")
-    parent = repository.get_task(db, user.family_id, parent_task_id, user.id, _include_private_tasks(user))
+    parent = repository.get_task(db, user.family_id, parent_task_id, _workspace_owner_id(user), _include_private_tasks(user))
     if parent is None:
         raise ValueError("Родительская задача не найдена в вашей семье")
     if parent.parent_task_id is not None:
