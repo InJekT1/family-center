@@ -73,6 +73,13 @@ def build_dashboard_router(session_dependency):
                     "kind": "event", "title": event.title, "detail": "Событие",
                     "starts_at": event.starts_at.isoformat(),
                 })
+        for meal in dated_meals:
+            if meal["plan_date"] == today.isoformat():
+                meal_label = {"breakfast": "Завтрак", "lunch": "Обед", "dinner": "Ужин", "holiday": "Праздничный стол"}.get(meal["meal_type"], "Приём пищи")
+                priorities.append({
+                    "kind": "meal", "title": meal["recipe_title"] or meal["custom_title"] or "Блюдо",
+                    "detail": "Меню · " + meal_label, "starts_at": today.isoformat() + "T12:00:00",
+                })
         for birthday in birthday_items:
             if birthday["days_until"] == 0:
                 priorities.append({
