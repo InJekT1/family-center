@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Index
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 from ...core.database import Base
 
@@ -14,9 +14,9 @@ class FinanceCategory(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     __table_args__ = (
         Index("uq_finance_category_v2_family_name", "family_id", "entry_type", "name", unique=True,
-              sqlite_where=(family_id.is_not(None)), postgresql_where=(family_id.is_not(None))),
+              sqlite_where=text("family_id IS NOT NULL"), postgresql_where=text("family_id IS NOT NULL")),
         Index("uq_finance_category_v2_workspace_name", "workspace_owner_id", "entry_type", "name", unique=True,
-              sqlite_where=(family_id.is_(None)), postgresql_where=(family_id.is_(None))),
+              sqlite_where=text("family_id IS NULL"), postgresql_where=text("family_id IS NULL")),
     )
 
 
