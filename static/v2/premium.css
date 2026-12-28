@@ -1511,3 +1511,35 @@ html[data-fc-section="shopping"] #family-status-card {
 /* Close sticky shopping tabs against the compact sticky topbar. */
 @media (min-width:721px){.fc-shopping-tabs{top:62px!important}}
 @media (max-width:720px){.fc-shopping-tabs{top:calc(env(safe-area-inset-top) + 58px)!important}}
+
+/* Compact inline transaction editor in the finance list. */
+.fc-finance-edit-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(96px, .55fr);
+  gap: 7px;
+  width: 100%;
+  margin: 8px 0 4px;
+  padding: 10px;
+  border: 1px solid var(--fc-border);
+  border-radius: 12px;
+  background: var(--fc-surface-raised);
+}
+.fc-finance-edit-form input {
+  min-width: 0;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--fc-border);
+  border-radius: 9px;
+  background: var(--fc-surface);
+  color: var(--fc-text);
+  font: inherit;
+  font-size: 13px;
+}
+.fc-finance-edit-form input:nth-of-type(3) { grid-column: 1 / -1; }
+.fc-finance-edit-form button { justify-self: start; min-height: 34px; }
+.fc-finance-edit-form p { grid-column: 1 / -1; margin: 0; color: var(--fc-danger, #c65353); font-size: 12px; }
+@media (max-width: 480px) {
+  .fc-finance-edit-form { grid-template-columns: minmax(0, 1fr) minmax(82px, .5fr); gap: 6px; padding: 8px; }
+  .fc-finance-edit-form input { min-height: 36px; padding: 7px 8px; }
+}
