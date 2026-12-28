@@ -1,13 +1,14 @@
 import json
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-from sqlalchemy import update, func, or_, and_
+from sqlalchemy import update, func, or_
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceMandatoryPaymentRun, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
 from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate
 
 from .period_rules import month_day as _month_day, period_bounds, configured_close_day
+from .account_access import account_visibility_scope as _account_visibility_scope
 
 
 def get_or_create_current_period(db: Session, family_id: int, today: date | None = None,
@@ -410,34 +411,6 @@ def _shared_or_owned_scope(model, user: User):
     if getattr(user, "workspace_is_guest", False):
         return model.is_shared.is_(True)
     return or_(model.is_shared.is_(True), model.owner_id == user.id)
-
-
-def _account_visibility_scope(user: User):
-    """Match legacy account visibility: owner, explicit allow-list, else shared."""
-    if not user.family_id:
-        return FinanceAccount.owner_id == user.id
-    compact = func.replace(
-        func.replace(
-            func.replace(
-                func.replace(FinanceAccount.allowed_users, " ", ""),
-                "\\t", "",
-            ),
-            "\\n", "",
-        ),
-        "\\r", "",
-    )
-    has_allow_list = compact != ""
-    allow_listed = and_(
-        has_allow_list,
-        func.instr("," + compact + ",", f",{user.id},") > 0,
-    )
-    shared_without_allow_list = and_(
-        ~has_allow_list,
-        FinanceAccount.is_shared.is_(True),
-    )
-    if getattr(user, "workspace_is_guest", False):
-        return or_(allow_listed, shared_without_allow_list)
-    return or_(FinanceAccount.owner_id == user.id, allow_listed, shared_without_allow_list)
 
 
 def list_accounts(db: Session, user: User):
