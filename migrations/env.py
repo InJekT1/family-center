@@ -15,7 +15,7 @@ from app.v2.modules.home.module import HomeItem, HomeItemExpense
 from app.v2.modules.extended.router import VehicleMaintenanceRule
 from app.v2.modules.english_progress.model import EnglishProgress
 from app.v2.modules.shopping.models import ShoppingItem, ShoppingReceipt, ShoppingReceiptLine, ShoppingStore
-from app.v2.modules.recipes.models import Recipe
+from app.v2.modules.recipes.models import Recipe, RecipeCategory
 from app.v2.modules.meals.models import WeeklyMealPlan, DatedMealPlan
 from app.v2.modules.finance.models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceMandatoryPaymentRun, FinanceAccountTransfer, LegacyRecordMap
 
@@ -30,7 +30,7 @@ if database_url:
 target_metadata = Base.metadata
 MIGRATED_TABLES = {
     "auth_sessions", "login_attempts", "tasks", "home_item_expenses_v2", "vehicle_maintenance_rules_v2", "calendar_events", "birthdays_v2", "health_records_v2", "home_items_v2", "english_progress_v2",
-    "shopping_items_v2", "shopping_receipts_v2", "shopping_receipt_lines_v2", "shopping_stores_v2", "recipes_v2", "weekly_meal_plans_v2", "dated_meal_plans_v2",
+    "shopping_items_v2", "shopping_receipts_v2", "shopping_receipt_lines_v2", "shopping_stores_v2", "recipes_v2", "recipe_categories_v2", "weekly_meal_plans_v2", "dated_meal_plans_v2",
     "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
     "finance_accounts_v2", "finance_mandatory_payments_v2", "finance_income_schedules_v2",
     "finance_account_entries_v2", "finance_mandatory_payment_runs_v2",
