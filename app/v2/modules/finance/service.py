@@ -577,8 +577,8 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
         result["period"] = None
         return result
     rows = list_transactions(db, user, period_id)
-    # The source query already enforces is_shared/private visibility.
-    visible = rows
+    # Keep family summaries isolated from transactions in personal workspaces.
+    visible = [row for row in rows if row.family_id == user.family_id]
     members = {
         member.id: member.display_name
         for member in db.query(User).filter(User.family_id == user.family_id).all()
