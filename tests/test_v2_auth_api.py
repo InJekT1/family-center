@@ -136,10 +136,15 @@ class V2AuthApiTests(unittest.TestCase):
         renewed_parts = renewed_token.split(".")
         self.assertEqual(renewed_parts[4], session_id)
         self.assertGreater(int(renewed_parts[3]), int(original_parts[3]))
+        set_cookies = snapshot.headers.get_list("set-cookie")
         renewed_cookie = next(
-            value for value in snapshot.headers.get_list("set-cookie")
-            if value.startswith("fc_v2_session=")
+            value for value in set_cookies if value.startswith("fc_v2_session=")
         )
+        renewed_csrf_cookie = next(
+            value for value in set_cookies if value.startswith("fc_v2_csrf=")
+        )
+        self.assertIn(f"fc_v2_csrf={csrf}", renewed_csrf_cookie)
+        self.assertIn("Max-Age=7776000", renewed_csrf_cookie)
         max_age = int(next(
             part.strip().split("=", 1)[1] for part in renewed_cookie.split(";")
             if part.strip().startswith("Max-Age=")
@@ -149,6 +154,30 @@ class V2AuthApiTests(unittest.TestCase):
         with Session(self.engine) as db:
             session = db.get(AuthSession, session_id)
             self.assertGreater(session.expires_at, datetime.utcnow() + timedelta(days=29))
+
+    def test_session_is_not_renewed_outside_seven_day_window(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        login = self.client.post(
+            "/api/v2/auth/login",
+            json={"username": "test-user", "password": "strong test password"},
+            headers={"x-csrf-token": csrf},
+        )
+        self.assertEqual(login.status_code, 200, login.text)
+        original_token = self.client.cookies.get("fc_v2_session")
+        session_id = original_token.split(".")[4]
+        with Session(self.engine) as db:
+            session = db.get(AuthSession, session_id)
+            session.expires_at = datetime.utcnow() + timedelta(days=8)
+            db.commit()
+            original_expiry = session.expires_at
+
+        response = self.client.get("/api/v2/auth/me")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers.get_list("set-cookie"), [])
+        self.assertEqual(self.client.cookies.get("fc_v2_session"), original_token)
+        with Session(self.engine) as db:
+            session = db.get(AuthSession, session_id)
+            self.assertEqual(session.expires_at, original_expiry)
 
     def test_database_expired_and_revoked_sessions_are_rejected_even_with_valid_token(self):
         csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
