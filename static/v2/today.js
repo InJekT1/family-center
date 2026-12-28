@@ -830,7 +830,7 @@
         datedMealsToggle.dataset.initialized = "true";
       }
     }
-    const mealTypeLabels = { breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин" };
+    const mealTypeLabels = { breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин", holiday: "Праздничный стол" };
     const visibleDatedMeals = showAllDatedMeals ? datedMeals : datedMeals.slice(0, 8);
     visibleDatedMeals.forEach((item) => {
       const row = document.createElement("div");
