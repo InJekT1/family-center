@@ -69,6 +69,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         from sqlalchemy.orm import Session
         from app.v2.core.config import Settings
         from app.v2.core.database import Base, build_engine, build_session_factory
+from app.v2.core.workspaces import has_workspace_permission
         from app.v2.core.passwords import hash_password
         from app.v2.main import create_app
         from app.v2.modules.family.models import Family
@@ -354,6 +355,17 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             json={"username": "workspace-owner"}).status_code, 422)
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
             json={"username": "missing-user"}).status_code, 404)
+
+
+    def test_cross_module_permissions_are_checked_separately(self):
+        from types import SimpleNamespace
+        member = SimpleNamespace(workspace_permissions={
+            "shopping": True, "recipes": True, "finance": False, "auto": True,
+        })
+        self.assertTrue(has_workspace_permission(member, "shopping"))
+        self.assertTrue(has_workspace_permission(member, "recipes"))
+        self.assertFalse(has_workspace_permission(member, "finance"))
+        self.assertTrue(has_workspace_permission(SimpleNamespace(), "finance"))
 
 
 if __name__ == "__main__":
