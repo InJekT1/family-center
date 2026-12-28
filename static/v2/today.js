@@ -2116,6 +2116,24 @@
     try {
       const result = await apiRequest("/api/v2/recipes/categories");
       recipeCategories = Array.isArray(result.categories) ? result.categories : [...defaultRecipeCategories];
+      // One-time import of custom categories saved by the previous browser-only version.
+      try {
+        const legacyRaw = localStorage.getItem("fc-v2-recipe-categories");
+        if (legacyRaw !== null) {
+          const legacy = JSON.parse(legacyRaw);
+          if (Array.isArray(legacy)) {
+            for (const rawName of legacy) {
+              const name = String(rawName || "").trim();
+              if (!name || recipeCategories.some((item) => item.toLocaleLowerCase("ru-RU") === name.toLocaleLowerCase("ru-RU"))) continue;
+              const added = await apiRequest("/api/v2/recipes/categories", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+              if (added?.name) recipeCategories.push(added.name);
+            }
+          }
+          localStorage.removeItem("fc-v2-recipe-categories");
+        }
+      } catch (migrationError) {
+        document.getElementById("dashboard-note").textContent = "Не удалось перенести старые категории на сервер. Повторите позже: " + migrationError.message;
+      }
     } catch (error) {
       document.getElementById("dashboard-note").textContent = "Не удалось загрузить категории рецептов: " + error.message;
     }
