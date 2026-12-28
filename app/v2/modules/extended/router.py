@@ -838,22 +838,22 @@ def build_extended_router(session_dependency):
     def create_room(payload: RoomPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
         member_ids = sorted(set(payload.member_ids + [user.id]))
+        selected_workspace_owner_id = getattr(user, "workspace_owner_id", user.id)
         family_ids = (
             {row[0] for row in db.execute(select(User.id).where(User.family_id == user.family_id)).all()}
-            if user.family_id is not None else {workspace_owner_id}
+            if user.family_id is not None else {selected_workspace_owner_id}
         )
-        workspace_owner_id = getattr(user, "workspace_owner_id", user.id)
         invited_ids = set(db.scalars(select(WorkspaceAccess.member_id).where(
-            WorkspaceAccess.owner_id == workspace_owner_id,
+            WorkspaceAccess.owner_id == selected_workspace_owner_id,
             WorkspaceAccess.is_active.is_(True),
         )).all())
-        allowed_member_ids = family_ids | invited_ids | {workspace_owner_id}
+        allowed_member_ids = family_ids | invited_ids | {selected_workspace_owner_id}
         if not set(member_ids).issubset(allowed_member_ids):
             raise HTTPException(status_code=422, detail="В чате могут быть только участники этого пространства")
         if payload.room_type == "direct" and len(member_ids) != 2:
             raise HTTPException(status_code=422, detail="Для личного чата нужны ровно два участника")
         shared_room = bool(payload.is_shared or getattr(user, "workspace_is_guest", False))
-        item = ChatRoomV2(family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+        item = ChatRoomV2(family_id=user.family_id, workspace_owner_id=selected_workspace_owner_id,
                           is_shared=shared_room, owner_id=user.id, title=payload.title.strip(),
                           room_type=payload.room_type, member_ids_json=json.dumps(member_ids),
                           created_at=datetime.utcnow(), updated_at=datetime.utcnow())
