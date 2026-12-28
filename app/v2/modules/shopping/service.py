@@ -489,7 +489,7 @@ def checkout_active_items(
                 raise ValueError("Выбранный фонд не найден")
 
         receipt = ShoppingReceipt(
-            family_id=user.family_id, created_by=user.id, store_name=store_name,
+            family_id=user.family_id, created_by=user.id, paid_by_user_id=user.id, store_name=store_name,
             total=round(total, 2),
             finance_transaction_id=transaction.id if transaction else None,
             purchased_at=now,
@@ -520,6 +520,7 @@ def serialize_receipt(db: Session, receipt: ShoppingReceipt, include_items: bool
     ).order_by(ShoppingReceiptLine.id)).all())
     result = {
         "id": receipt.id, "store_name": receipt.store_name, "total": round(receipt.total, 2),
+        "paid_by_user_id": receipt.paid_by_user_id,
         "finance_transaction_id": receipt.finance_transaction_id,
         "purchased_at": receipt.purchased_at.isoformat(),
         "item_count": len(lines),
