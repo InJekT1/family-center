@@ -418,6 +418,8 @@ def build_extended_router(session_dependency):
         item = _get_vehicle(db, user, vehicle_id)
         if item is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
+            raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие автомобили")
         if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять автомобиль может его владелец или администратор")
         if payload.last_oil_mileage > payload.current_mileage:
