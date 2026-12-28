@@ -1,5 +1,5 @@
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -703,3 +703,23 @@ class V2RecipesMealsApiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_dashboard_snapshot_includes_meals_scheduled_more_than_30_days_ahead(self):
+        recipe = self.create_recipe(title="Праздничный пирог")
+        plan_date = date.today() + timedelta(days=60)
+        saved = self.client.put(
+            f"/api/v2/meals/dated/{plan_date.isoformat()}/holiday",
+            json={"recipe_id": recipe["id"], "custom_title": ""},
+            headers=self.headers(),
+        )
+        self.assertEqual(saved.status_code, 200, saved.text)
+
+        snapshot = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(snapshot.status_code, 200, snapshot.text)
+        dated = snapshot.json()["meals"]["dated"]
+        self.assertIn(
+            (plan_date.isoformat(), "Праздничный пирог", "holiday"),
+            {(item["plan_date"], item["recipe_title"], item["meal_type"]) for item in dated},
+        )
+        self.assertFalse(any(item["kind"] == "meal" for item in snapshot.json()["priority_items"]))
