@@ -9,7 +9,7 @@ from ...modules.shopping.service import shopping_scope_clause, _ensure_store
 
 
 def _workspace_owner(user: User) -> bool:
-    return bool(getattr(user, "workspace_is_owner", True))
+    return not bool(getattr(user, "workspace_is_guest", False))
 
 
 def _can_manage_shared_recipes(user: User) -> bool:
