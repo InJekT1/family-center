@@ -150,7 +150,7 @@ class V2TaskCalendarApiTests(unittest.TestCase):
 
     def test_task_list_can_be_filtered_by_assignee(self):
         first = self.client.post("/api/v2/tasks", json={
-            "title": "Задача супругу", "assigned_user_ids": [2],
+            "title": "Задача супругу", "assigned_user_ids": [2], "is_shared": True,
         }, headers=self.headers())
         second = self.client.post("/api/v2/tasks", json={
             "title": "Моя задача", "assigned_user_ids": [1],
@@ -163,11 +163,11 @@ class V2TaskCalendarApiTests(unittest.TestCase):
 
     def test_task_list_serializes_assignees_consistently_for_multiple_tasks(self):
         first = self.client.post(
-            "/api/v2/tasks", json={"title": "Первая", "assigned_user_ids": [1, 2]},
+            "/api/v2/tasks", json={"title": "Первая", "assigned_user_ids": [1, 2], "is_shared": True},
             headers=self.headers(),
         )
         second = self.client.post(
-            "/api/v2/tasks", json={"title": "Вторая", "assigned_user_ids": [2]},
+            "/api/v2/tasks", json={"title": "Вторая", "assigned_user_ids": [2], "is_shared": True},
             headers=self.headers(),
         )
         self.assertEqual(first.status_code, 201, first.text)
