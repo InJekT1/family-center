@@ -49,7 +49,7 @@ def build_workspace_router(session_dependency):
                 {"owner_id": owner.id, "label": owner.display_name or owner.username,
                  "username": owner.username,
                  "permissions": {field: bool(getattr(access, field)) for field in PERMISSION_FIELDS},
-                 "workspace_ready": owner.family_id is not None}
+                 "workspace_ready": True}
                 for access, owner in memberships
             ],
             "members": [_serialize_access(access, member) for access, member in owned],
