@@ -9,6 +9,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ...core.database import Base
+from ...core.workspaces import require_workspace_user
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
@@ -304,6 +305,10 @@ def _room_access(db, user, room_id):
 def build_extended_router(session_dependency):
     router = APIRouter(tags=["family-extended"])
     current_user = build_current_user_dependency(session_dependency)
+    auto_user = require_workspace_user("auto", session_dependency)
+    home_user = require_workspace_user("home", session_dependency)
+    chat_user = require_workspace_user("chat", session_dependency)
+    health_user = require_workspace_user("health", session_dependency)
 
     def _vehicle_dict(item):
         due_at = item.last_oil_mileage + item.oil_interval
@@ -323,13 +328,13 @@ def build_extended_router(session_dependency):
         return db.scalar(select(VehicleProfile).where(VehicleProfile.id == vehicle_id, VehicleProfile.family_id == family_id))
 
     @router.get("/api/v2/vehicles")
-    def list_vehicles(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def list_vehicles(user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         items = db.scalars(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id)).all()
         return {"items": [_vehicle_dict(item) for item in items]}
 
     @router.post("/api/v2/vehicles", status_code=201)
-    def create_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def create_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
@@ -340,7 +345,7 @@ def build_extended_router(session_dependency):
         return _vehicle_dict(item)
 
     @router.put("/api/v2/vehicles/{vehicle_id}")
-    def update_vehicle(vehicle_id: int, payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def update_vehicle(vehicle_id: int, payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         item = _get_vehicle(db, user.family_id, vehicle_id)
         if item is None:
@@ -355,7 +360,7 @@ def build_extended_router(session_dependency):
         return _vehicle_dict(item)
 
     @router.delete("/api/v2/vehicles/{vehicle_id}", status_code=204)
-    def delete_vehicle(vehicle_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def delete_vehicle(vehicle_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         vehicle = _get_vehicle(db, user.family_id, vehicle_id)
         if vehicle is None:
@@ -376,7 +381,7 @@ def build_extended_router(session_dependency):
         return Response(status_code=204)
 
     @router.delete("/api/v2/vehicles/{vehicle_id}/logs/{log_id}", status_code=204)
-    def delete_vehicle_log(vehicle_id: int, log_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def delete_vehicle_log(vehicle_id: int, log_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         if _get_vehicle(db, user.family_id, vehicle_id) is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
@@ -400,7 +405,7 @@ def build_extended_router(session_dependency):
     def vehicle_log_summary(
         vehicle_id: int, date_from: str = Query(default="", max_length=10),
         date_to: str = Query(default="", max_length=10),
-        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+        user: User = Depends(auto_user), db: Session = Depends(session_dependency),
     ):
         _family(user)
         if _get_vehicle(db, user.family_id, vehicle_id) is None:
@@ -449,7 +454,7 @@ def build_extended_router(session_dependency):
         date_to: str = Query(default="", max_length=10),
         limit: int = Query(default=100, ge=1, le=100),
         offset: int = Query(default=0, ge=0),
-        user: User = Depends(current_user),
+        user: User = Depends(auto_user),
         db: Session = Depends(session_dependency),
     ):
         _family(user)
@@ -492,7 +497,7 @@ def build_extended_router(session_dependency):
         }
 
     @router.post("/api/v2/vehicles/{vehicle_id}/logs", status_code=201)
-    def create_vehicle_log(vehicle_id: int, payload: VehicleLogPayload, request: Request, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def create_vehicle_log(vehicle_id: int, payload: VehicleLogPayload, request: Request, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         vehicle = _get_vehicle(db, user.family_id, vehicle_id)
         if vehicle is None:
@@ -528,7 +533,7 @@ def build_extended_router(session_dependency):
 
 
     @router.get("/api/v2/vehicles/{vehicle_id}/maintenance")
-    def list_vehicle_maintenance(vehicle_id: int, user: User = Depends(current_user),
+    def list_vehicle_maintenance(vehicle_id: int, user: User = Depends(auto_user),
                                  db: Session = Depends(session_dependency)):
         _family(user)
         vehicle = _get_vehicle(db, user.family_id, vehicle_id)
@@ -572,7 +577,7 @@ def build_extended_router(session_dependency):
     @router.post("/api/v2/vehicles/{vehicle_id}/maintenance", status_code=201)
     def create_vehicle_maintenance(vehicle_id: int, payload: VehicleMaintenancePayload,
                                    _csrf: Annotated[None, Depends(require_csrf)],
-                                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+                                   user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         vehicle = _get_vehicle(db, user.family_id, vehicle_id)
         if vehicle is None:
@@ -597,7 +602,7 @@ def build_extended_router(session_dependency):
     @router.patch("/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}")
     def update_vehicle_maintenance(vehicle_id: int, rule_id: int, payload: VehicleMaintenancePayload,
                                    _csrf: Annotated[None, Depends(require_csrf)],
-                                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+                                   user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         vehicle = _get_vehicle(db, user.family_id, vehicle_id)
         if vehicle is None:
@@ -630,7 +635,7 @@ def build_extended_router(session_dependency):
     @router.post("/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}/complete")
     def complete_vehicle_maintenance(vehicle_id: int, rule_id: int, payload: VehicleMaintenanceCompletion,
                                      _csrf: Annotated[None, Depends(require_csrf)],
-                                     user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+                                     user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         vehicle = _get_vehicle(db, user.family_id, vehicle_id)
         if vehicle is None:
@@ -665,7 +670,7 @@ def build_extended_router(session_dependency):
     @router.delete("/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}", status_code=204)
     def delete_vehicle_maintenance(vehicle_id: int, rule_id: int,
                                    _csrf: Annotated[None, Depends(require_csrf)],
-                                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+                                   user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         item = db.scalar(select(VehicleMaintenanceRule).where(
             VehicleMaintenanceRule.id == rule_id, VehicleMaintenanceRule.vehicle_id == vehicle_id,
@@ -681,7 +686,7 @@ def build_extended_router(session_dependency):
 
     # Compatibility endpoints preserve the original single-vehicle client.
     @router.get("/api/v2/vehicle")
-    def get_vehicle(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def get_vehicle(user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         item = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id))
         if item is None:
@@ -690,7 +695,7 @@ def build_extended_router(session_dependency):
         return {"vehicle": _vehicle_dict(item), "logs": [_vehicle_log_dict(x) for x in logs]}
 
     @router.put("/api/v2/vehicle")
-    def put_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def put_vehicle(payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
@@ -707,7 +712,7 @@ def build_extended_router(session_dependency):
         return _vehicle_dict(item)
 
     @router.post("/api/v2/vehicle/logs", status_code=201)
-    def post_vehicle_log(payload: VehicleLogPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def post_vehicle_log(payload: VehicleLogPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         _family(user)
         vehicle = db.scalar(select(VehicleProfile).where(VehicleProfile.family_id == user.family_id).order_by(VehicleProfile.id))
         if vehicle is None:
@@ -723,7 +728,7 @@ def build_extended_router(session_dependency):
         return _vehicle_log_dict(item)
 
     @router.post("/api/v2/family/status")
-    def set_status(payload: StatusPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def set_status(payload: StatusPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(home_user), db: Session = Depends(session_dependency)):
         _family(user)
         now = datetime.utcnow()
         item = FamilyStatus(family_id=user.family_id, user_id=user.id, status=payload.status, note=payload.note.strip(), created_at=now, expires_at=now + timedelta(hours=payload.duration_hours))
@@ -733,7 +738,7 @@ def build_extended_router(session_dependency):
         return {"id": item.id, "status": item.status, "note": item.note, "expires_at": item.expires_at.isoformat()}
 
     @router.get("/api/v2/family/status")
-    def get_statuses(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def get_statuses(user: User = Depends(home_user), db: Session = Depends(session_dependency)):
         _family(user)
         now = datetime.utcnow()
         rows = db.scalars(select(FamilyStatus).where(FamilyStatus.family_id == user.family_id, FamilyStatus.expires_at > now).order_by(FamilyStatus.created_at.desc())).all()
@@ -745,7 +750,7 @@ def build_extended_router(session_dependency):
         return {"items": list(latest.values())}
 
     @router.post("/api/v2/chat/rooms", status_code=201)
-    def create_room(payload: RoomPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def create_room(payload: RoomPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
         member_ids = sorted(set(payload.member_ids + [user.id]))
         family_ids = {row[0] for row in db.execute(select(User.id).where(User.family_id == user.family_id)).all()}
@@ -760,14 +765,14 @@ def build_extended_router(session_dependency):
         return {"id": item.id, "title": item.title, "room_type": item.room_type, "member_ids": member_ids}
 
     @router.get("/api/v2/chat/rooms")
-    def list_rooms(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def list_rooms(user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
         rows = db.scalars(select(ChatRoomV2).where(ChatRoomV2.family_id == user.family_id).order_by(ChatRoomV2.updated_at.desc())).all()
         visible = [x for x in rows if x.room_type == "family" or user.id in set(json.loads(x.member_ids_json or "[]"))]
         return {"items": [{"id": x.id, "title": x.title, "room_type": x.room_type, "updated_at": x.updated_at.isoformat()} for x in visible]}
 
     @router.get("/api/v2/chat/rooms/{room_id}/messages")
-    def list_messages(room_id: int, before_id: int | None = Query(default=None, ge=1), limit: int = Query(default=50, ge=1, le=100), user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def list_messages(room_id: int, before_id: int | None = Query(default=None, ge=1), limit: int = Query(default=50, ge=1, le=100), user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
         _room_access(db, user, room_id)
         query = select(ChatMessageV2).where(ChatMessageV2.room_id == room_id, ChatMessageV2.family_id == user.family_id)
@@ -777,7 +782,7 @@ def build_extended_router(session_dependency):
         return {"items": [{"id": x.id, "sender_id": x.sender_id, "body": x.body, "created_at": x.created_at.isoformat(), "edited_at": x.edited_at.isoformat() if x.edited_at else None} for x in reversed(rows)]}
 
     @router.post("/api/v2/chat/rooms/{room_id}/messages", status_code=201)
-    def send_message(room_id: int, payload: MessagePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def send_message(room_id: int, payload: MessagePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
         room = _room_access(db, user, room_id)
         now = datetime.utcnow()
@@ -811,7 +816,7 @@ def build_extended_router(session_dependency):
         return {"categories": values}
 
     @router.post("/api/v2/health/medication-courses", status_code=201)
-    def create_medication_course(payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def create_medication_course(payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
         _family(user)
         if payload.end_date and payload.end_date < payload.start_date:
             raise HTTPException(status_code=422, detail="Дата окончания раньше даты начала")
@@ -822,13 +827,13 @@ def build_extended_router(session_dependency):
         return {"id": item.id, "member_name": item.member_name, "medicine_name": item.medicine_name, "start_date": item.start_date, "end_date": item.end_date, "schedule": payload.schedule, "is_shared": item.is_shared, "is_active": item.is_active}
 
     @router.get("/api/v2/health/medication-courses")
-    def list_medication_courses(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def list_medication_courses(user: User = Depends(health_user), db: Session = Depends(session_dependency)):
         _family(user)
         rows = db.scalars(select(MedicationCourse).where(MedicationCourse.family_id == user.family_id, (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))).order_by(MedicationCourse.start_date.desc())).all()
         return {"items": [{"id": x.id, "member_name": x.member_name, "medicine_name": x.medicine_name, "instructions": x.instructions, "start_date": x.start_date, "end_date": x.end_date, "schedule": json.loads(x.schedule_json or "[]"), "is_shared": x.is_shared, "is_active": x.is_active, "can_edit": x.owner_id == user.id or user.is_admin} for x in rows]}
 
     @router.patch("/api/v2/health/medication-courses/{course_id}")
-    def update_medication_course(course_id: int, payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def update_medication_course(course_id: int, payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
         _family(user)
         item = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id))
         if item is None:
@@ -849,7 +854,7 @@ def build_extended_router(session_dependency):
         return {"id": item.id, "member_name": item.member_name, "medicine_name": item.medicine_name, "instructions": item.instructions, "start_date": item.start_date, "end_date": item.end_date, "schedule": payload.schedule, "is_shared": item.is_shared, "is_active": item.is_active}
 
     @router.post("/api/v2/health/medication-courses/{course_id}/doses", status_code=201)
-    def record_dose(course_id: int, payload: DosePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def record_dose(course_id: int, payload: DosePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
         _family(user)
         course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id))
         if course is None or (course.owner_id != user.id and not course.is_shared):
@@ -873,7 +878,7 @@ def build_extended_router(session_dependency):
         return {"id": item.id, "course_id": course.id, "scheduled_at": item.scheduled_at, "state": item.state, "note": item.note}
 
     @router.delete("/api/v2/health/medication-courses/{course_id}/doses/{dose_id}", status_code=204)
-    def delete_dose(course_id: int, dose_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def delete_dose(course_id: int, dose_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
         _family(user)
         course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id, (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))))
         if course is None:
@@ -888,7 +893,7 @@ def build_extended_router(session_dependency):
         return Response(status_code=204)
 
     @router.get("/api/v2/health/medication-courses/{course_id}/doses")
-    def list_doses(course_id: int, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+    def list_doses(course_id: int, user: User = Depends(health_user), db: Session = Depends(session_dependency)):
         _family(user)
         course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, MedicationCourse.family_id == user.family_id, (MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id))))
         if course is None:
@@ -898,7 +903,7 @@ def build_extended_router(session_dependency):
 
 
     @router.get("/api/v2/health/medication-courses/{course_id}/adherence")
-    def medication_adherence(course_id: int, user: User = Depends(current_user),
+    def medication_adherence(course_id: int, user: User = Depends(health_user),
                              db: Session = Depends(session_dependency)):
         _family(user)
         course = db.scalar(select(MedicationCourse).where(
