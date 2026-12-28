@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from ..identity.models import User
@@ -13,7 +13,7 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
                due_state: str = "all", now: datetime | None = None, q: str = "",
                include_private: bool = True) -> list[Task]:
     if family_id is None:
-        query = select(Task).where(Task.family_id.is_(None), Task.created_by == user_id)
+        query = select(Task).where(Task.family_id.is_(None), func.coalesce(Task.workspace_owner_id, Task.created_by) == user_id)
     else:
         query = select(Task).where(Task.family_id == family_id)
         if include_private:
@@ -73,7 +73,7 @@ def get_task(db: Session, family_id: int | None, task_id: int, owner_id: int | N
              include_private: bool = True) -> Task | None:
     query = select(Task).where(Task.id == task_id, Task.family_id == family_id)
     if family_id is None:
-        query = query.where(Task.created_by == owner_id)
+        query = query.where(func.coalesce(Task.workspace_owner_id, Task.created_by) == owner_id)
     elif not include_private:
         query = query.where(Task.is_shared.is_(True))
     return db.scalar(query)
