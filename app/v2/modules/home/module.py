@@ -108,8 +108,11 @@ def list_home_item_expenses(db: Session, user: User, item_id: int) -> list[dict]
     expense_query = select(HomeItemExpense).where(
         HomeItemExpense.item_id == item_id,
         HomeItemExpense.family_id == user.family_id,
-        HomeItemExpense.workspace_owner_id == workspace_owner_id(user),
     )
+    if user.family_id is None:
+        expense_query = expense_query.where(
+            HomeItemExpense.workspace_owner_id == workspace_owner_id(user)
+        )
     rows = db.scalars(expense_query.order_by(HomeItemExpense.occurred_on.desc(), HomeItemExpense.id.desc())).all()
     return [_serialize_expense(row) for row in rows]
 
@@ -411,9 +414,12 @@ def build_home_router(session_dependency):
         ).where(
             HomeItemExpense.id == expense_id, HomeItemExpense.item_id == item_id,
             HomeItemExpense.family_id == user.family_id,
-            HomeItemExpense.workspace_owner_id == workspace_owner_id(user),
         )
-        if user.family_id is not None:
+        if user.family_id is None:
+            expense_query = expense_query.where(
+                HomeItemExpense.workspace_owner_id == workspace_owner_id(user)
+            )
+        else:
             expense_query = expense_query.where(
                 HomeItem.is_shared.is_(True) if _is_workspace_guest(user)
                 else or_(HomeItem.is_shared.is_(True), HomeItem.owner_id == user.id)
