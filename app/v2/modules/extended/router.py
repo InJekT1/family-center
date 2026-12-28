@@ -179,8 +179,8 @@ def _medication_course_scope(user):
     )
 
 
-def _can_manage_medication_course(user, course):
-    if course.owner_id == user.id:
+def _can_manage_owned_workspace_record(user, record):
+    if record.owner_id == user.id:
         return True
     if getattr(user, "workspace_is_guest", False):
         return False
@@ -377,7 +377,7 @@ def build_extended_router(session_dependency):
         item = _get_vehicle(db, user.family_id, vehicle_id, user.id)
         if item is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
-        if not _can_manage_medication_course(user, item):
+        if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять автомобиль может его владелец или администратор")
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
@@ -393,7 +393,7 @@ def build_extended_router(session_dependency):
         vehicle = _get_vehicle(db, user.family_id, vehicle_id, user.id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
-        if not _can_manage_medication_course(user, vehicle):
+        if not _can_manage_owned_workspace_record(user, vehicle):
             raise HTTPException(status_code=403, detail="Удалить автомобиль может его автор или владелец пространства")
         logs = db.scalars(select(VehicleLog).where(
             *_vehicle_scope(VehicleLog, user), VehicleLog.vehicle_id == vehicle.id
@@ -418,7 +418,7 @@ def build_extended_router(session_dependency):
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Запись журнала не найдена")
-        if not _can_manage_medication_course(user, item):
+        if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Удалить запись может её автор или владелец пространства")
         if item.finance_transaction_id and not has_workspace_permission(user, "finance"):
             raise HTTPException(status_code=403, detail="Для удаления связанного расхода нужны права на финансы")
@@ -852,7 +852,7 @@ def build_extended_router(session_dependency):
     def list_medication_courses(user: User = Depends(health_user), db: Session = Depends(session_dependency)):
         query = select(MedicationCourse).where(_medication_course_scope(user))
         rows = db.scalars(query.order_by(MedicationCourse.start_date.desc())).all()
-        return {"items": [{"id": x.id, "member_name": x.member_name, "medicine_name": x.medicine_name, "instructions": x.instructions, "start_date": x.start_date, "end_date": x.end_date, "schedule": json.loads(x.schedule_json or "[]"), "is_shared": x.is_shared, "is_active": x.is_active, "can_edit": x.owner_id == user.id or _can_manage_medication_course(user, x)} for x in rows]}
+        return {"items": [{"id": x.id, "member_name": x.member_name, "medicine_name": x.medicine_name, "instructions": x.instructions, "start_date": x.start_date, "end_date": x.end_date, "schedule": json.loads(x.schedule_json or "[]"), "is_shared": x.is_shared, "is_active": x.is_active, "can_edit": x.owner_id == user.id or _can_manage_owned_workspace_record(user, x)} for x in rows]}
 
     @router.patch("/api/v2/health/medication-courses/{course_id}")
     def update_medication_course(course_id: int, payload: MedicationPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(health_user), db: Session = Depends(session_dependency)):
@@ -860,7 +860,7 @@ def build_extended_router(session_dependency):
         item = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, course_scope))
         if item is None:
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
-        if not _can_manage_medication_course(user, item):
+        if not _can_manage_owned_workspace_record(user, item):
             raise HTTPException(status_code=403, detail="Изменять курс может его автор или владелец пространства")
         if user.family_id is None and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие курсы")
@@ -912,7 +912,7 @@ def build_extended_router(session_dependency):
         dose = db.scalar(select(MedicationDose).where(MedicationDose.id == dose_id, MedicationDose.course_id == course_id, MedicationDose.family_id == user.family_id))
         if dose is None:
             raise HTTPException(status_code=404, detail="Отметка не найдена")
-        if dose.user_id != user.id and not _can_manage_medication_course(user, course):
+        if dose.user_id != user.id and not _can_manage_owned_workspace_record(user, course):
             raise HTTPException(status_code=403, detail="Удалить отметку может её автор, владелец курса или администратор")
         db.delete(dose)
         db.commit()
@@ -925,7 +925,7 @@ def build_extended_router(session_dependency):
         if course is None:
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
         rows = db.scalars(select(MedicationDose).where(MedicationDose.course_id == course_id).order_by(MedicationDose.scheduled_at.desc()).limit(200)).all()
-        return {"items": [{"id": x.id, "scheduled_at": x.scheduled_at, "state": x.state, "note": x.note, "user_id": x.user_id, "can_delete": x.user_id == user.id or _can_manage_medication_course(user, course), "recorded_at": x.recorded_at.isoformat()} for x in rows]}
+        return {"items": [{"id": x.id, "scheduled_at": x.scheduled_at, "state": x.state, "note": x.note, "user_id": x.user_id, "can_delete": x.user_id == user.id or _can_manage_owned_workspace_record(user, course), "recorded_at": x.recorded_at.isoformat()} for x in rows]}
 
 
     @router.get("/api/v2/health/medication-courses/{course_id}/adherence")
