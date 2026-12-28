@@ -4,11 +4,9 @@ from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, func, select
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-from ...core.database import Base
 from ...core.workspaces import has_workspace_permission, personal_workspace_scope, require_workspace_user, workspace_owner_id
 from .models import (VehicleProfile, VehicleLog, VehicleMaintenanceRule, VehicleMaintenancePayload, VehicleMaintenanceCompletion, FamilyStatus, ChatRoomV2, ChatMessageV2, NotificationPreference, MedicationCourse, MedicationDose, VehiclePayload, VehicleLogPayload, StatusPayload, RoomPayload, MessagePayload, NotificationPayload, MedicationPayload, DosePayload)
 from ..identity.auth import require_csrf
@@ -17,6 +15,7 @@ from ..identity.models import User
 from ..family.models import WorkspaceAccess
 from ..finance.models import FinanceTransaction
 from ..finance.schemas import FinanceTransactionCreate
+from ..finance.common import _can_manage_shared_finance
 from ..finance import service as finance_service
 
 
@@ -193,7 +192,9 @@ def build_extended_router(session_dependency):
             if log.finance_transaction_id:
                 transaction = db.get(FinanceTransaction, log.finance_transaction_id)
                 if transaction is not None and transaction.family_id == user.family_id and (
-                    transaction.user_id == user.id or _can_manage_shared_finance(user)
+                    (user.family_id is None and transaction.workspace_owner_id == workspace_owner_id(user))
+                    or transaction.user_id == user.id
+                    or _can_manage_shared_finance(user)
                 ):
                     db.delete(transaction)
             db.delete(log)
@@ -221,6 +222,15 @@ def build_extended_router(session_dependency):
                 transaction.user_id == user.id or _can_manage_shared_finance(user)
             ):
                 db.delete(transaction)
+        vehicle = _get_vehicle(db, user, vehicle_id)
+        if vehicle is not None and item.mileage == vehicle.current_mileage:
+            remaining_max = db.scalar(select(func.max(VehicleLog.mileage)).where(
+                VehicleLog.vehicle_id == vehicle_id,
+                VehicleLog.id != item.id,
+            ))
+            vehicle.current_mileage = max(
+                int(remaining_max or 0), int(vehicle.last_oil_mileage or 0), 0
+            )
         db.delete(item)
         db.commit()
         return Response(status_code=204)
@@ -456,7 +466,7 @@ def build_extended_router(session_dependency):
 
     @router.post("/api/v2/vehicles/{vehicle_id}/maintenance/{rule_id}/complete")
     def complete_vehicle_maintenance(vehicle_id: int, rule_id: int, payload: VehicleMaintenanceCompletion,
-                                     _csrf: Annotated[None, Depends(require_csrf)],
+                                     request: Request, _csrf: Annotated[None, Depends(require_csrf)],
                                      user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
         vehicle = _get_vehicle(db, user, vehicle_id)
         if vehicle is None:
@@ -475,16 +485,41 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=422, detail="Дата обслуживания не может быть раньше предыдущего обслуживания")
         if payload.mileage < vehicle.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег обслуживания не может быть меньше текущего")
+        if payload.add_to_budget and not has_workspace_permission(user, "finance"):
+            raise HTTPException(status_code=403, detail="Для списания расходов в бюджет нужны права на финансы")
+        if payload.add_to_budget and payload.amount <= 0:
+            raise HTTPException(status_code=422, detail="Для учёта в бюджете укажите сумму больше нуля")
         item.last_service_mileage = payload.mileage if item.interval_km is not None else None
         item.last_service_date = payload.serviced_on.isoformat() if item.interval_months is not None else None
         if payload.mileage > vehicle.current_mileage:
             vehicle.current_mileage = payload.mileage
-        db.add(VehicleLog(
+        log_entry = VehicleLog(
             vehicle_id=vehicle.id, family_id=vehicle.family_id, owner_id=user.id,
             workspace_owner_id=vehicle.workspace_owner_id or workspace_owner_id(user), is_shared=vehicle.is_shared,
             log_type="service", title=item.item_name, mileage=payload.mileage,
-            amount=0, event_date=payload.serviced_on.isoformat(), notes=payload.notes.strip(),
-        ))
+            amount=payload.amount, event_date=payload.serviced_on.isoformat(), notes=payload.notes.strip(),
+        )
+        db.add(log_entry)
+        if payload.add_to_budget:
+            try:
+                transaction = finance_service.create_transaction(
+                    db, user,
+                    FinanceTransactionCreate(
+                        entry_type="expense", category="Автомобиль",
+                        amount=payload.amount, comment=item.item_name,
+                        occurred_on=payload.serviced_on, is_shared=vehicle.is_shared,
+                    ),
+                    request.app.state.settings.timezone_name,
+                    commit=False, use_scope_override=True,
+                    scope_family_id=vehicle.family_id,
+                    scope_workspace_owner_id=vehicle.workspace_owner_id,
+                    scope_is_personal=(vehicle.family_id is None and not getattr(user, "workspace_is_guest", False)),
+                )
+            except ValueError as exc:
+                db.rollback()
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            log_entry.finance_transaction_id = transaction.id
+            log_entry.is_budgeted = True
         db.commit()
         return {"id": item.id, "last_service_mileage": item.last_service_mileage,
                 "last_service_date": item.last_service_date, "current_mileage": vehicle.current_mileage}
