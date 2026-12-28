@@ -17,15 +17,16 @@ Status legend:
 - [x] Backend dependency checks selected workspace membership and requested module permission.
 - [x] Workspace selector persists the selected owner and sends `X-Workspace-Owner-ID`.
 - [x] Access management UI for the eight permissions.
-- [ ] Shared access to a standalone (family-less) personal workspace is still blocked; the data model needs explicit workspace ownership boundaries before enabling it.
+- [ ] Shared access to a standalone (family-less) personal workspace remains blocked at the HTTP dependency until every module uses explicit owner scope and owner/guest E2E is complete.
+- [~] Tasks and calendar now use `workspace_owner_id` (with creator fallback for pre-migration/null rows) in standalone repository reads, including lists, detail, subtasks, series and agenda queries; guest-only queries filter to shared rows. Repository regression tests cover owner-vs-author separation. The family-less guest HTTP guard is intentionally still active.
 - [~] Audit every endpoint and cross-module action for consistent owner/workspace context.
 
 ## 2. Personal-space data support
 
 - [x] Personal finance transaction storage and owner-scoped access.
 - [x] Personal health record storage and owner-scoped access.
-- [x] Personal tasks storage and owner-scoped access.
-- [x] Personal calendar event storage and owner-scoped access.
+- [x] Personal tasks storage and owner-scoped access; standalone task repository reads now resolve the workspace owner separately from the record author.
+- [x] Personal calendar event storage and owner-scoped access; standalone calendar lists, details and series now resolve the workspace owner separately from the record author.
 - [x] Personal home inventory and expense storage.
 - [x] Personal child growth measurements.
 - [x] Personal vehicle profiles, logs, and maintenance rules.
@@ -85,6 +86,8 @@ Status legend:
 - [x] CI run `52259731049` passed vehicle maintenance author/workspace-owner permission coverage.
 - [x] CI run `52260878416` passed guest direct-chat creation and message exchange.
 - [x] CI run `52261369585` passed chat history retention and revoked-guest access denial.
+- [x] CI run `52268763777` passed all 50 workflow steps, including the incremental chat polling tests.
+- [~] New standalone task/calendar workspace-owner repository regression tests were added after that run; the next CI run must verify them before this scope change is considered covered.
 - [x] Session TTL configuration is clamped to 30–90 days.
 - [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
 - [x] Add regression coverage for renewal inside the 7-day window, no renewal outside it, stable session identity, DB expiry extension, revoked/expired sessions, and synchronized CSRF cookie lifetime.
@@ -96,7 +99,7 @@ Status legend:
 
 ## Next implementation batch
 
-1. Keep family-less shared spaces blocked until all module schemas/repositories enforce explicit workspace-owner scope; finish the task/calendar owner-scope implementation and migration rehearsal before lifting the guard.
+1. Keep family-less shared spaces blocked. Task/calendar repository owner-scope reads are now implemented and covered by new tests; finish the remaining modules, guest membership/assignee rules, endpoint authorization audit and full owner/guest E2E before lifting the guard.
 2. Complete the endpoint-by-endpoint authorization/deletion audit, historical author labels, and legacy private-row rehoming.
 3. Complete shopping checkout ↔ budget ↔ receipt reconciliation, including no-double-count invariants, plus concurrent-transfer/account-adjustment coverage.
 4. Add shopping WebSocket partial updates and chat realtime/reconnect behavior; manually verify Wake Lock, keyboard, dialogs and scroll/focus on iPhone Safari.
