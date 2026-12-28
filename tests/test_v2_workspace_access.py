@@ -178,6 +178,46 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         finally:
             guest.close()
 
+    def test_extended_module_routes_enforce_auto_chat_health_and_home_permissions(self):
+        headers = {"x-csrf-token": self.csrf}
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_auto": True, "can_home": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            vehicles = guest.get("/api/v2/vehicles", headers=selected)
+            self.assertEqual(vehicles.status_code, 200, vehicles.text)
+            statuses = guest.get("/api/v2/family/status", headers=selected)
+            self.assertEqual(statuses.status_code, 200, statuses.text)
+            chat_denied = guest.get("/api/v2/chat/rooms", headers=selected)
+            self.assertEqual(chat_denied.status_code, 403, chat_denied.text)
+            health_denied = guest.get("/api/v2/health/medication-courses", headers=selected)
+            self.assertEqual(health_denied.status_code, 403, health_denied.text)
+        finally:
+            guest.close()
+
+        updated = self.client.patch("/api/v2/workspaces/access/102", headers=headers, json={
+            "can_shopping": False, "can_recipes": False, "can_finance": False,
+            "can_tasks": False, "can_auto": True, "can_home": True,
+            "can_health": True, "can_chat": True,
+        })
+        self.assertEqual(updated.status_code, 200, updated.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            chat = guest.get("/api/v2/chat/rooms", headers=selected)
+            self.assertEqual(chat.status_code, 200, chat.text)
+            health = guest.get("/api/v2/health/medication-courses", headers=selected)
+            self.assertEqual(health.status_code, 200, health.text)
+        finally:
+            guest.close()
+
     def test_user_cannot_grant_access_to_self_or_unknown_user(self):
         headers = {"x-csrf-token": self.csrf}
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
