@@ -1,5 +1,5 @@
 from ...core.workspaces import require_workspace_user
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, Depends, HTTPException, Response, status, Request
 from sqlalchemy.orm import Session
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
@@ -67,8 +67,6 @@ def build_finance_router(session_dependency):
 
     @router.get("/cycle")
     def get_cycle(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         return service.cycle_summary(db, user, request.app.state.settings.timezone_name)
 
     @router.put("/cycle")
@@ -106,6 +104,19 @@ def build_finance_router(session_dependency):
         if item is None:
             raise HTTPException(status_code=404, detail="Операция не найдена")
         return serialize_transaction(item)
+
+    @router.delete("/transactions/{transaction_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_transaction(transaction_id: int, _csrf=Depends(require_csrf),
+                           user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            item = service.archive_transaction(db, user, transaction_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Операция не найдена")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @router.post("/categories", status_code=status.HTTP_201_CREATED)
     def post_category(payload: FinanceCategoryCreate, _csrf=Depends(require_csrf),
@@ -255,8 +266,6 @@ def build_finance_router(session_dependency):
     @router.post("/period/close")
     def post_close(request: Request, _csrf=Depends(require_csrf), user: User = Depends(current_user),
                    db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         try:
             return service.serialize_period(service.close_period(db, user, request.app.state.settings.timezone_name))
         except PermissionError as exc:
@@ -267,8 +276,6 @@ def build_finance_router(session_dependency):
     @router.post("/period/reopen")
     def post_reopen(request: Request, _csrf=Depends(require_csrf), user: User = Depends(current_user),
                     db: Session = Depends(session_dependency)):
-        if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
         try:
             return service.serialize_period(service.reopen_period(
                 db, user, request.app.state.settings.timezone_name
