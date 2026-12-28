@@ -22,7 +22,7 @@ def _workspace_owner_id(user: User) -> int:
     return int(getattr(user, "workspace_owner_id", user.id) or user.id)
 
 
-def _scope_clause(model, user: User, creator_column):
+def _scope_clause(model, user: User):
     owner_id = _workspace_owner_id(user)
     owner_scope = model.workspace_owner_id == owner_id
     if getattr(user, "workspace_is_guest", False):
@@ -34,15 +34,15 @@ def _scope_clause(model, user: User, creator_column):
 
 
 def shopping_scope_clause(model, user: User):
-    return _scope_clause(model, user, ShoppingItem.created_by)
+    return _scope_clause(model, user)
 
 
 def _receipt_scope_clause(user: User):
-    return _scope_clause(ShoppingReceipt, user, ShoppingReceipt.created_by)
+    return _scope_clause(ShoppingReceipt, user)
 
 
 def store_scope_clause(user: User):
-    return _scope_clause(ShoppingStore, user, ShoppingStore.owner_id)
+    return _scope_clause(ShoppingStore, user)
 
 
 PRODUCT_CATALOG = [
@@ -511,7 +511,8 @@ def checkout_active_items(
                 raise ValueError("Выбранный фонд не найден")
 
         receipt = ShoppingReceipt(
-            family_id=user.family_id, created_by=user.id, paid_by_user_id=user.id, store_name=store_name,
+            family_id=user.family_id, created_by=user.id, paid_by_user_id=user.id,
+            workspace_owner_id=_workspace_owner_id(user), store_name=store_name,
             total=round(total, 2),
             finance_transaction_id=transaction.id if transaction else None,
             purchased_at=now,
