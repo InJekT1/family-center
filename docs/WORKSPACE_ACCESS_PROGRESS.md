@@ -125,3 +125,25 @@ Status legend:
   regression, workspace ACL/private-default suite, route authorization,
   Chromium desktop/mobile smoke tests, migration safety, JavaScript syntax,
   and template parsing.
+
+
+### Legacy private-row rehoming policy (non-destructive)
+
+- Private records created by a guest inside a host family's workspace before
+  private guest creation was prohibited must not be silently reassigned to the
+  host owner or exposed to the host/other guests.
+- Default treatment is quarantine-by-visibility: retain the original
+  `created_by`, workspace/family association, and row contents; keep the row
+  private to its creator (or inaccessible after that creator's membership is
+  revoked) until an explicit reviewed disposition. Do not delete, merge, or
+  rewrite ownership automatically during ordinary requests or migrations.
+- A future remediation tool must be dry-run first and report record IDs,
+  module, creator, proposed destination, and counts. The owner and affected
+  creator must approve any transfer when both are available; otherwise require
+  a documented owner decision and preserve an export/audit trail. Any apply
+  operation must be transactional, reversible from a verified backup, and
+  covered by tests for cross-workspace leakage.
+- This policy documents the safe default; it does not claim that every legacy
+  module currently implements quarantine uniformly. The endpoint audit and
+  module-specific verification remain open before the family-less guest guard
+  can be lifted.
