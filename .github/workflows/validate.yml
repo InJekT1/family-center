@@ -220,7 +220,9 @@ jobs:
         run: python -m unittest tests.test_v2_dashboard_filter_assets -v
 
       - name: Run V2 Preview preflight and SQLite backup tests
-        run: python -m unittest tests.test_v2_preview_operations -v
+        run: |
+          python -m unittest tests.test_v2_preview_operations -v
+          python -m unittest tests.test_v2_sqlite_backup -v
 
       - name: Run v2 bootstrap tests
         env:
