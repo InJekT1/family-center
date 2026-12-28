@@ -28,7 +28,7 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         self.assertIn("/logs/summary?date_from=", self.script)
         self.assertIn("result.budgeted_amount", self.script)
         self.assertIn("add_to_budget", self.script)
-        self.assertIn("Учесть расход в бюджете пространства", self.template)
+        self.assertIn("Учесть расход в бюджете и списать из выбранного источника", self.template)
         self.assertIn("result.total_amount", self.script)
         self.assertIn("result.total_count", self.script)
         self.assertIn("result.cost_per_100km", self.script)
