@@ -218,6 +218,28 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         finally:
             guest.close()
 
+    def test_tasks_are_private_by_default_inside_shared_workspace(self):
+        headers = {"x-csrf-token": self.csrf}
+        created = self.client.post("/api/v2/tasks", headers=headers, json={
+            "title": "Личная задача владельца",
+        })
+        self.assertEqual(created.status_code, 201, created.text)
+        self.assertFalse(created.json()["is_shared"])
+
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_tasks": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            response = guest.get("/api/v2/tasks", headers={"X-Workspace-Owner-ID": "101"})
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["items"], [])
+        finally:
+            guest.close()
+
     def test_user_cannot_grant_access_to_self_or_unknown_user(self):
         headers = {"x-csrf-token": self.csrf}
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
