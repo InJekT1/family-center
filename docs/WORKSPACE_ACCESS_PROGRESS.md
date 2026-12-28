@@ -39,13 +39,14 @@ Status legend:
 - [~] Tasks: guests are restricted to shared tasks; private task creation in a foreign workspace is rejected; owner/author mutation rules were tightened. Regression tests cover visibility, creation, and deletion.
 - [~] Calendar: guests are restricted to shared events; private event creation in a foreign workspace is rejected; shared-event changes/deletion are limited to author or workspace owner. Regression tests cover visibility, creation, and deletion.
 - [~] Dashboard actor carries the guest workspace boundary so aggregate views can apply the same private/shared rules.
-- [~] Recipes: guests no longer see their own personal recipes while viewing another owner's workspace; guest-created recipes in that workspace must be shared.
+- [~] Recipes: guests no longer see their own personal recipes while viewing another owner's workspace; guest-created recipes must be shared. Category rename/delete now scopes recipe mutations to rows the actor can see; this last hardening change awaits CI.
 - [~] Shopping and meals: guest personal shopping lists, stores, receipts, and meal plans are no longer mixed into the selected owner's workspace. Shopping remains available under its explicit module permission.
 - [~] Finance: guest personal transactions are excluded from owner-workspace views; private transaction creation is rejected there; accounts and mandatory payments use shared-or-owned visibility rules.
 - [~] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
 - [~] Health records, growth measurements, and medication courses: guest views are restricted to shared records; private creation in the owner's workspace is rejected.
 - [~] Auto: vehicle records are scoped to the selected family workspace; the module remains an explicit exception granted through `can_auto`. Mutation policy still needs a full endpoint audit.
 - [ ] Historical author display remains available after membership revocation.
+- [ ] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked.
 - [ ] Enforce author-or-workspace-owner deletion rules consistently across every shared module.
 
 ## 4. Finance correctness
@@ -67,9 +68,11 @@ Status legend:
 
 ## 6. Authentication, migrations, and release
 
-- [x] Migration chain through `0041_shopping_receipt_paid_by` exists in the branch.
+- [x] Parallel personal-medication and shopping-receipt migrations are merged by `0042_merge_workspace_heads`; Alembic now has one migration head.
 - [x] Previous CI run `52247425224` completed successfully: all 46 workflow steps passed, including migrations, API suites, browser smoke tests, JavaScript syntax, and template parsing.
-- [~] Guest task/calendar, personal-vs-selected-workspace isolation, finance, home, and health changes have new regression tests; a fresh full CI run is pending. The first run exposed a family-admin compatibility regression in calendar mutation; the authorization helper was corrected before the latest run.
+- [x] Guest task/calendar, personal-vs-selected-workspace isolation, finance, home, and health regression tests pass in CI.
+- [x] CI run `52250769995` completed successfully, including the finance migration rehearsal, single-head Alembic migration tests, workspace ACL regression suite, desktop/mobile browser smoke tests, JavaScript syntax, and template parsing.
+- [~] The latest recipe-category protection change is committed after that successful run and awaits the next CI verification.
 - [ ] Verify session lifetime (30–90 days) and safe renewal.
 - [ ] Run a full migration upgrade/downgrade rehearsal with representative personal and shared data.
 - [ ] Run a complete no-family account journey through all modules.
@@ -79,7 +82,7 @@ Status legend:
 
 ## Next implementation batch
 
-1. Complete endpoint-by-endpoint authorization and deletion audit for shopping, auto, home, health, recipes, and finance.
+1. Complete endpoint-by-endpoint authorization and deletion audit for shopping, auto, home, health, recipes, and finance; include historical author labels and legacy private-row rehoming.
 2. Complete finance transfers and receipt-to-budget reconciliation, including ledger invariants.
 3. Add mobile Wake Lock, safe modal behavior, and shared author labels.
 4. Add WebSocket partial updates and session renewal checks.
