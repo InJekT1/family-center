@@ -31,8 +31,8 @@ class FinancePeriod(Base):
 class FinanceTransaction(Base):
     __tablename__ = "finance_transactions_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
-    period_id: Mapped[int] = mapped_column(ForeignKey("finance_periods_v2.id", ondelete="RESTRICT"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
+    period_id: Mapped[int | None] = mapped_column(ForeignKey("finance_periods_v2.id", ondelete="RESTRICT"), nullable=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     entry_type: Mapped[str] = mapped_column(String(12), nullable=False)
     category: Mapped[str] = mapped_column(String(80), nullable=False)
