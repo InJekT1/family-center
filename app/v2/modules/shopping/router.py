@@ -66,7 +66,7 @@ def build_shopping_router(session_dependency):
         items = service.repeat_receipt(db, user, receipt_id)
         if items is None:
             raise HTTPException(status_code=404, detail="Чек не найден")
-        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
+        return {"items": [service.serialize_item(item, db) for item in items], "created_count": len(items)}
 
     @router.get("")
     def get_items(
@@ -77,7 +77,7 @@ def build_shopping_router(session_dependency):
         db: Session = Depends(session_dependency),
     ):
         items = service.list_items(db, user, include_purchased, q, store)
-        return {"items": [service.serialize_item(item) for item in items]}
+        return {"items": [service.serialize_item(item, db) for item in items]}
 
     @router.get("/suggestions")
     def get_product_suggestions(
@@ -137,7 +137,7 @@ def build_shopping_router(session_dependency):
             item = service.create_item(db, user, payload)
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        return service.serialize_item(item)
+        return service.serialize_item(item, db)
 
     @router.get("/history")
     def get_history(
@@ -148,7 +148,7 @@ def build_shopping_router(session_dependency):
     ):
         items, total = service.list_history(db, user, limit, offset)
         return {
-            "items": [service.serialize_item(item) for item in items],
+            "items": [service.serialize_item(item, db) for item in items],
             "total": total,
             "limit": limit,
             "offset": offset,
@@ -163,7 +163,7 @@ def build_shopping_router(session_dependency):
         items = service.repeat_purchased_items(db, user, payload.item_ids)
         if items is None:
             raise HTTPException(status_code=404, detail="Одна или несколько покупок не найдены в истории")
-        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
+        return {"items": [service.serialize_item(item, db) for item in items], "created_count": len(items)}
 
     @router.post("/history/repeat-date", status_code=status.HTTP_201_CREATED)
     def repeat_history_date(
@@ -173,7 +173,7 @@ def build_shopping_router(session_dependency):
         items = service.repeat_purchase_date(db, user, payload.purchase_date, payload.store_name)
         if items is None:
             raise HTTPException(status_code=404, detail="За выбранную дату нет покупок по заданным условиям")
-        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
+        return {"items": [service.serialize_item(item, db) for item in items], "created_count": len(items)}
 
     @router.post("/history/repeat-latest-store", status_code=status.HTTP_201_CREATED)
     def repeat_latest_history_store(
@@ -183,7 +183,7 @@ def build_shopping_router(session_dependency):
         items = service.repeat_latest_store_purchase(db, user, payload.store_name)
         if items is None:
             raise HTTPException(status_code=404, detail="Для этого магазина нет истории покупок с датой")
-        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
+        return {"items": [service.serialize_item(item, db) for item in items], "created_count": len(items)}
 
     @router.post("/history/repeat-store", status_code=status.HTTP_201_CREATED)
     def repeat_history_store(
@@ -193,7 +193,7 @@ def build_shopping_router(session_dependency):
         items = service.repeat_purchased_store(db, user, payload.store_name)
         if items is None:
             raise HTTPException(status_code=404, detail="В истории этого магазина нет покупок")
-        return {"items": [service.serialize_item(item) for item in items], "created_count": len(items)}
+        return {"items": [service.serialize_item(item, db) for item in items], "created_count": len(items)}
 
     @router.post("/purchase-batch")
     def post_purchase_batch(payload: ShoppingBatchPurchase, _csrf=Depends(require_csrf),
@@ -223,7 +223,7 @@ def build_shopping_router(session_dependency):
         item = service.update_item(db, user, item_id, payload)
         if item is None:
             raise HTTPException(status_code=404, detail="Товар не найден")
-        return service.serialize_item(item)
+        return service.serialize_item(item, db)
 
     @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
     def remove_item(
