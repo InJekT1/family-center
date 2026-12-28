@@ -64,6 +64,7 @@ class WeeklyMealApplyRequest(BaseModel):
 class MealSlotUpdate(BaseModel):
     recipe_id: int | None = Field(default=None, ge=1)
     custom_title: str = Field(default="", max_length=200)
+    is_shared: bool = False
 
     @model_validator(mode="after")
     def require_one_meal(self):
@@ -81,3 +82,4 @@ class MealSlotOut(BaseModel):
     recipe_title: str | None
     custom_title: str
     updated_at: datetime
+    is_shared: bool = False
