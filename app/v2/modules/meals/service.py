@@ -44,12 +44,12 @@ def _meal_write_scope(model, user: User):
     )
 
 
-def _new_meal_owner(user: User) -> dict:
+def _new_meal_owner(user: User, is_shared: bool = False) -> dict:
     return {
         "family_id": user.family_id,
         "user_id": user.id,
         "workspace_owner_id": workspace_owner_id(user),
-        "is_shared": bool(getattr(user, "workspace_is_guest", False)),
+        "is_shared": bool(is_shared or getattr(user, "workspace_is_guest", False)),
     }
 
 
@@ -66,6 +66,7 @@ def _serialize_weekly(db: Session, row: WeeklyMealPlan, user: User) -> dict:
         "id": row.id, "day_index": row.day_index, "meal_type": row.meal_type,
         "recipe_id": recipe.id if recipe else None, "recipe_title": recipe.title if recipe else None,
         "custom_title": row.custom_title, "updated_at": row.updated_at.isoformat(),
+        "is_shared": row.is_shared,
     }
 
 
@@ -101,11 +102,12 @@ def set_weekly_slot(
     ))
     if row is None:
         row = WeeklyMealPlan(
-            **_new_meal_owner(user), day_index=day_index, meal_type=meal_type
+            **_new_meal_owner(user, payload.is_shared), day_index=day_index, meal_type=meal_type
         )
         db.add(row)
     row.recipe_id = recipe.id if recipe else None
     row.custom_title = payload.custom_title.strip()
+    row.is_shared = bool(payload.is_shared or getattr(user, "workspace_is_guest", False))
     row.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(row)
@@ -151,7 +153,7 @@ def set_dated_slot(
     ))
     if row is None:
         row = DatedMealPlan(
-            **_new_meal_owner(user), plan_date=plan_date, meal_type=meal_type
+            **_new_meal_owner(user, payload.is_shared), plan_date=plan_date, meal_type=meal_type
         )
         db.add(row)
     row.recipe_id = recipe.id if recipe else None
@@ -316,12 +318,13 @@ def apply_weekly_template(
                 recipe = _validated_recipe(db, user, source["recipe_id"])
                 if existing is None:
                     existing = DatedMealPlan(
-                        **_new_meal_owner(user), plan_date=plan_date,
+                        **_new_meal_owner(user, bool(source.get("is_shared"))), plan_date=plan_date,
                         meal_type=meal_type,
                     )
                     db.add(existing)
                 existing.recipe_id = recipe.id if recipe else None
                 existing.custom_title = source["custom_title"]
+                existing.is_shared = bool(source.get("is_shared") or getattr(user, "workspace_is_guest", False))
                 existing.updated_at = datetime.utcnow()
                 created.append({"date": plan_date.isoformat(), "meal_type": meal_type})
         db.commit()
