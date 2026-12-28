@@ -426,6 +426,26 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         )
         self.assertEqual(invalid.status_code, 422)
 
+    def test_recipe_can_be_assigned_to_holiday_table_on_specific_date(self):
+        recipe = self.create_recipe(title="Праздничный торт")
+        response = self.client.put(
+            "/api/v2/meals/dated/2027-01-01/holiday",
+            json={"recipe_id": recipe["id"], "custom_title": ""},
+            headers=self.headers(),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["meal_type"], "holiday")
+        self.assertEqual(response.json()["recipe_title"], "Праздничный торт")
+        listed = self.client.get(
+            "/api/v2/meals/dated?from_date=2027-01-01&to_date=2027-01-01"
+        )
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.json()["items"][0]["meal_type"], "holiday")
+        removed = self.client.delete(
+            "/api/v2/meals/dated/2027-01-01/holiday", headers=self.headers()
+        )
+        self.assertEqual(removed.status_code, 204)
+
     def test_dated_menu_can_add_unique_ingredients_to_shopping(self):
         first = self.create_recipe(title="Завтрак", ingredients="Молоко; Соль, сахар")
         second = self.create_recipe(title="Ужин", ingredients="молоко\\nПерец; САХАР")
