@@ -179,3 +179,24 @@ This update supersedes earlier notes above that said family-less guest access wa
 - Vehicle deletion now refuses to cascade through other members' logs or maintenance rules, and linked finance transactions are deleted only by their author or a workspace administrator.
 - The account-transfer service uses the selected workspace scope for both debit and credit updates; both ledger entries and the transfer record carry the workspace owner ID.
 - Static inspection found no duplicate `workspace_owner_id` mapped columns in the health, home, finance, or extended-router model declarations. This was source inspection only, not a runtime test.
+
+
+## Parallel stage 2 completion and stage 3 start — follow-up batch
+
+### Stage 2 additions
+
+- [x] Personal finance income schedules now have an explicit workspace owner and standalone owner-only configuration; invited guests can read the schedule but cannot change it or configure dates for other users.
+- [x] Personal financial periods can be closed and reopened by the standalone workspace owner; guests cannot close or reopen them. Family period administration remains restricted to family admins.
+- [x] Finance breakdown and trend queries now use the same shared/private visibility scope as transaction listing. `is_personal` remains a budget classification and is no longer treated as a substitute for `is_shared` access control.
+- [x] Birthday records now support standalone personal workspaces with owner-scoped reads, guest shared-only reads, author/owner edit rules, and private-by-default creation in personal spaces.
+- [x] Added unapplied migrations `0050_personal_finance_income_schedules` and `0051_personal_workspace_birthdays`; downgrades refuse to discard personal rows.
+
+### Stage 3 started
+
+- [x] Finance transactions now have an explicit soft-archive API. Only the author or workspace administrator can archive a visible transaction; closed-period entries cannot be archived. The audit row remains in storage rather than being hard-deleted.
+- [ ] Continue CRUD parity for finance categories/accounts/mandatory payments and then apply the same endpoint-level authorization pattern to the remaining modules.
+- [ ] Finish the complete cross-module write/read audit, legacy private-row quarantine checks, and author/creator retention review.
+
+### Verification status
+
+No test suite, migration rehearsal, browser test, iPhone test, production database, or Amvera deployment was run or changed in this batch. The comprehensive regression checkpoint remains deferred until the implementation pass is complete.
