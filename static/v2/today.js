@@ -2044,11 +2044,57 @@
     }
   });
 
-  document.getElementById("dated-menu-shopping-form")?.addEventListener("submit", async (event) => {
+  const datedShoppingForm = document.getElementById("dated-menu-shopping-form");
+  const datedShoppingOptions = document.getElementById("dated-menu-shopping-options");
+  const loadDatedShoppingIngredients = async () => {
+    if (!datedShoppingForm || !datedShoppingOptions) return;
+    const fromDate = datedShoppingForm.elements.from_date.value;
+    const toDate = datedShoppingForm.elements.to_date.value;
+    datedShoppingOptions.replaceChildren();
+    if (!fromDate || !toDate || toDate < fromDate) return;
+    const status = document.getElementById("dated-menu-shopping-note");
+    try {
+      const query = new URLSearchParams({ from_date: fromDate, to_date: toDate });
+      const result = await apiRequest("/api/v2/meals/dated/ingredients?" + query.toString());
+      (result.items || []).forEach((ingredient) => {
+        const label = document.createElement("label");
+        label.className = "fc-check-line";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.name = "ingredient";
+        checkbox.value = ingredient;
+        checkbox.checked = true;
+        label.append(checkbox, document.createTextNode(" " + ingredient));
+        datedShoppingOptions.append(label);
+      });
+      if (status) status.textContent = result.items?.length
+        ? "Выберите, что нужно купить."
+        : "В выбранном периоде пока нет рецептов с ингредиентами.";
+    } catch (error) {
+      if (status) status.textContent = error.message;
+    }
+  };
+  ["from_date", "to_date"].forEach((name) => {
+    datedShoppingForm?.elements[name]?.addEventListener("change", loadDatedShoppingIngredients);
+  });
+  document.getElementById("dated-menu-shopping-toggle-all")?.addEventListener("click", () => {
+    const boxes = [...(datedShoppingOptions?.querySelectorAll('input[name="ingredient"]') || [])];
+    const shouldCheck = boxes.some((box) => !box.checked);
+    boxes.forEach((box) => { box.checked = shouldCheck; });
+    const toggle = document.getElementById("dated-menu-shopping-toggle-all");
+    if (toggle) toggle.textContent = shouldCheck ? "Снять все отметки" : "Выбрать все";
+  });
+  datedShoppingForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
+    const selected = [...form.querySelectorAll('input[name="ingredient"]:checked')].map((node) => node.value);
     const button = form.querySelector('button[type="submit"]');
+    const note = document.getElementById("dated-menu-shopping-note");
+    if (!selected.length) {
+      if (note) note.textContent = "Отметьте хотя бы один ингредиент.";
+      return;
+    }
     button.disabled = true;
     try {
       const result = await apiRequest("/api/v2/meals/dated/add-to-shopping", {
@@ -2057,15 +2103,15 @@
         body: JSON.stringify({
           from_date: values.get("from_date"),
           to_date: values.get("to_date"),
-          store_name: values.get("store_name") || ""
+          store_name: values.get("store_name") || "",
+          selected_ingredients: selected
         })
       });
-      const note = document.getElementById("dated-menu-shopping-note");
-      note.textContent = "В список добавлено: " + result.created_count
+      if (note) note.textContent = "В список добавлено: " + result.created_count
         + ". Уже было в списке: " + result.skipped_count + ".";
       await showDashboard();
     } catch (error) {
-      document.getElementById("dashboard-note").textContent = error.message;
+      if (note) note.textContent = error.message;
     } finally {
       button.disabled = false;
     }
