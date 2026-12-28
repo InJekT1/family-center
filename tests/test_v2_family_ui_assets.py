@@ -17,6 +17,18 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('"/api/v2/workspaces/access/" + member.member_id', settings)
         self.assertIn("Отозвать доступ", settings)
 
+    def test_workspace_selector_is_mobile_header_control_and_persists_context(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        self.assertIn('id="workspace-switch"', template)
+        self.assertIn('X-Workspace-Owner-ID', script)
+        self.assertIn('fc-v2-workspace-owner', script)
+        self.assertIn('loadWorkspaceOptions', script)
+        self.assertIn('fc-workspace-switch', styles)
+        self.assertIn('max-width: 520px', styles)
+
     def test_admin_can_copy_invitation_code_and_rotate_it(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
