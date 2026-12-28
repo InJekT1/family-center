@@ -38,7 +38,7 @@ class FinanceTransaction(Base):
     category: Mapped[str] = mapped_column(String(80), nullable=False)
     amount: Mapped[float] = mapped_column(Float, nullable=False)
     comment: Mapped[str] = mapped_column(String(500), nullable=False, default="")
-    is_personal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_personal: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_salary_contribution: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, index=True)
 
