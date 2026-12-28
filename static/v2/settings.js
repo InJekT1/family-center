@@ -291,10 +291,7 @@
       membersList.replaceChildren();
       joinForm.hidden = false;
       createForm.hidden = false;
-      const familyDetails = document.getElementById("family-settings-details");
-      if (familyDetails) familyDetails.open = true;
-      const note = document.getElementById("dashboard-note");
-      if (note) note.textContent = "Для начала работы создайте семейное пространство или присоединитесь к семье по коду приглашения.";
+
     }
     await loadWorkspaceAccess();
     await loadAuthSessions();
