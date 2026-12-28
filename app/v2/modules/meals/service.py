@@ -237,10 +237,20 @@ def add_weekly_ingredients_to_shopping(
 
 
 def add_dated_ingredients_to_shopping(
-    db: Session, user: User, from_date: date, to_date: date, store_name: str = ""
+    db: Session, user: User, from_date: date, to_date: date, store_name: str = "",
+    selected_ingredients: list[str] | None = None,
 ) -> dict:
+    available = dated_ingredients(db, user, from_date, to_date)
+    if selected_ingredients is None:
+        selected = available
+    else:
+        available_by_key = {item.casefold(): item for item in available}
+        requested = {item.casefold() for item in selected_ingredients}
+        if not requested or not requested.issubset(available_by_key):
+            raise ValueError("Выбранный ингредиент отсутствует в меню за указанный период")
+        selected = [item for item in available if item.casefold() in requested]
     result = _add_ingredients_to_shopping(
-        db, user, dated_ingredients(db, user, from_date, to_date), store_name,
+        db, user, selected, store_name,
         f"Из меню за {from_date.isoformat()} — {to_date.isoformat()}",
     )
     return {"from_date": from_date.isoformat(), "to_date": to_date.isoformat(), **result}
