@@ -335,6 +335,12 @@
         const title = document.createElement("span");
         title.textContent = task.title;
         copy.append(title);
+        if (Number(snapshot.workspace_member_count || 0) > 1 && task.created_by_name) {
+          const author = document.createElement("small");
+          author.className = "fc-item-author";
+          author.textContent = "Добавил: " + task.created_by_name;
+          copy.append(author);
+        }
         const repeatLabels = { daily: "Каждый день", weekly: "Каждую неделю", monthly: "Каждый месяц", "3months": "Каждые 3 месяца", "6months": "Каждые 6 месяцев", yearly: "Каждый год", custom: "По своей дате" };
         if (task.repeat_interval && task.repeat_interval !== "once") {
           const repeat = document.createElement("small");
@@ -674,6 +680,12 @@
         const copy = document.createElement("span"); copy.className = "fc-shopping-copy";
         const title = document.createElement("strong"); title.textContent = item.title;
         const meta = document.createElement("small"); meta.textContent = item.quantity || ""; meta.hidden = !item.quantity; copy.append(title, meta);
+        if (Number(snapshot.workspace_member_count || 0) > 1 && item.created_by_name) {
+          const author = document.createElement("small");
+          author.className = "fc-item-author";
+          author.textContent = "Добавил: " + item.created_by_name;
+          copy.append(author);
+        }
         const edit = document.createElement("button"); edit.type = "button"; edit.className = "fc-text-button fc-shopping-edit"; edit.textContent = "✎"; edit.setAttribute("aria-label", "Редактировать: " + item.title);
         edit.addEventListener("click", () => {
           const dialog = document.getElementById("shopping-item-dialog"); const form = document.getElementById("shopping-item-edit-form");
