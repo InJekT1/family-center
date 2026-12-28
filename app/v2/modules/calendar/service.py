@@ -16,22 +16,27 @@ def _allowed_ids(event: CalendarEvent) -> set[int]:
 
 
 def can_view_event(event: CalendarEvent, user: User) -> bool:
+    if user.family_id is None:
+        return event.family_id is None and event.created_by == user.id
     return bool(user.family_id == event.family_id and (
-        event.created_by == user.id or user.is_admin or (user.id in _allowed_ids(event) if _allowed_ids(event) else event.is_shared)
+        event.created_by == user.id or user.is_admin or
+        (user.id in _allowed_ids(event) if _allowed_ids(event) else event.is_shared)
     ))
 
 
-def _validate_members(db: Session, family_id: int, user_ids: list[int]) -> None:
+def _validate_members(db: Session, family_id: int | None, user_ids: list[int]) -> None:
+    if family_id is None:
+        if user_ids:
+            raise ValueError("В личном пространстве нельзя назначать участников")
+        return
     if repository.family_member_ids(db, family_id, user_ids) != set(user_ids):
         raise ValueError("В списке доступа есть участник не из вашей семьи")
 
 
 def list_family_events(db: Session, user: User, from_at: datetime | None = None,
                        to_at: datetime | None = None) -> list[CalendarEvent]:
-    if not user.family_id:
-        return []
     return [
-        event for event in repository.list_events(db, user.family_id, from_at, to_at)
+        event for event in repository.list_events(db, user.family_id, from_at, to_at, user.id)
         if can_view_event(event, user)
     ]
 
@@ -56,8 +61,6 @@ def _agenda_sort_key(item: dict) -> tuple[datetime, str, int]:
 def list_agenda(db: Session, user: User, from_at: datetime | None = None,
                 to_at: datetime | None = None, include_completed: bool = True,
                 item_type: str = "all", include_undated: bool = False) -> dict:
-    if not user.family_id:
-        return {"events": [], "tasks": [], "items": []}
     events = [serialize_event(event) for event in list_family_events(db, user, from_at, to_at)]
     if not include_completed:
         events = [event for event in events if not event["is_completed"]]
@@ -131,8 +134,8 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
 
 
 def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent:
-    if not user.family_id:
-        raise ValueError("Пользователь не состоит в семье")
+    if user.family_id is None and payload.is_shared:
+        raise ValueError("В личном пространстве нельзя создавать общие события")
     _validate_members(db, user.family_id, payload.allowed_user_ids)
     event = CalendarEvent(
         family_id=user.family_id, created_by=user.id, title=payload.title.strip(),
@@ -145,9 +148,7 @@ def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent
 
 
 def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
-    if not user.family_id:
-        return None
-    source = repository.get_event(db, user.family_id, event_id)
+    source = repository.get_event(db, user.family_id, event_id, user.id)
     if source is None or not can_view_event(source, user):
         return None
     if source.created_by != user.id and not user.is_admin:
@@ -164,17 +165,15 @@ def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | N
 
 def update_event(db: Session, user: User, event_id: int, payload: EventUpdate,
                 scope: str = "all") -> CalendarEvent | None:
-    if not user.family_id:
-        return None
     if scope not in {"single", "following", "all"}:
         raise ValueError("Недопустимая область изменения серии")
-    event = repository.get_event(db, user.family_id, event_id)
+    event = repository.get_event(db, user.family_id, event_id, user.id)
     if event is None or not can_view_event(event, user):
         return None
     if event.created_by != user.id and not user.is_admin:
         raise PermissionError("Изменять событие может его автор или администратор семьи")
     root_id = event.recurrence_root_id or event.id
-    series = repository.list_series(db, user.family_id, root_id)
+    series = repository.list_series(db, user.family_id, root_id, user.id)
     changes = payload.model_dump(exclude_unset=True)
     if "allowed_user_ids" in changes:
         _validate_members(db, user.family_id, changes["allowed_user_ids"])
@@ -281,9 +280,7 @@ def _apply_event_completion(db: Session, event: CalendarEvent) -> None:
 
 
 def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
-    if not user.family_id:
-        return None
-    event = repository.get_event(db, user.family_id, event_id)
+    event = repository.get_event(db, user.family_id, event_id, user.id)
     if event is None or not can_view_event(event, user):
         return None
     _apply_event_completion(db, event)
@@ -291,9 +288,7 @@ def complete_event(db: Session, user: User, event_id: int) -> CalendarEvent | No
 
 
 def complete_events_batch(db: Session, user: User, event_ids: list[int]) -> list[dict] | None:
-    if not user.family_id:
-        return None
-    events = [repository.get_event(db, user.family_id, event_id) for event_id in event_ids]
+    events = [repository.get_event(db, user.family_id, event_id, user.id) for event_id in event_ids]
     if any(event is None or not can_view_event(event, user) for event in events):
         return None
     try:
@@ -310,9 +305,7 @@ def complete_events_batch(db: Session, user: User, event_ids: list[int]) -> list
 
 
 def delete_events_batch(db: Session, user: User, event_ids: list[int]) -> int | None:
-    if not user.family_id:
-        return None
-    events = [repository.get_event(db, user.family_id, event_id) for event_id in event_ids]
+    events = [repository.get_event(db, user.family_id, event_id, user.id) for event_id in event_ids]
     if any(event is None or not can_view_event(event, user) for event in events):
         return None
     if any(event.created_by != user.id and not user.is_admin for event in events):
@@ -328,28 +321,24 @@ def delete_events_batch(db: Session, user: User, event_ids: list[int]) -> int | 
 
 
 def get_event_series(db: Session, user: User, event_id: int) -> list[dict] | None:
-    if not user.family_id:
-        return None
-    event = repository.get_event(db, user.family_id, event_id)
+    event = repository.get_event(db, user.family_id, event_id, user.id)
     if event is None or not can_view_event(event, user):
         return None
     root_id = event.recurrence_root_id or event.id
-    series = repository.list_series(db, user.family_id, root_id)
+    series = repository.list_series(db, user.family_id, root_id, user.id)
     return [serialize_event(item) for item in series if can_view_event(item, user)]
 
 
 def remove_event(db: Session, user: User, event_id: int, scope: str = "single") -> bool:
-    if not user.family_id:
-        return False
     if scope not in {"single", "following", "all"}:
         raise ValueError("Недопустимая область удаления серии")
-    event = repository.get_event(db, user.family_id, event_id)
+    event = repository.get_event(db, user.family_id, event_id, user.id)
     if event is None or not can_view_event(event, user):
         return False
     if event.created_by != user.id and not user.is_admin:
         raise PermissionError("Удалить событие может его автор или администратор семьи")
     root_id = event.recurrence_root_id or event.id
-    series = repository.list_series(db, user.family_id, root_id)
+    series = repository.list_series(db, user.family_id, root_id, user.id)
     if scope == "single":
         targets = [event]
         # Removing an uncompleted recurring occurrence means "skip this one",
