@@ -320,7 +320,7 @@
             source.append(new Option("Фонд «ТО и ремонт»","maintenance"),new Option("Общий бюджет","general"));
             sourceField.append(sourceCaption,source);
             const budgetLabel=document.createElement("label");budgetLabel.className="fc-inline-checkbox";
-            const budget=document.createElement("input");budget.type="checkbox";budget.checked=true;
+            const budget=document.createElement("input");budget.type="checkbox";budget.checked=false;
             const textNode=document.createElement("span");textNode.textContent="Учесть расход в бюджете";budgetLabel.append(budget,textNode);
             const actions=document.createElement("div");actions.className="fc-inline-form-actions";
             const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Подтвердить";
@@ -378,7 +378,7 @@
     visible.forEach(item=>{
       const row=document.createElement("div");row.className="fc-finance-row";
       const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
-      name.textContent=item.title;meta.textContent=(labels[item.log_type]||"Запись")+" · "+dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км"+(item.is_budgeted?" · учтено в бюджете":"")+(item.notes?" · "+item.notes:"");
+      name.textContent=item.title;const sources={fuel:"фонд «Бензин»",maintenance:"фонд «ТО и ремонт»",general:"общий бюджет"};meta.textContent=(labels[item.log_type]||"Запись")+" · "+dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км"+(item.is_budgeted?" · списано: "+(sources[item.fund_source]||"бюджет"):"")+(item.notes?" · "+item.notes:"");
       copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";
       const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить";remove.setAttribute("aria-label","Удалить запись: "+item.title);
       bindTwoStepDelete(remove,async()=>{
