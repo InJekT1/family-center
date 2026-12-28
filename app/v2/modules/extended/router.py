@@ -194,6 +194,13 @@ def _medication_course_scope(user):
     )
 
 
+def _medication_dose_scope(user):
+    personal = personal_workspace_scope(MedicationDose, user)
+    if user.family_id is None:
+        return personal
+    return (MedicationDose.family_id == user.family_id) | personal
+
+
 def _can_manage_owned_workspace_record(user, record):
     if record.owner_id == user.id:
         return True
@@ -859,7 +866,11 @@ def build_extended_router(session_dependency):
     def list_messages(room_id: int, before_id: int | None = Query(default=None, ge=1), limit: int = Query(default=50, ge=1, le=100), user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
         _room_access(db, user, room_id)
-        query = select(ChatMessageV2).where(ChatMessageV2.room_id == room_id, ChatMessageV2.family_id == user.family_id)
+        personal_messages = personal_workspace_scope(ChatMessageV2, user)
+        message_scope = personal_messages if user.family_id is None else (
+            (ChatMessageV2.family_id == user.family_id) | personal_messages
+        )
+        query = select(ChatMessageV2).where(ChatMessageV2.room_id == room_id, message_scope)
         if before_id:
             query = query.where(ChatMessageV2.id < before_id)
         rows = db.scalars(query.order_by(ChatMessageV2.id.desc()).limit(limit)).all()
@@ -976,7 +987,7 @@ def build_extended_router(session_dependency):
         course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, course_scope))
         if course is None:
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
-        dose = db.scalar(select(MedicationDose).where(MedicationDose.id == dose_id, MedicationDose.course_id == course_id, MedicationDose.family_id == user.family_id))
+        dose = db.scalar(select(MedicationDose).where(MedicationDose.id == dose_id, MedicationDose.course_id == course_id, _medication_dose_scope(user)))
         if dose is None:
             raise HTTPException(status_code=404, detail="Отметка не найдена")
         if dose.user_id != user.id and not _can_manage_owned_workspace_record(user, course):
@@ -991,7 +1002,7 @@ def build_extended_router(session_dependency):
         course = db.scalar(select(MedicationCourse).where(MedicationCourse.id == course_id, course_scope))
         if course is None:
             raise HTTPException(status_code=404, detail="Курс лечения не найден")
-        rows = db.scalars(select(MedicationDose).where(MedicationDose.course_id == course_id).order_by(MedicationDose.scheduled_at.desc()).limit(200)).all()
+        rows = db.scalars(select(MedicationDose).where(MedicationDose.course_id == course_id, _medication_dose_scope(user)).order_by(MedicationDose.scheduled_at.desc()).limit(200)).all()
         return {"items": [{"id": x.id, "scheduled_at": x.scheduled_at, "state": x.state, "note": x.note, "user_id": x.user_id, "can_delete": x.user_id == user.id or _can_manage_owned_workspace_record(user, course), "recorded_at": x.recorded_at.isoformat()} for x in rows]}
 
 
@@ -1021,7 +1032,7 @@ def build_extended_router(session_dependency):
                      if datetime.fromisoformat(slot) <= now}
         rows = db.scalars(select(MedicationDose).where(
             MedicationDose.course_id == course.id,
-            MedicationDose.family_id == user.family_id,
+            _medication_dose_scope(user),
         )).all()
         recorded = {row.scheduled_at: row.state for row in rows if row.scheduled_at in due_slots}
         taken = sum(state == "taken" for state in recorded.values())
