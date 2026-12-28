@@ -6,13 +6,14 @@ from .models import Birthday
 
 
 def _visible_scope(family_id: int | None, user_id: int, owner_id: int, guest: bool):
-    if family_id is None:
-        scope = and_(
-            Birthday.family_id.is_(None),
-            Birthday.workspace_owner_id == owner_id,
-        )
-    else:
-        scope = Birthday.family_id == family_id
+    personal_scope = and_(
+        Birthday.family_id.is_(None),
+        Birthday.workspace_owner_id == owner_id,
+    )
+    scope = personal_scope if family_id is None else or_(
+        Birthday.family_id == family_id,
+        personal_scope,
+    )
     if guest:
         return and_(scope, Birthday.is_shared.is_(True))
     return and_(scope, or_(Birthday.is_shared.is_(True), Birthday.owner_id == user_id))
