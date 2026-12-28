@@ -46,6 +46,7 @@ class VehicleLog(Base):
     vehicle_id: Mapped[int | None] = mapped_column(ForeignKey("vehicle_profiles_v2.id", ondelete="SET NULL"), nullable=True, index=True)
     finance_transaction_id: Mapped[int | None] = mapped_column(ForeignKey("finance_transactions_v2.id", ondelete="SET NULL"), nullable=True, index=True)
     is_budgeted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    fund_source: Mapped[str] = mapped_column(String(16), nullable=False, default="general")
     family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     workspace_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
