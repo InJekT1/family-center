@@ -17,9 +17,9 @@ Status legend:
 - [x] Backend dependency checks selected workspace membership and requested module permission.
 - [x] Workspace selector persists the selected owner and sends `X-Workspace-Owner-ID`.
 - [x] Access management UI for the eight permissions.
-- [ ] Shared access to a standalone (family-less) personal workspace remains blocked at the HTTP dependency until every module uses explicit owner scope and owner/guest E2E is complete.
+- [x] Shared access to standalone (family-less) personal workspaces is enabled through the same active ACL and per-module permission checks; owner-scoped queries keep personal records isolated. API regression now covers invitation, workspace discovery, and authorized reads across tasks, calendar, shopping, recipes, meals, finance, vehicles, home, health, chat, and dashboard. Full CRUD/side-effect regression remains part of the stage 2/3 checkpoint.
 - [~] Tasks and calendar use `workspace_owner_id` (with creator fallback for pre-migration/null rows) in standalone reads. Family-scoped task detail/subtask/batch/series helpers now consistently filter private rows to their author or shared visibility; guest calendar series queries filter to shared events. Regression tests cover owner-vs-author separation and private-series isolation. The family-less guest HTTP guard is intentionally still active.
-- [~] Audit every endpoint and cross-module action for consistent owner/workspace context.
+- [~] Audit every endpoint and cross-module action for consistent owner/workspace context; standalone workspace access has a focused API regression, but complete create/update/delete and finance-side-effect coverage remains open.
 
 ## 2. Personal-space data support
 
@@ -251,3 +251,11 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 - [x] Vehicle-linked finance expenses can retain the vehicle's source workspace instead of being silently written into the acting user's family scope.
 - [x] Added read endpoints for active and archived finance transactions. Archived entries remain queryable within the same owner/shared visibility boundary.
 - [x] Deactivated mandatory-payment definitions no longer hide their historical payment runs.
+
+
+### Standalone personal workspace sharing — 2026-12-28
+
+- [x] Removed the obsolete test expectation that standalone personal workspaces must reject invitations.
+- [x] Added regression coverage for a family-less owner granting module access and the invited user discovering/selecting that workspace.
+- [x] Replaced the legacy 409 guard expectations with successful authorized reads across the module boundaries; revoked or missing ACLs continue to be tested separately for denial.
+- [ ] Run the branch CI and address any newly exposed failures before treating the standalone-sharing slice as complete.
