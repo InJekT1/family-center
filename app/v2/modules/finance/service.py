@@ -426,10 +426,9 @@ def _shared_or_owned_scope(model, user: User):
 def list_accounts(db: Session, user: User):
     if user.family_id:
         scope = FinanceAccount.family_id == user.family_id
-        visibility = _account_visibility_scope(user)
     else:
         scope = FinanceAccount.family_id.is_(None)
-        visibility = FinanceAccount.owner_id == user.id
+    visibility = _account_visibility_scope(user)
     return db.query(FinanceAccount).filter(
         scope, visibility, FinanceAccount.is_active.is_(True)
     ).order_by(FinanceAccount.id).all()
@@ -445,8 +444,10 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
     for name in (*SHOPPING_FUND_NAMES, "Общий бюджет"):
         if name not in by_name:
             account = FinanceAccount(
-                family_id=user.family_id, owner_id=user.id, name=name,
-                balance=0, target_amount=0, is_shared=bool(user.family_id),
+                family_id=user.family_id, owner_id=user.id,
+                workspace_owner_id=workspace_owner_id(user), name=name,
+                balance=0, target_amount=0,
+                is_shared=bool(user.family_id or getattr(user, "workspace_is_guest", False)),
             )
             db.add(account)
             db.flush()
@@ -628,7 +629,7 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
-        _account_visibility_scope(user) if user.family_id else (FinanceAccount.owner_id == user.id),
+        _account_visibility_scope(user),
     ).first()
     if account is None:
         return None
@@ -643,8 +644,6 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
         FinanceAccount.is_active.is_(True),
         _account_visibility_scope(user),
     ]
-    if not user.family_id:
-        conditions.append(FinanceAccount.owner_id == user.id)
     if action == "subtract":
         conditions.append(FinanceAccount.balance >= amount_rounded)
         new_balance = func.round(FinanceAccount.balance - amount_rounded, 2)
