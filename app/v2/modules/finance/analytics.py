@@ -239,7 +239,14 @@ def pay_mandatory(db: Session, user: User, payment_id: int, timezone_name: str =
     ).with_for_update().first()
     if payment is None:
         return None
-    period = get_or_create_user_period(db, user, timezone_name=timezone_name)
+    today = datetime.now(ZoneInfo(timezone_name)).date()
+    if payment.family_id is not None:
+        period = get_or_create_current_period(db, payment.family_id, today, timezone_name)
+    else:
+        payment_owner = db.get(User, payment.workspace_owner_id or workspace_owner_id(user))
+        if payment_owner is None:
+            raise ValueError("Не найден владелец личного финансового пространства")
+        period = get_or_create_user_period(db, payment_owner, today, timezone_name)
     if period.status != "open":
         raise ValueError("Финансовый период закрыт")
     run_owner_id = payment.workspace_owner_id or (
