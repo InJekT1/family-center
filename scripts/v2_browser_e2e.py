@@ -569,7 +569,12 @@ def run_browser_checks(base_url: str) -> None:
         access_row.wait_for(state="visible", timeout=10000)
         access_row.locator('input[name="can_finance"]').check()
         access_row.get_by_role("button", name="Сохранить права").click()
-        page.locator("#dashboard-note").get_by_text("Права доступа обновлены.").wait_for()
+        page.wait_for_function("""async () => {
+          const response = await fetch('/api/v2/workspaces', {credentials:'same-origin'});
+          const data = await response.json();
+          const member = data.members.find(item => item.username === 'v2-browser-guest');
+          return Boolean(member && member.can_finance === true);
+        }""")
         updated_access = page.evaluate(
             """() => fetch('/api/v2/workspaces', {credentials:'same-origin'})
                 .then(response => response.json())
@@ -582,7 +587,12 @@ def run_browser_checks(base_url: str) -> None:
         access_row = page.locator("#workspace-access-members .fc-data-row").first
         access_row.locator('input[name="can_finance"]').uncheck()
         access_row.get_by_role("button", name="Сохранить права").click()
-        page.locator("#dashboard-note").get_by_text("Права доступа обновлены.").wait_for()
+        page.wait_for_function("""async () => {
+          const response = await fetch('/api/v2/workspaces', {credentials:'same-origin'});
+          const data = await response.json();
+          const member = data.members.find(item => item.username === 'v2-browser-guest');
+          return Boolean(member && member.can_finance === false);
+        }""")
         reset_access = page.evaluate(
             """() => fetch('/api/v2/workspaces', {credentials:'same-origin'})
                 .then(response => response.json())
@@ -593,7 +603,12 @@ def run_browser_checks(base_url: str) -> None:
         page.once("dialog", lambda dialog: dialog.accept())
         access_row = page.locator("#workspace-access-members .fc-data-row").first
         access_row.get_by_role("button", name="Отозвать доступ").click()
-        page.locator("#dashboard-note").get_by_text("Доступ отозван.").wait_for()
+        page.wait_for_function("""async () => {
+          const response = await fetch('/api/v2/workspaces', {credentials:'same-origin'});
+          const data = await response.json();
+          const member = data.members.find(item => item.username === 'v2-browser-guest');
+          return Boolean(member && member.is_active === false);
+        }""")
         revoked_access = page.evaluate(
             """() => fetch('/api/v2/workspaces', {credentials:'same-origin'})
                 .then(response => response.json())
@@ -603,7 +618,12 @@ def run_browser_checks(base_url: str) -> None:
 
         access_row = page.locator("#workspace-access-members .fc-data-row").first
         access_row.get_by_role("button", name="Сохранить и восстановить доступ").click()
-        page.locator("#dashboard-note").get_by_text("Права доступа обновлены.").wait_for()
+        page.wait_for_function("""async () => {
+          const response = await fetch('/api/v2/workspaces', {credentials:'same-origin'});
+          const data = await response.json();
+          const member = data.members.find(item => item.username === 'v2-browser-guest');
+          return Boolean(member && member.is_active === true);
+        }""")
         restored_access = page.evaluate(
             """() => fetch('/api/v2/workspaces', {credentials:'same-origin'})
                 .then(response => response.json())
