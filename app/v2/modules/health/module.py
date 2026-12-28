@@ -1,3 +1,4 @@
+from ...core.workspaces import require_workspace_user
 from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -198,7 +199,7 @@ def _save(db: Session, item: HealthRecord, user: User) -> dict:
 
 def build_health_router(session_dependency):
     router = APIRouter(prefix="/api/v2/health/records", tags=["health"])
-    current_user = build_current_user_dependency(session_dependency)
+    current_user = require_workspace_user("health", session_dependency)
 
     @router.get("")
     def get_records(
