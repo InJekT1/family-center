@@ -13,6 +13,12 @@ def _include_private_tasks(user: User) -> bool:
     return bool(getattr(user, "workspace_is_owner", True))
 
 
+def _can_manage_shared_tasks(user: User) -> bool:
+    if hasattr(user, "workspace_is_owner"):
+        return bool(user.workspace_is_owner)
+    return bool(user.is_admin)
+
+
 
 def list_family_tasks(db: Session, user: User, include_completed: bool = True,
                       include_archived: bool = False, due_from: datetime | None = None,
@@ -123,7 +129,7 @@ def duplicate_task(db: Session, user: User, task_id: int) -> Task | None:
 def can_mutate_task(user: User, task: Task) -> bool:
     if task.created_by == user.id:
         return True
-    return bool(task.is_shared and _include_private_tasks(user))
+    return bool(task.is_shared and _can_manage_shared_tasks(user))
 
 
 def can_complete_task(user: User, task: Task) -> bool:
