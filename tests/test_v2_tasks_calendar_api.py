@@ -11,6 +11,8 @@ from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
 from app.v2.modules.tasks.models import Task
 from app.v2.modules.calendar.models import CalendarEvent
+from app.v2.modules.tasks import repository as task_repository
+from app.v2.modules.calendar import repository as calendar_repository
 
 
 class V2TaskCalendarApiTests(unittest.TestCase):
@@ -30,6 +32,10 @@ class V2TaskCalendarApiTests(unittest.TestCase):
                      hashed_password=hash_password("family password"), family_id=family.id),
                 User(id=2, username="member-b", display_name="Второй участник",
                      hashed_password=hash_password("family password"), family_id=family.id),
+                User(id=3, username="space-owner", display_name="Владелец личного пространства",
+                     hashed_password=hash_password("owner password"), family_id=None),
+                User(id=4, username="space-guest", display_name="Гость личного пространства",
+                     hashed_password=hash_password("guest password"), family_id=None),
             ])
             db.flush()
             foreign_task.created_by = 1
@@ -103,6 +109,43 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             self.assertEqual(client.delete(f"/api/v2/calendar/events/{event_id}", headers=headers).status_code, 204)
         finally:
             client.close()
+
+    def test_standalone_task_queries_use_workspace_owner_not_record_author(self):
+        with Session(self.engine) as db:
+            db.add_all([
+                Task(family_id=None, workspace_owner_id=3, created_by=4,
+                     title="Общая задача гостя", is_shared=True),
+                Task(family_id=None, workspace_owner_id=3, created_by=3,
+                     title="Личная задача владельца", is_shared=False),
+                Task(family_id=None, workspace_owner_id=4, created_by=4,
+                     title="Чужая задача", is_shared=True),
+            ])
+            db.commit()
+            owner_rows = task_repository.list_tasks(db, None, 3)
+            shared_rows = task_repository.list_tasks(db, None, 3, include_private=False)
+            self.assertEqual({row.title for row in owner_rows}, {
+                "Общая задача гостя", "Личная задача владельца",
+            })
+            self.assertEqual([row.title for row in shared_rows], ["Общая задача гостя"])
+            guest_authored = next(row for row in owner_rows if row.title == "Общая задача гостя")
+            self.assertIsNotNone(task_repository.get_task(db, None, guest_authored.id, 3))
+            self.assertIsNone(task_repository.get_task(db, None, guest_authored.id, 4))
+
+    def test_standalone_calendar_queries_use_workspace_owner_not_record_author(self):
+        from datetime import datetime
+        with Session(self.engine) as db:
+            db.add_all([
+                CalendarEvent(family_id=None, workspace_owner_id=3, created_by=4,
+                              title="Общее событие гостя", starts_at=datetime(2027, 1, 15, 10)),
+                CalendarEvent(family_id=None, workspace_owner_id=4, created_by=4,
+                              title="Чужое событие", starts_at=datetime(2027, 1, 15, 11)),
+            ])
+            db.commit()
+            owner_rows = calendar_repository.list_events(db, None, owner_id=3)
+            self.assertEqual([row.title for row in owner_rows], ["Общее событие гостя"])
+            event = owner_rows[0]
+            self.assertIsNotNone(calendar_repository.get_event(db, None, event.id, 3))
+            self.assertIsNone(calendar_repository.get_event(db, None, event.id, 4))
 
     def test_tasks_crud_and_family_isolation(self):
         listing = self.client.get("/api/v2/tasks")
