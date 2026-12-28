@@ -252,6 +252,62 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(owner_deletes_guest_car.status_code, 204)
 
+    def test_vehicle_delete_cannot_remove_linked_finance_expenses_without_finance_permission(self):
+        from app.v2.modules.family.models import WorkspaceAccess
+        with Session(self.engine) as db:
+            owner = db.query(User).filter(User.username == "extended-member").one()
+            guest = db.query(User).filter(User.username == "extended-outsider").one()
+            owner_id, guest_id = owner.id, guest.id
+            access = WorkspaceAccess(
+                owner_id=owner_id, member_id=guest_id, invited_by=owner_id,
+                can_auto=True, can_finance=True, is_active=True,
+            )
+            db.add(access)
+            db.commit()
+
+        workspace_headers = {
+            **self._headers(self.outsider), "X-Workspace-Owner-ID": str(owner_id),
+        }
+        car = self.outsider.post("/api/v2/vehicles", json={
+            "name": "Budgeted guest car", "make_model": "Model",
+            "current_mileage": 1000, "oil_interval": 10000, "last_oil_mileage": 0,
+        }, headers=workspace_headers)
+        self.assertEqual(car.status_code, 201, car.text)
+        log = self.outsider.post(
+            f"/api/v2/vehicles/{car.json()['id']}/logs",
+            json={
+                "log_type": "fuel", "title": "Budgeted fuel", "mileage": 1050,
+                "amount": 125.50, "event_date": "2026-12-10", "add_to_budget": True,
+            },
+            headers=workspace_headers,
+        )
+        self.assertEqual(log.status_code, 201, log.text)
+        self.assertEqual(self.member.get("/api/v2/finance/summary").json()["expense"], 125.50)
+
+        with Session(self.engine) as db:
+            access = db.query(WorkspaceAccess).filter(
+                WorkspaceAccess.owner_id == owner_id,
+                WorkspaceAccess.member_id == guest_id,
+            ).one()
+            access.can_finance = False
+            db.commit()
+
+        denied = self.outsider.delete(
+            f"/api/v2/vehicles/{car.json()['id']}", headers=workspace_headers,
+        )
+        self.assertEqual(denied.status_code, 403, denied.text)
+        self.assertEqual(self.member.get("/api/v2/finance/summary").json()["expense"], 125.50)
+        self.assertEqual(
+            len(self.member.get(f"/api/v2/vehicles/{car.json()['id']}/logs").json()["items"]),
+            1,
+        )
+
+        owner_delete = self.member.delete(
+            f"/api/v2/vehicles/{car.json()['id']}", headers=self._headers(self.member),
+        )
+        self.assertEqual(owner_delete.status_code, 204, owner_delete.text)
+        self.assertEqual(self.member.get("/api/v2/finance/summary").json()["expense"], 0)
+
     def test_vehicle_log_and_vehicle_deletion_are_scoped_and_clean_up_history(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Temporary", "make_model": "Model", "current_mileage": 1000,
