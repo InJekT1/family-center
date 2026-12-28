@@ -28,20 +28,20 @@ def _meal_scope_clause(model, user: User):
 
 
 def _meal_write_scope(model, user: User):
-    owner_id = workspace_owner_id(user)
+    guest = bool(getattr(user, "workspace_is_guest", False))
+    personal = personal_workspace_scope(model, user, shared_only=guest)
+    personal_owned = and_(personal, model.user_id == user.id)
     if user.family_id is not None:
-        if getattr(user, "workspace_is_guest", False):
-            return and_(
+        if guest:
+            family_owned = and_(
                 model.family_id == user.family_id,
                 model.user_id == user.id,
                 model.is_shared.is_(True),
             )
-        return model.family_id == user.family_id
-    return and_(
-        model.family_id.is_(None),
-        model.workspace_owner_id == owner_id,
-        model.user_id == user.id,
-    )
+        else:
+            family_owned = model.family_id == user.family_id
+        return or_(family_owned, personal_owned)
+    return personal_owned
 
 
 def _new_meal_owner(user: User, is_shared: bool = False) -> dict:
