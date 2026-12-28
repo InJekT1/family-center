@@ -75,6 +75,15 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('button.hidden = tab === "list" || tab === "menu" ? !canShopping : !(canShopping || canRecipes)', today)
         self.assertIn('workspaceListCache = result', today)
         self.assertIn('applyWorkspacePermissions();', today)
+        self.assertIn('node instanceof HTMLDialogElement && node.open', today)
+        for dialog_id in ("shopping-trash-dialog", "shopping-stores-dialog",
+                          "shopping-receipt-dialog", "shopping-item-dialog",
+                          "shopping-fund-topup-dialog", "shopping-checkout-dialog",
+                          "weekly-ingredients-dialog"):
+            self.assertIn(f'setNodeAccess("{dialog_id}", canShopping)', today)
+        for dialog_id in ("recipe-detail-dialog", "recipe-categories-dialog",
+                          "recipe-menu-choice-dialog", "recipe-menu-date-dialog"):
+            self.assertIn(f'setNodeAccess("{dialog_id}", canRecipes)', today)
 
     def test_admin_can_copy_invitation_code_and_rotate_it(self):
         root = Path(__file__).resolve().parents[1]
