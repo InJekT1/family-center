@@ -1,7 +1,7 @@
 import json
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-from sqlalchemy import update, func
+from sqlalchemy import update, func, or_
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceMandatoryPaymentRun, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
@@ -160,6 +160,8 @@ def list_categories(db: Session, family_id: int):
 
 
 def create_account(db: Session, user: User, payload: FinanceAccountCreate):
+    if not getattr(user, "workspace_is_owner", True) and not payload.is_shared:
+        raise ValueError("В общем пространстве гостю можно создавать только общие счета")
     item = FinanceAccount(family_id=user.family_id, owner_id=user.id, name=payload.name.strip(),
                           target_amount=payload.target_amount, is_shared=bool(user.family_id and payload.is_shared))
     db.add(item)
@@ -169,6 +171,8 @@ def create_account(db: Session, user: User, payload: FinanceAccountCreate):
 
 
 def create_mandatory(db: Session, user: User, payload: FinanceMandatoryCreate):
+    if not getattr(user, "workspace_is_owner", True) and not payload.is_shared:
+        raise ValueError("В общем пространстве гостю можно создавать только общие обязательные платежи")
     if not user.family_id:
         raise ValueError("Пользователь не состоит в семье")
     item = FinanceMandatoryPayment(family_id=user.family_id, owner_id=user.id, title=payload.title.strip(),
@@ -388,11 +392,18 @@ def _account_scope(user: User):
         return FinanceAccount.family_id == user.family_id
     return FinanceAccount.family_id.is_(None), FinanceAccount.owner_id == user.id
 
+def _shared_or_owned_scope(model, user: User):
+    if not getattr(user, "workspace_is_owner", True):
+        return model.is_shared.is_(True)
+    return or_(model.is_shared.is_(True), model.owner_id == user.id)
+
+
+
 
 def list_accounts(db: Session, user: User):
     if user.family_id:
         scope = FinanceAccount.family_id == user.family_id
-        visibility = (FinanceAccount.is_shared.is_(True)) | (FinanceAccount.owner_id == user.id)
+        visibility = _shared_or_owned_scope(FinanceAccount, user)
     else:
         scope = FinanceAccount.family_id.is_(None)
         visibility = FinanceAccount.owner_id == user.id
@@ -592,7 +603,7 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
-        FinanceAccount.owner_id == user.id if not user.family_id else True,
+        _shared_or_owned_scope(FinanceAccount, user) if user.family_id else (FinanceAccount.owner_id == user.id),
     ).first()
     if account is None or (not account.is_shared and account.owner_id != user.id):
         return None
@@ -646,15 +657,12 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
         FinanceAccount.family_id == user.family_id,
         FinanceAccount.is_active.is_(True),
         FinanceAccount.id.in_([source_id, destination_id]),
+        _shared_or_owned_scope(FinanceAccount, user),
     ).all()
     accounts = {account.id: account for account in visible_accounts}
     source, destination = accounts.get(source_id), accounts.get(destination_id)
     if source is None or destination is None:
         return None
-    if ((not source.is_shared and source.owner_id != user.id) or
-            (not destination.is_shared and destination.owner_id != user.id)):
-        return None
-
     amount = round(payload.amount, 2)
     if amount <= 0:
         raise ValueError("Сумма перевода должна быть положительной")
@@ -669,6 +677,7 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
                 FinanceAccount.id == source_id,
                 FinanceAccount.family_id == user.family_id,
                 FinanceAccount.is_active.is_(True),
+                _shared_or_owned_scope(FinanceAccount, user),
                 FinanceAccount.balance >= amount,
             )
             .values(balance=func.round(FinanceAccount.balance - amount, 2))
@@ -684,6 +693,7 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
                 FinanceAccount.id == destination_id,
                 FinanceAccount.family_id == user.family_id,
                 FinanceAccount.is_active.is_(True),
+                _shared_or_owned_scope(FinanceAccount, user),
             )
             .values(balance=func.round(FinanceAccount.balance + amount, 2))
             .returning(FinanceAccount.balance)
@@ -733,7 +743,7 @@ def list_account_entries(db: Session, user: User, account_id: int):
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
-        (FinanceAccount.is_shared.is_(True) | (FinanceAccount.owner_id == user.id)) if user.family_id else (FinanceAccount.owner_id == user.id),
+        _shared_or_owned_scope(FinanceAccount, user) if user.family_id else (FinanceAccount.owner_id == user.id),
     ).first()
     if account is None:
         return None
@@ -749,8 +759,7 @@ def list_mandatory(db: Session, user: User):
     return db.query(FinanceMandatoryPayment).filter(
         FinanceMandatoryPayment.family_id == user.family_id,
         FinanceMandatoryPayment.is_active.is_(True),
-        ((FinanceMandatoryPayment.is_shared.is_(True)) |
-         (FinanceMandatoryPayment.owner_id == user.id)),
+        _shared_or_owned_scope(FinanceMandatoryPayment, user),
     ).order_by(FinanceMandatoryPayment.id).all()
 
 
