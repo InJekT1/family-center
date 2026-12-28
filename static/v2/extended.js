@@ -104,7 +104,7 @@
       vehicles.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=item.name;picker.append(option);});
       picker.value=String(v.id);picker.addEventListener("change",()=>{activeVehicleId=Number(picker.value);loadAll();});actions.append(picker);
     }
-    const add=document.createElement("button");add.type="button";add.className="fc-text-button";add.textContent="＋ Добавить авто";add.addEventListener("click",prepareCreate);actions.append(add);
+    const add=document.createElement("button");add.type="button";add.className="fc-text-button";add.textContent="＋ Добавить автомобиль";add.addEventListener("click",prepareCreate);actions.append(add);
     const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить авто";
     bindTwoStepDelete(remove,async()=>{await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});activeVehicleId=null;await loadAll();note("Автомобиль удалён.");});
     actions.append(remove);overview.append(actions);summary.append(overview);
