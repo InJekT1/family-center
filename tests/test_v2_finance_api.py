@@ -794,5 +794,54 @@ class V2FinanceApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v2/finance/trend?months=48").status_code, 422)
 
 
+    def test_account_adjustments_reconcile_with_ledger_without_changing_budget_totals(self):
+        account = self.client.post(
+            "/api/v2/finance/accounts",
+            json={"name": "Резерв", "is_shared": True},
+            headers=self.headers(),
+        )
+        self.assertEqual(account.status_code, 201, account.text)
+        account_id = account.json()["id"]
+        before = self.client.get("/api/v2/finance/summary").json()
+
+        added = self.client.post(
+            f"/api/v2/finance/accounts/{account_id}/adjust",
+            json={"action": "add", "amount": 1000, "comment": "Пополнение"},
+            headers=self.headers(),
+        )
+        self.assertEqual(added.status_code, 200, added.text)
+        self.assertEqual(added.json()["balance"], 1000)
+
+        spent = self.client.post(
+            f"/api/v2/finance/accounts/{account_id}/adjust",
+            json={"action": "subtract", "amount": 250.25, "comment": "Списание"},
+            headers=self.headers(),
+        )
+        self.assertEqual(spent.status_code, 200, spent.text)
+        self.assertEqual(spent.json()["balance"], 749.75)
+
+        after = self.client.get("/api/v2/finance/summary").json()
+        self.assertEqual(after["income"], before["income"])
+        self.assertEqual(after["expense"], before["expense"])
+
+        history = self.client.get(
+            f"/api/v2/finance/accounts/{account_id}/history"
+        )
+        self.assertEqual(history.status_code, 200, history.text)
+        entries = history.json()["items"]
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(
+            {item["action"]: item["amount"] for item in entries},
+            {"add": 1000, "subtract": 250.25},
+        )
+        self.assertEqual(
+            [item["balance_after"] for item in reversed(entries)],
+            [1000, 749.75],
+        )
+        with Session(self.engine) as db:
+            budget_transactions = db.query(FinanceTransaction).count()
+            self.assertEqual(budget_transactions, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
