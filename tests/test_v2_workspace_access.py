@@ -567,9 +567,16 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             selected = {"X-Workspace-Owner-ID": "103"}
             for path in (
                 "/api/v2/tasks",
-                "/api/v2/health/records",
-                "/api/v2/home/items",
+                "/api/v2/calendar/events",
+                "/api/v2/shopping/items",
                 "/api/v2/recipes",
+                "/api/v2/meals/week",
+                "/api/v2/finance/summary",
+                "/api/v2/vehicles",
+                "/api/v2/home/items",
+                "/api/v2/health/records",
+                "/api/v2/chat/rooms",
+                "/api/v2/dashboard/snapshot",
             ):
                 with self.subTest(path=path):
                     response = guest.get(path, headers=selected)
