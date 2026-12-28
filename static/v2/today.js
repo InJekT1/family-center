@@ -621,7 +621,7 @@
         });
         const copy = document.createElement("span"); copy.className = "fc-shopping-copy";
         const title = document.createElement("strong"); title.textContent = item.title;
-        const meta = document.createElement("small"); meta.textContent = [item.quantity, item.store_name].filter(Boolean).join(" · "); copy.append(title, meta);
+        const meta = document.createElement("small"); meta.textContent = item.quantity || ""; meta.hidden = !item.quantity; copy.append(title, meta);
         const edit = document.createElement("button"); edit.type = "button"; edit.className = "fc-text-button fc-shopping-edit"; edit.textContent = "✎"; edit.setAttribute("aria-label", "Редактировать: " + item.title);
         edit.addEventListener("click", () => {
           const dialog = document.getElementById("shopping-item-dialog"); const form = document.getElementById("shopping-item-edit-form");
