@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 
 from fastapi import Depends, Header, HTTPException
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from ..modules.family.models import WorkspaceAccess
@@ -38,6 +38,30 @@ class WorkspaceContext:
     is_owner: bool
     module_name: str
     access_id: int | None = None
+
+
+def workspace_owner_id(user) -> int:
+    """Return the selected workspace owner, never the acting member.
+
+    The authenticated user ID remains the author/actor identity. This helper is
+    only for data ownership and personal-scope predicates.
+    """
+    return int(getattr(user, "workspace_owner_id", user.id) or user.id)
+
+
+def personal_workspace_scope(model, user, *, shared_only: bool = False):
+    """Build the personal-row predicate for the selected workspace.
+
+    Family rows are intentionally excluded; callers combine this predicate with
+    their existing family scope. Guest reads can request shared rows only.
+    """
+    conditions = [
+        model.family_id.is_(None),
+        model.workspace_owner_id == workspace_owner_id(user),
+    ]
+    if shared_only and hasattr(model, "is_shared"):
+        conditions.append(model.is_shared.is_(True))
+    return and_(*conditions)
 
 
 def has_workspace_permission(user, module_name: str) -> bool:
