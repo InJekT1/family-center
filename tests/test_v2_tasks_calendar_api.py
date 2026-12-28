@@ -57,6 +57,18 @@ class V2TaskCalendarApiTests(unittest.TestCase):
     def headers(self):
         return {"x-csrf-token": self.csrf}
 
+    def test_standalone_user_tasks_are_private_and_fully_editable(self):
+        client = self.outsider
+        headers = {"x-csrf-token": self._csrf(client)}
+        created = client.post("/api/v2/tasks", json={"title": "Личная задача"}, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        task_id = created.json()["id"]
+        self.assertEqual([x["title"] for x in client.get("/api/v2/tasks").json()["items"]], ["Личная задача"])
+        self.assertEqual(self.owner.get("/api/v2/tasks").json()["items"], [])
+        updated = client.patch(f"/api/v2/tasks/{task_id}", json={"title": "Изменённая задача"}, headers=headers)
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(client.delete(f"/api/v2/tasks/{task_id}", headers=headers).status_code, 204)
+
     def test_tasks_crud_and_family_isolation(self):
         listing = self.client.get("/api/v2/tasks")
         self.assertEqual(listing.status_code, 200)
