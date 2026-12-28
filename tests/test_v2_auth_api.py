@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime, timedelta
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -8,7 +9,7 @@ from app.v2.core.database import Base, build_engine, build_session_factory
 from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
-from app.v2.modules.identity.models import User
+from app.v2.modules.identity.models import AuthSession, User
 
 
 class V2AuthApiTests(unittest.TestCase):
@@ -113,6 +114,35 @@ class V2AuthApiTests(unittest.TestCase):
             headers={"x-csrf-token": csrf},
         )
         self.assertEqual(weak.status_code, 422)
+
+
+    def test_session_is_renewed_before_expiry_without_changing_session_identity(self):
+        csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
+        login = self.client.post("/api/v2/auth/login",
+            json={"username": "test-user", "password": "strong test password"},
+            headers={"x-csrf-token": csrf})
+        self.assertEqual(login.status_code, 200)
+        original_token = self.client.cookies.get("fc_v2_session")
+        original_parts = original_token.split(".")
+        session_id = original_parts[4]
+        with Session(self.engine) as db:
+            session = db.get(AuthSession, session_id)
+            session.expires_at = datetime.utcnow() + timedelta(days=2)
+            db.commit()
+
+        snapshot = self.client.get("/api/v2/dashboard/snapshot")
+        self.assertEqual(snapshot.status_code, 200, snapshot.text)
+        renewed_token = self.client.cookies.get("fc_v2_session")
+        renewed_parts = renewed_token.split(".")
+        self.assertEqual(renewed_parts[4], session_id)
+        self.assertGreater(int(renewed_parts[3]), int(original_parts[3]))
+        with Session(self.engine) as db:
+            session = db.get(AuthSession, session_id)
+            self.assertGreater(session.expires_at, datetime.utcnow() + timedelta(days=29))
+
+    def test_default_session_lifetime_is_thirty_days(self):
+        self.assertEqual(Settings().session_ttl_seconds, 60 * 60 * 24 * 30)
+
 
     def test_logout_clears_session_cookie(self):
         csrf = self.client.get("/api/v2/auth/csrf").json()["csrf_token"]
