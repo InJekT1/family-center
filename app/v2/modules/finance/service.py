@@ -424,10 +424,13 @@ def _shared_or_owned_scope(model, user: User):
 
 
 def list_accounts(db: Session, user: User):
+    personal_scope = personal_workspace_scope(
+        FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+    )
     if user.family_id:
-        scope = FinanceAccount.family_id == user.family_id
+        scope = or_(FinanceAccount.family_id == user.family_id, personal_scope)
     else:
-        scope = FinanceAccount.family_id.is_(None)
+        scope = personal_scope
     visibility = _account_visibility_scope(user)
     return db.query(FinanceAccount).filter(
         scope, visibility, FinanceAccount.is_active.is_(True)
@@ -625,7 +628,10 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
     if not isinstance(amount, (int, float)) or not 0 < amount < float("inf"):
         raise ValueError("Сумма должна быть положительным конечным числом")
 
-    scope = FinanceAccount.family_id == user.family_id if user.family_id else FinanceAccount.family_id.is_(None)
+    personal_scope = personal_workspace_scope(
+        FinanceAccount, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
+    )
+    scope = or_(FinanceAccount.family_id == user.family_id, personal_scope) if user.family_id else personal_scope
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
