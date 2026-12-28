@@ -105,7 +105,7 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     local_today = datetime.now(ZoneInfo(timezone_name)).date()
     if occurred_on is not None and occurred_on > local_today:
         raise ValueError("Нельзя указать будущую дату операции")
-    if occurred_on is not None and not period.start_date <= occurred_on <= period.end_date:
+    if occurred_on is not None and period is not None and not period.start_date <= occurred_on <= period.end_date:
         raise ValueError("Дата операции должна оставаться внутри исходного финансового периода")
     combined = {
         "entry_type": changes.get("entry_type", item.entry_type),
