@@ -343,7 +343,7 @@ def repeat_purchased_items(db: Session, user: User, item_ids: list[int]) -> list
     now = datetime.utcnow()
     copies = [
         ShoppingItem(
-            family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+            family_id=item.family_id, workspace_owner_id=item.workspace_owner_id or _workspace_owner_id(user),
             created_by=user.id, title=item.title,
             quantity=item.quantity, store_name=item.store_name, notes=item.notes,
             is_shared=item.is_shared,
@@ -387,7 +387,7 @@ def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[Sho
     now = datetime.utcnow()
     copies = [
         ShoppingItem(
-            family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+            family_id=item.family_id, workspace_owner_id=item.workspace_owner_id or _workspace_owner_id(user),
             created_by=user.id, title=item.title,
             quantity=item.quantity, store_name=item.store_name, notes=item.notes,
             is_shared=item.is_shared,
@@ -417,7 +417,7 @@ def repeat_purchase_date(db: Session, user: User, purchase_date: date, store_nam
         return None
     now = datetime.utcnow()
     copies = [ShoppingItem(
-        family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+        family_id=item.family_id, workspace_owner_id=item.workspace_owner_id or _workspace_owner_id(user),
         created_by=user.id, title=item.title,
         quantity=item.quantity, store_name=item.store_name, notes=item.notes,
         is_shared=item.is_shared,
@@ -450,7 +450,7 @@ def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> li
     now = datetime.utcnow()
     copies = [
         ShoppingItem(
-            family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+            family_id=item.family_id, workspace_owner_id=item.workspace_owner_id or _workspace_owner_id(user),
             created_by=user.id, title=item.title,
             quantity=item.quantity, store_name=item.store_name, notes=item.notes,
             is_shared=item.is_shared,
@@ -601,7 +601,7 @@ def repeat_receipt(db: Session, user: User, receipt_id: int) -> list[ShoppingIte
         return []
     now = datetime.utcnow()
     copies = [ShoppingItem(
-        family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+        family_id=receipt.family_id, workspace_owner_id=receipt.workspace_owner_id or _workspace_owner_id(user),
         created_by=user.id, title=line.title,
         quantity=line.quantity, store_name=line.store_name, notes=line.notes,
         is_shared=receipt.is_shared or bool(getattr(user, "workspace_is_guest", False)),
