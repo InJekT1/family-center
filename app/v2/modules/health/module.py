@@ -130,7 +130,7 @@ class HealthRecordPayload(BaseModel):
 
 
 def _is_workspace_guest(user: User) -> bool:
-    return hasattr(user, "workspace_is_owner") and not bool(user.workspace_is_owner)
+    return bool(getattr(user, "workspace_is_guest", False))
 
 
 def _can_manage_shared_health(user: User) -> bool:
