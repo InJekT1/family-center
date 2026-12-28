@@ -11,10 +11,19 @@ from app.v2.modules.family.models import WorkspaceAccess
 
 class WorkspaceAccessDependencyTests(unittest.TestCase):
     def setUp(self):
+        from app.v2.modules.family.models import Family
+        from app.v2.modules.identity.models import User
         self.engine = create_engine("sqlite://")
+        Family.__table__.create(self.engine)
+        User.__table__.create(self.engine)
         WorkspaceAccess.__table__.create(self.engine)
         self.session_factory = sessionmaker(bind=self.engine, expire_on_commit=False)
         self.db = self.session_factory()
+        self.db.add_all([
+            User(id=10, username="workspace-owner", hashed_password="test-hash"),
+            User(id=20, username="workspace-guest", hashed_password="test-hash"),
+        ])
+        self.db.commit()
 
     def tearDown(self):
         self.db.close()
@@ -83,7 +92,8 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             db.flush()
             db.add_all([
                 User(id=101, username="workspace-owner", display_name="Владелец",
-                     hashed_password=hash_password("workspace test password"), family_id=family.id),
+                     hashed_password=hash_password("workspace test password"), family_id=family.id,
+                     is_admin=True),
                 User(id=102, username="workspace-guest", display_name="Гость",
                      hashed_password=hash_password("workspace test password")),
                 User(id=103, username="standalone-owner", display_name="Личный владелец",
