@@ -1,4 +1,4 @@
-from ...core.workspaces import require_workspace_user
+from ...core.workspaces import require_workspace_user, workspace_owner_id
 from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -314,7 +314,7 @@ def build_health_router(session_dependency):
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие измерения")
         item = ChildMeasurement(
-            family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
+            family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), member_name=payload.member_name,
             measured_on=payload.measured_on, height_cm=payload.height_cm,
             weight_kg=payload.weight_kg, notes=payload.notes.strip(), is_shared=payload.is_shared,
         )
