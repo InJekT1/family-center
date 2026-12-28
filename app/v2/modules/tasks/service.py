@@ -42,10 +42,21 @@ def list_family_tasks(db: Session, user: User, include_completed: bool = True,
 
 
 def list_family_members(db: Session, user: User) -> list[dict]:
-    if not user.family_id:
-        return []
+    if getattr(user, "workspace_is_guest", False):
+        from ..family.models import WorkspaceAccess
+        owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
+        member_ids = set(db.scalars(select(WorkspaceAccess.member_id).where(
+            WorkspaceAccess.owner_id == owner_id,
+            WorkspaceAccess.is_active.is_(True),
+        )).all())
+        member_ids.add(owner_id)
+        members = db.query(User).filter(User.id.in_(member_ids)).order_by(User.display_name).all()
+    elif user.family_id:
+        members = repository.get_family_users(db, user.family_id)
+    else:
+        members = []
     return [{"id": member.id, "display_name": member.display_name, "role": member.role}
-            for member in repository.get_family_users(db, user.family_id)]
+            for member in members]
 
 
 def _validate_assignees(db: Session, user: User, is_shared: bool, user_ids: list[int]) -> None:
