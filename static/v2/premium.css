@@ -1506,3 +1506,8 @@ html[data-fc-section="shopping"] #family-status-card {
 
 #shopping-card #shopping-list .fc-shopping-row { grid-template-columns: 20px minmax(0,1fr) auto auto !important; }
 #shopping-card #shopping-list .fc-shopping-copy { min-width: 0; }
+
+
+/* Close sticky shopping tabs against the compact sticky topbar. */
+@media (min-width:721px){.fc-shopping-tabs{top:62px!important}}
+@media (max-width:720px){.fc-shopping-tabs{top:calc(env(safe-area-inset-top) + 58px)!important}}

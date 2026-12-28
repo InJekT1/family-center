@@ -263,7 +263,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertEqual(template.count('data-wake-lock-toggle'), 1)
         self.assertIn('placeholder="Найти рецепт..."', template)
         self.assertIn('if (datedMealsArchive) datedMealsArchive.hidden = tab !== "menu";', script)
-        self.assertIn('top:calc(env(safe-area-inset-top) + 66px)', styles)
+        self.assertIn('top:calc(env(safe-area-inset-top) + 58px)!important', styles)
         self.assertIn('#dashboard-note:empty { display: none; }', styles)
         self.assertNotIn('Для начала работы создайте семейное пространство', template)
 
