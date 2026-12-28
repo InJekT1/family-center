@@ -2167,7 +2167,7 @@
         });
         const remove = document.createElement("button"); remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
         remove.addEventListener("click", async () => {
-          if (!window.confirm("Удалить категорию «" + category + "»? Рецепты сохранятся, но останутся с прежним названием.")) return;
+          if (!window.confirm("Удалить категорию «" + category + "»? Рецепты сохранятся и будут перенесены в другую доступную категорию.")) return;
           remove.disabled = true;
           try {
             await apiRequest("/api/v2/recipes/categories/" + encodeURIComponent(category), { method: "DELETE" });
