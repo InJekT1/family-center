@@ -79,7 +79,7 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
 
 
 def create_transaction(db: Session, user: User, payload: FinanceTransactionCreate,
-                       timezone_name: str = "Europe/Moscow"):
+                       timezone_name: str = "Europe/Moscow", *, commit: bool = True):
     if getattr(user, "workspace_is_guest", False) and (payload.is_personal or not payload.is_shared):
         raise ValueError("В общем пространстве гостю доступны только общие финансовые операции")
     local_now = datetime.now(ZoneInfo(timezone_name))
@@ -112,7 +112,10 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
         occurred_at=occurred_at,
     )
     db.add(item)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     db.refresh(item)
     return item
 
