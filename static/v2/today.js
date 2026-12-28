@@ -1020,8 +1020,6 @@
       }
       registrationForm.reset();
       await showDashboard();
-      document.getElementById("dashboard-note").textContent =
-        "Аккаунт создан. Следующий шаг — создать семейное пространство или присоединиться по приглашению.";
     } catch (error) {
       registrationMessage.textContent = error.message || "Не удалось создать аккаунт.";
     } finally { button.disabled = false; }
