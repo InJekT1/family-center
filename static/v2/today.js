@@ -995,7 +995,7 @@
     if (!workspaceSwitch || (workspaceOptionsLoaded && !force)) return;
     const result = await apiRequest("/api/v2/workspaces");
     const options = [{ owner_id: null, label: "Личное пространство" }, ...(result.available || [])];
-    const validOwners = new Set(options.map((item) => item.owner_id === null ? "" : String(item.owner_id)));
+    const validOwners = new Set(options.filter((item) => item.workspace_ready !== false).map((item) => item.owner_id === null ? "" : String(item.owner_id)));
     if (selectedWorkspaceOwnerId && !validOwners.has(String(selectedWorkspaceOwnerId))) {
       selectedWorkspaceOwnerId = null;
       try { window.localStorage.removeItem("fc-v2-workspace-owner"); } catch (_) {}
@@ -1004,7 +1004,9 @@
     options.forEach((item) => {
       const option = document.createElement("option");
       option.value = item.owner_id === null ? "" : String(item.owner_id);
-      option.textContent = item.label + (item.username ? " · @" + item.username : "");
+      option.textContent = item.label + (item.username ? " · @" + item.username : "")
+        + (item.workspace_ready === false ? " · доступ готовится" : "");
+      option.disabled = item.workspace_ready === false;
       workspaceSwitch.append(option);
     });
     workspaceSwitch.value = selectedWorkspaceOwnerId ? String(selectedWorkspaceOwnerId) : "";
