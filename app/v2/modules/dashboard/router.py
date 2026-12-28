@@ -2,8 +2,10 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ...modules.family.models import WorkspaceAccess
 from ...modules.family.service import get_family_overview
 from ...core.workspaces import resolve_workspace_actor
 from ...modules.identity.models import User
@@ -53,10 +55,19 @@ def build_dashboard_router(session_dependency):
         dated_meals = list_dated_slots(db, user, today, today + timedelta(days=366)) if permissions.get("can_shopping") else []
         recipes = list_recipes(db, user) if permissions.get("can_recipes") else []
         family = get_family_overview(db, user) if permissions.get("can_home") else None
-        workspace_member_count = (
-            db.query(User.id).filter(User.family_id == user.family_id).count()
-            if user.family_id is not None else 1
-        )
+        # Family members and explicitly invited workspace guests form one
+        # visible workspace roster. Count unique IDs so an invited family
+        # member is not counted twice and author labels also appear for a
+        # one-person family that has invited an external guest.
+        workspace_member_ids = set(
+            db.scalars(select(User.id).where(User.family_id == user.family_id)).all()
+        ) if user.family_id is not None else {actor.context.owner_id}
+        invited_member_ids = db.scalars(select(WorkspaceAccess.member_id).where(
+            WorkspaceAccess.owner_id == actor.context.owner_id,
+            WorkspaceAccess.is_active.is_(True),
+        )).all()
+        workspace_member_ids.update(invited_member_ids)
+        workspace_member_count = max(1, len(workspace_member_ids))
         serialized_events = [serialize_event(event) for event in events]
         serialized_tasks = [serialize_task(task, db) for task in open_tasks[:8]]
         birthday_items = list_birthdays(db, user, today) if permissions.get("can_home") else []
