@@ -30,8 +30,8 @@ def source_fixture():
         "piggy_banks": [{
             "id": 4, "family_id": 1, "owner_id": 10, "name": "Reserve",
             "current_amount": 40.0, "target_amount": 100.0, "is_shared": True,
-            "sub_tag": None, "is_main": False, "months_to_goal": 1,
-            "allocation_percent": 0, "is_manual_percent": False, "allowed_users": "",
+            "sub_tag": "Emergency reserve", "is_main": True, "months_to_goal": 4,
+            "allocation_percent": 12.5, "is_manual_percent": True, "allowed_users": "",
         }],
         "mandatory_payments": [{
             "id": 5, "family_id": 1, "owner_id": 10, "title": "Rent",
@@ -96,6 +96,12 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
             entry = connection.execute(select(FinanceAccountEntry.__table__)).mappings().one()
             self.assertEqual(tx["occurred_at"].isoformat(sep=" "), "2026-01-10 12:34:56")
             self.assertEqual(account["balance"], 40.0)
+            self.assertEqual(account["sub_tag"], "Emergency reserve")
+            self.assertTrue(account["is_main"])
+            self.assertEqual(account["months_to_goal"], 4)
+            self.assertEqual(account["allocation_percent"], 12.5)
+            self.assertTrue(account["is_manual_percent"])
+            self.assertEqual(account["allowed_users"], "")
             self.assertEqual(entry["balance_after"], 40.0)
             self.assertEqual(connection.execute(select(LegacyRecordMap.__table__)).all().__len__(), 4)
 

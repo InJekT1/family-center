@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0044_finance_transaction_history"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0045_finance_account_legacy_metadata"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -39,6 +39,8 @@ class V2MigrationTests(unittest.TestCase):
                 "chat_rooms_v2", "chat_messages_v2", "notification_preferences_v2", "vehicle_maintenance_rules_v2",
                 "medication_courses_v2", "medication_doses_v2", "child_measurements_v2", "alembic_version",
             }.issubset(created))
+            account_columns = {column["name"] for column in inspect(engine).get_columns("finance_accounts_v2")}
+            self.assertTrue({"sub_tag", "is_main", "months_to_goal", "allocation_percent", "is_manual_percent", "allowed_users"}.issubset(account_columns))
             workspace_columns = {
                 column["name"] for column in inspect(engine).get_columns("workspace_access_v2")
             }

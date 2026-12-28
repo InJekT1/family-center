@@ -292,6 +292,11 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                         "name": projection["name"], "balance": float(projection["opening_balance"]),
                         "target_amount": float(projection["target_amount"]),
                         "is_shared": projection["is_shared"], "is_active": True,
+                        "sub_tag": projection["sub_tag"], "is_main": projection["is_main"],
+                        "months_to_goal": projection["months_to_goal"],
+                        "allocation_percent": float(projection["allocation_percent"]),
+                        "is_manual_percent": projection["is_manual_percent"],
+                        "allowed_users": projection["allowed_users"],
                     })
                     opening = projection["opening_entry"]
                     if opening:
@@ -329,6 +334,11 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                     family_id=family_id, owner_id=owner_id, name=projection["name"],
                     balance=projection["opening_balance"], target_amount=projection["target_amount"],
                     is_shared=projection["is_shared"], is_active=True,
+                    sub_tag=projection["sub_tag"], is_main=projection["is_main"],
+                    months_to_goal=projection["months_to_goal"],
+                    allocation_percent=projection["allocation_percent"],
+                    is_manual_percent=projection["is_manual_percent"],
+                    allowed_users=projection["allowed_users"],
                 ).returning(table.c.id)).scalar_one()
                 opening = projection["opening_entry"]
                 if opening:

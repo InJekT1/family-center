@@ -473,6 +473,12 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 "owner_id": row.get("owner_id"),
                 "is_shared": _boolean(row.get("is_shared")),
                 "target_amount": target,
+                "sub_tag": row.get("sub_tag"),
+                "is_main": _boolean(row.get("is_main", False)) if row.get("is_main") is not None else False,
+                "months_to_goal": row.get("months_to_goal", 1) if row.get("months_to_goal") is not None else 1,
+                "allocation_percent": _number(row.get("allocation_percent", 0)),
+                "is_manual_percent": _boolean(row.get("is_manual_percent", False)) if row.get("is_manual_percent") is not None else False,
+                "allowed_users": str(row.get("allowed_users") or ""),
                 "opening_balance": amount,
                 "opening_entry": (
                     {"action": "add", "amount": amount, "balance_after": amount}
@@ -502,21 +508,7 @@ def build_report(source: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 report["blocking_reasons"].append(
                     f"piggy bank {bank_id}: malformed {field} flag"
                 )
-        metadata_defaults = {
-            "sub_tag": None,
-            "months_to_goal": 1,
-            "allocation_percent": 0,
-            "is_main": False,
-            "is_manual_percent": False,
-        }
-        for field, default in metadata_defaults.items():
-            value = row.get(field, default)
-            if field in {"is_main", "is_manual_percent"} and value is not None:
-                value = _boolean(value)
-            if value != default:
-                report["blocking_reasons"].append(
-                    f"piggy bank {bank_id}: legacy {field} metadata requires an explicit V2 mapping"
-                )
+        # Metadata is represented by dedicated V2 columns; legacy defaults are normalized below.
 
     for row in mandatory:
         report = report_for(row.get("family_id"))

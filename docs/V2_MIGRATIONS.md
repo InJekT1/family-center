@@ -104,3 +104,8 @@ Normal finance summaries, period comparisons, forecasts, and trends exclude
 archived rows; the underlying rows and provenance remain intact for a future
 archive-history view. New operations capture the author's display name at
 creation time.
+
+
+### Legacy savings-account metadata
+
+V2 finance accounts retain the legacy savings-account fields `sub_tag`, `is_main`, `months_to_goal`, `allocation_percent`, `is_manual_percent`, and the raw `allowed_users` list. The dry-run, staging materializer, and audit compare these values. A non-empty `allowed_users` list remains a migration blocker until V2 account authorization enforces the same per-user allow-list semantics; it must never be silently converted to a shared account.

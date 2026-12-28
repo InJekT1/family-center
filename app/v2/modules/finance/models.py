@@ -56,6 +56,14 @@ class FinanceAccount(Base):
     target_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Legacy savings-account metadata retained for lossless finance migration.
+    sub_tag: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_main: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    months_to_goal: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    allocation_percent: Mapped[float] = mapped_column(Float, nullable=False, default=0)
+    is_manual_percent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Kept verbatim; non-empty lists remain blocked until V2 authorization enforces them.
+    allowed_users: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
 
 class FinanceMandatoryPayment(Base):

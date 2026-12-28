@@ -394,6 +394,28 @@ class FinanceMigrationDryRunTests(unittest.TestCase):
             "action": "add", "amount": 125.25, "balance_after": 125.25,
         })
         self.assertFalse(projected["destination_balance_verified"])
+        self.assertIsNone(projected["sub_tag"])
+        self.assertFalse(projected["is_main"])
+        self.assertEqual(projected["months_to_goal"], 1)
+        self.assertEqual(projected["allocation_percent"], 0)
+        self.assertFalse(projected["is_manual_percent"])
+        self.assertEqual(projected["allowed_users"], "")
+
+    def test_non_default_legacy_account_metadata_is_projected_without_blocking(self):
+        data = fixture()
+        data["piggy_banks"][0].update({
+            "sub_tag": "Emergency reserve", "is_main": True,
+            "months_to_goal": 4, "allocation_percent": 12.5,
+            "is_manual_percent": True,
+        })
+        family = build_report(data)["families"][0]
+        projected = family["piggy_banks"][0]["projected_v2_account"]
+        self.assertEqual(projected["sub_tag"], "Emergency reserve")
+        self.assertTrue(projected["is_main"])
+        self.assertEqual(projected["months_to_goal"], 4)
+        self.assertEqual(projected["allocation_percent"], 12.5)
+        self.assertTrue(projected["is_manual_percent"])
+        self.assertEqual(family["status"], "ready")
 
     def test_zero_balance_does_not_create_zero_value_opening_entry(self):
         data = fixture()

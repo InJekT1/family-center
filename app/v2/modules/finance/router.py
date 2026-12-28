@@ -123,7 +123,11 @@ def build_finance_router(session_dependency):
              "target_progress_percent": min(100, round(x.balance / x.target_amount * 100, 1)) if x.target_amount > 0 else None,
              "target_remaining": round(max(0, x.target_amount - x.balance), 2) if x.target_amount > 0 else None,
              "target_reached": bool(x.target_amount > 0 and x.balance >= x.target_amount),
-             "is_shared": x.is_shared, "owner_id": x.owner_id}
+             "is_shared": x.is_shared, "owner_id": x.owner_id,
+             "sub_tag": x.sub_tag, "is_main": x.is_main,
+             "months_to_goal": x.months_to_goal,
+             "allocation_percent": x.allocation_percent,
+             "is_manual_percent": x.is_manual_percent}
             for x in service.list_accounts(db, user) if x.name != "Общий бюджет"
         ]}
 

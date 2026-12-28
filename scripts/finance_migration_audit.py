@@ -133,6 +133,12 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
                             "owner_id": expected_account["owner_id"], "name": expected_account["name"],
                             "target_amount": expected_account["target_amount"], "is_shared": expected_account["is_shared"],
                             "is_active": True,
+                            "sub_tag": expected_account["sub_tag"],
+                            "is_main": expected_account["is_main"],
+                            "months_to_goal": expected_account["months_to_goal"],
+                            "allocation_percent": float(expected_account["allocation_percent"]),
+                            "is_manual_percent": expected_account["is_manual_percent"],
+                            "allowed_users": expected_account["allowed_users"],
                         }.items():
                             if actual[field] != expected:
                                 issues.append(f"family {family_id}: account {field} mismatch for source #{source_id}")
