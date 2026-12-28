@@ -354,8 +354,8 @@ def remove_event(db: Session, user: User, event_id: int, scope: str = "single") 
     event = repository.get_event(db, user.family_id, event_id, user.id)
     if event is None or not can_view_event(event, user):
         return False
-    if event.created_by != user.id and not user.is_admin:
-        raise PermissionError("Удалить событие может его автор или администратор семьи")
+    if not _can_manage_event(user, event):
+        raise PermissionError("Удалить событие может его автор или владелец пространства")
     root_id = event.recurrence_root_id or event.id
     series = repository.list_series(db, user.family_id, root_id, user.id)
     if scope == "single":
