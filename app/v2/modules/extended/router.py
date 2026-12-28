@@ -188,10 +188,12 @@ def _medication_course_scope(user):
     if user.family_id is None:
         return personal
     if getattr(user, "workspace_is_guest", False):
-        return (MedicationCourse.family_id == user.family_id) & MedicationCourse.is_shared.is_(True)
-    return (MedicationCourse.family_id == user.family_id) & (
-        MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)
-    )
+        family_scope = (MedicationCourse.family_id == user.family_id) & MedicationCourse.is_shared.is_(True)
+    else:
+        family_scope = (MedicationCourse.family_id == user.family_id) & (
+            MedicationCourse.is_shared.is_(True) | (MedicationCourse.owner_id == user.id)
+        )
+    return family_scope | personal
 
 
 def _medication_dose_scope(user):
