@@ -254,6 +254,32 @@ def build_finance_router(session_dependency):
             for x in service.list_mandatory_runs(db, user, period.id)
         ]}
 
+    @router.patch("/mandatory/{payment_id}")
+    def patch_mandatory(payment_id: int, payload: FinanceMandatoryCreate,
+                        _csrf=Depends(require_csrf), user: User = Depends(current_user),
+                        db: Session = Depends(session_dependency)):
+        try:
+            item = service.update_mandatory(db, user, payment_id, payload)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Обязательный платёж не найден")
+        return {"id": item.id, "title": item.title, "expected_amount": item.expected_amount,
+                "due_day": item.due_day, "category": item.category, "is_shared": item.is_shared}
+
+    @router.delete("/mandatory/{payment_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_mandatory(payment_id: int, _csrf=Depends(require_csrf),
+                         user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            item = service.deactivate_mandatory(db, user, payment_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Обязательный платёж не найден")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
     @router.post("/mandatory/{payment_id}/pay")
     def post_mandatory_pay(request: Request, payment_id: int, _csrf=Depends(require_csrf),
                            user: User = Depends(current_user), db: Session = Depends(session_dependency)):
