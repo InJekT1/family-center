@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
 
 
 def build_finance_router(session_dependency):
@@ -134,6 +134,31 @@ def build_finance_router(session_dependency):
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {"id": item.id, "entry_type": item.entry_type, "name": item.name}
+
+    @router.patch("/categories/{category_id}")
+    def patch_category(category_id: int, payload: FinanceCategoryUpdate,
+                       _csrf=Depends(require_csrf), user: User = Depends(current_user),
+                       db: Session = Depends(session_dependency)):
+        try:
+            item = service.update_category(db, user, category_id, payload)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Категория не найдена")
+        return {"id": item.id, "entry_type": item.entry_type, "name": item.name}
+
+    @router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def delete_category(category_id: int, _csrf=Depends(require_csrf),
+                        user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            item = service.deactivate_category(db, user, category_id)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        if item is None:
+            raise HTTPException(status_code=404, detail="Категория не найдена")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @router.get("/accounts")
     def get_accounts(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
