@@ -59,12 +59,12 @@ Status legend:
 
 ## 5. Mobile safety and daily-use UX
 
-- [ ] Wake Lock for shopping checklist and step-by-step recipe cooking.
-- [ ] iPhone modal safety: outside tap/swipe does not dismiss; explicit close/save only.
-- [ ] Confirm destructive actions and prevent accidental bulk deletion.
+- [x] Wake Lock control is wired into the shopping and recipe UI; it re-acquires on visibility return and reports unsupported/failed states. Real-device verification remains pending.
+- [x] Native shopping/recipe dialogs prevent Escape cancellation and backdrop-click dismissal; users must use explicit dialog controls. Swipe/back gesture behavior still requires iPhone Safari verification.
+- [~] Destructive actions have confirmation in several flows; complete module-wide audit and bulk-delete safeguards remain pending.
 - [ ] Shopping/task author labels in shared spaces.
 - [ ] Shopping WebSocket updates without full page rerender or loss of scroll/focus.
-- [ ] Verify iPhone safe areas, keyboard behavior, scrolling, and Safari interactions.
+- [~] iPhone safe-area CSS and mobile dialog sizing are implemented; verify keyboard behavior, scrolling, and Safari interactions on a real device.
 - [ ] Keep mobile dashboard compact and avoid rendering every module as a large home-screen card.
 
 ## 6. Authentication, migrations, and release
@@ -88,5 +88,5 @@ Status legend:
 1. Design and implement explicit workspace-owner columns for family-less shared spaces, with staged data migration and per-module scoping; do not make those spaces selectable until safe.
 2. Complete the endpoint-by-endpoint authorization/deletion audit, historical author labels, and legacy private-row rehoming.
 3. Complete shopping checkout ↔ budget ↔ receipt reconciliation, including no-double-count invariants.
-4. Add mobile Wake Lock, safe modal behavior, author labels, and WebSocket partial updates.
+4. Add shared shopping/task author labels and WebSocket partial updates; manually verify existing Wake Lock/modal safeguards on iPhone Safari.
 5. Add auth renewal and finance ledger edge-case regression tests, then run full CI and fix every failure.
