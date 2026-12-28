@@ -169,3 +169,13 @@ This update supersedes earlier notes above that said family-less guest access wa
 1. Complete remaining finance personal-workspace flows and confirm all cross-module write paths use the selected workspace owner.
 2. Finish the author-retention and participant lifecycle audit without changing legacy ownership or deleting records.
 3. Run the single comprehensive regression checkpoint after the implementation stages are complete; fix failures and repeat the full pass.
+
+
+### Follow-up security corrections in the same implementation batch
+
+- Family-workspace guest reads now explicitly require `is_shared` for shopping rows, meal plans, and finance transactions; owner-private records are not exposed merely because they share a family ID.
+- Guest-created meal plans retain the acting member in `user_id`, and guest writes are limited to their own shared slots.
+- Guest-created birthdays in a family workspace must be shared; personal workspace owners can explicitly share health and home records, tasks, calendar events, and medication courses.
+- Vehicle deletion now refuses to cascade through other members' logs or maintenance rules, and linked finance transactions are deleted only by their author or a workspace administrator.
+- The account-transfer service uses the selected workspace scope for both debit and credit updates; both ledger entries and the transfer record carry the workspace owner ID.
+- Static inspection found no duplicate `workspace_owner_id` mapped columns in the health, home, finance, or extended-router model declarations. This was source inspection only, not a runtime test.
