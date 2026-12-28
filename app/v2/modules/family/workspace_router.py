@@ -1,0 +1,115 @@
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..identity.auth import require_csrf
+from ..identity.dependencies import build_current_user_dependency
+from ..identity.models import User
+from .models import WorkspaceAccess
+from .workspace_schemas import WorkspaceAccessCreate, WorkspaceAccessUpdate
+
+
+PERMISSION_FIELDS = (
+    "can_shopping", "can_recipes", "can_finance", "can_tasks",
+    "can_auto", "can_home", "can_health", "can_chat",
+)
+
+
+def _serialize_access(access: WorkspaceAccess, member: User) -> dict:
+    return {
+        "member_id": member.id,
+        "username": member.username,
+        "display_name": member.display_name,
+        "is_active": access.is_active,
+        **{field: bool(getattr(access, field)) for field in PERMISSION_FIELDS},
+    }
+
+
+def build_workspace_router(session_dependency):
+    router = APIRouter(prefix="/api/v2/workspaces", tags=["workspaces"])
+    current_user = build_current_user_dependency(session_dependency)
+
+    @router.get("")
+    def list_workspaces(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        memberships = db.execute(
+            select(WorkspaceAccess, User)
+            .join(User, User.id == WorkspaceAccess.owner_id)
+            .where(WorkspaceAccess.member_id == user.id, WorkspaceAccess.is_active.is_(True))
+            .order_by(User.display_name, User.username)
+        ).all()
+        owned = db.execute(
+            select(WorkspaceAccess, User)
+            .join(User, User.id == WorkspaceAccess.member_id)
+            .where(WorkspaceAccess.owner_id == user.id)
+            .order_by(User.display_name, User.username)
+        ).all()
+        return {
+            "personal": {"owner_id": user.id, "label": "Личное пространство", "is_personal": True},
+            "available": [
+                {"owner_id": owner.id, "label": owner.display_name or owner.username,
+                 "username": owner.username,
+                 "permissions": {field: bool(getattr(access, field)) for field in PERMISSION_FIELDS}}
+                for access, owner in memberships
+            ],
+            "members": [_serialize_access(access, member) for access, member in owned],
+        }
+
+    @router.post("/access", status_code=status.HTTP_201_CREATED)
+    def grant_workspace_access(
+        payload: WorkspaceAccessCreate, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        username = payload.username.strip()
+        member = db.scalar(select(User).where(User.username == username))
+        if member is None:
+            raise HTTPException(status_code=404, detail="Пользователь не найден")
+        if member.id == user.id:
+            raise HTTPException(status_code=422, detail="Нельзя выдать доступ самому себе")
+        access = db.scalar(select(WorkspaceAccess).where(
+            WorkspaceAccess.owner_id == user.id, WorkspaceAccess.member_id == member.id
+        ))
+        if access is None:
+            access = WorkspaceAccess(
+                owner_id=user.id, member_id=member.id, invited_by=user.id,
+            )
+            db.add(access)
+        for field in PERMISSION_FIELDS:
+            setattr(access, field, getattr(payload, field))
+        access.is_active = True
+        db.commit()
+        db.refresh(access)
+        return _serialize_access(access, member)
+
+    @router.patch("/access/{member_id}")
+    def update_workspace_access(
+        member_id: int, payload: WorkspaceAccessUpdate, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        access = db.scalar(select(WorkspaceAccess).where(
+            WorkspaceAccess.owner_id == user.id, WorkspaceAccess.member_id == member_id
+        ))
+        if access is None:
+            raise HTTPException(status_code=404, detail="Участник не найден")
+        member = db.get(User, member_id)
+        for field in PERMISSION_FIELDS:
+            setattr(access, field, getattr(payload, field))
+        access.is_active = True
+        db.commit()
+        db.refresh(access)
+        return _serialize_access(access, member)
+
+    @router.delete("/access/{member_id}", status_code=status.HTTP_204_NO_CONTENT)
+    def revoke_workspace_access(
+        member_id: int, _csrf=Depends(require_csrf),
+        user: User = Depends(current_user), db: Session = Depends(session_dependency),
+    ):
+        access = db.scalar(select(WorkspaceAccess).where(
+            WorkspaceAccess.owner_id == user.id, WorkspaceAccess.member_id == member_id
+        ))
+        if access is None:
+            raise HTTPException(status_code=404, detail="Участник не найден")
+        db.delete(access)
+        db.commit()
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    return router
