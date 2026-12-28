@@ -18,22 +18,29 @@ def _can_manage_shared_recipes(user: User) -> bool:
     return bool(getattr(user, "workspace_is_owner", False) or user.is_admin)
 
 
+def _workspace_owner_id(user: User) -> int:
+    return int(getattr(user, "workspace_owner_id", user.id) or user.id)
+
+
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
+    owner_id = _workspace_owner_id(user)
+    is_workspace_owner = _workspace_owner(user) and owner_id == user.id
     if recipe.family_id is None:
-        return _workspace_owner(user) and recipe.owner_id == user.id
+        return recipe.workspace_owner_id == owner_id and (
+            is_workspace_owner or recipe.is_shared
+        )
     return user.family_id == recipe.family_id and (
-        recipe.is_shared or (_workspace_owner(user) and recipe.owner_id == user.id)
+        recipe.is_shared or (is_workspace_owner and recipe.owner_id == user.id)
     )
 
 
 def list_recipes(db: Session, user: User, search: str = "", category: str = "") -> list[Recipe]:
-    personal_scope = and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
-    if user.family_id is None:
-        scope = personal_scope
-    elif _workspace_owner(user):
-        scope = or_(Recipe.family_id == user.family_id, personal_scope)
-    else:
-        scope = Recipe.family_id == user.family_id
+    owner_id = _workspace_owner_id(user)
+    personal_scope = and_(
+        Recipe.family_id.is_(None),
+        Recipe.workspace_owner_id == owner_id,
+    )
+    scope = or_(Recipe.family_id == user.family_id, personal_scope) if user.family_id is not None else personal_scope
     statement = select(Recipe).where(scope)
     if _workspace_owner(user):
         statement = statement.where(or_(Recipe.is_shared.is_(True), Recipe.owner_id == user.id))
@@ -50,7 +57,11 @@ def list_recipes(db: Session, user: User, search: str = "", category: str = "") 
 
 
 def get_recipe(db: Session, user: User, recipe_id: int) -> Recipe | None:
-    personal_scope = and_(Recipe.family_id.is_(None), Recipe.owner_id == user.id)
+    owner_id = _workspace_owner_id(user)
+    personal_scope = and_(
+        Recipe.family_id.is_(None),
+        Recipe.workspace_owner_id == owner_id,
+    )
     scope = or_(Recipe.family_id == user.family_id, personal_scope) if user.family_id is not None else personal_scope
     recipe = db.scalar(select(Recipe).where(Recipe.id == recipe_id, scope))
     return recipe if recipe and _visible_to_user(recipe, user) else None
@@ -60,10 +71,10 @@ def create_recipe(db: Session, user: User, payload: RecipeCreate) -> Recipe:
     if not _workspace_owner(user) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие рецепты")
     recipe = Recipe(
-        family_id=user.family_id, owner_id=user.id,
+        family_id=user.family_id, owner_id=user.id, workspace_owner_id=_workspace_owner_id(user),
         category=payload.category or "Другое", title=payload.title,
         ingredients=payload.ingredients, instructions=payload.instructions,
-        is_shared=payload.is_shared if user.family_id is not None else False,
+        is_shared=payload.is_shared,
     )
     db.add(recipe)
     db.commit()
@@ -76,7 +87,7 @@ def duplicate_recipe(db: Session, user: User, recipe_id: int) -> Recipe | None:
     if source is None:
         return None
     duplicate = Recipe(
-        family_id=user.family_id, owner_id=user.id, category=source.category,
+        family_id=user.family_id, owner_id=user.id, workspace_owner_id=_workspace_owner_id(user), category=source.category,
         title=("Копия: " + source.title)[:200], ingredients=source.ingredients,
         instructions=source.instructions, is_shared=not _workspace_owner(user),
     )
