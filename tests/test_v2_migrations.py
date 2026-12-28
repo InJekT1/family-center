@@ -74,6 +74,9 @@ class V2MigrationTests(unittest.TestCase):
             for table in ("vehicle_profiles_v2", "vehicle_logs_v2", "vehicle_maintenance_rules_v2"):
                 family_column = next(column for column in inspect(engine).get_columns(table) if column["name"] == "family_id")
                 self.assertTrue(family_column["nullable"], table)
+            for table in ("medication_courses_v2", "medication_doses_v2"):
+                family_column = next(column for column in inspect(engine).get_columns(table) if column["name"] == "family_id")
+                self.assertTrue(family_column["nullable"], table)
             provenance_columns = {
                 column["name"] for column in inspect(engine).get_columns("legacy_record_maps_v2")
             }
