@@ -1,9 +1,10 @@
-from ...core.workspaces import require_workspace_user
+from ...core.workspaces import require_workspace_user, workspace_owner_id
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Request
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
 from ..identity.auth import require_csrf
 from ..identity.models import User
+from ..family.models import WorkspaceAccess
 from . import service
 from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
 
@@ -19,15 +20,26 @@ def build_finance_router(session_dependency):
                 db, user, timezone_name=request.app.state.settings.timezone_name
             )
             transactions = service.list_transactions(db, user, period.id)
+            active_workspace_members = db.query(WorkspaceAccess).filter(
+                WorkspaceAccess.owner_id == workspace_owner_id(user),
+                WorkspaceAccess.is_active.is_(True),
+            ).count()
+            personal_expense = sum(
+                x.amount for x in transactions
+                if x.entry_type == "expense" and (
+                    x.is_personal if active_workspace_members else True
+                )
+            )
             return {
                 "period": service.serialize_period(period),
                 "income": round(sum(x.amount for x in transactions if x.entry_type == "income"), 2),
                 "expense": round(sum(x.amount for x in transactions if x.entry_type == "expense"), 2),
                 "balance": round(sum(x.amount if x.entry_type == "income" else -x.amount for x in transactions), 2),
                 "personal_income": round(sum(x.amount for x in transactions if x.entry_type == "income" and x.is_personal), 2),
-                # A solo workspace has no other participants, so its automatically
-                # personal-marked transactions are still ordinary income/expenses.
-                "personal_expense": 0,
+                # Without invited participants all expenses are personal by definition.
+                # Once the workspace is shared, only explicitly personal expenses
+                # belong in this separate subtotal.
+                "personal_expense": round(personal_expense, 2),
                 "transactions": [serialize_transaction(x) for x in transactions],
                 "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name}
                                for x in service.list_categories(db, user)],
