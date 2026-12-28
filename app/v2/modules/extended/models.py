@@ -94,7 +94,21 @@ class VehicleMaintenanceCompletion(BaseModel):
     model_config = ConfigDict(extra="forbid")
     serviced_on: date
     mileage: int = Field(ge=0, le=2_000_000)
+    amount: float = Field(default=0, ge=0, le=100_000_000)
+    add_to_budget: bool = False
     notes: str = Field(default="", max_length=1000)
+
+    @field_validator("amount")
+    @classmethod
+    def validate_amount_precision(cls, value):
+        from decimal import Decimal, InvalidOperation
+        try:
+            amount = Decimal(str(value))
+            if amount != amount.quantize(Decimal("0.01")):
+                raise ValueError("Сумма должна быть указана с точностью до копеек")
+        except (InvalidOperation, ValueError) as exc:
+            raise ValueError("Сумма должна быть указана с точностью до копеек") from exc
+        return float(amount)
 
 
 class FamilyStatus(Base):
