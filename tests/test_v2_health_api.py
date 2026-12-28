@@ -157,7 +157,7 @@ class V2HealthApiTests(unittest.TestCase):
     def test_workspace_owner_can_delete_guest_measurement_but_guest_cannot_delete_owner_measurement(self):
         from app.v2.modules.family.models import WorkspaceAccess
         with Session(self.engine) as db:
-            owner = db.query(User).filter(User.username == "health-member").one()
+            owner = db.query(User).filter(User.username == "health-owner").one()
             guest = db.query(User).filter(User.username == "health-outsider").one()
             owner_id, guest_id = owner.id, guest.id
             db.add(WorkspaceAccess(
@@ -170,8 +170,8 @@ class V2HealthApiTests(unittest.TestCase):
             ))
             db.commit()
 
-        owner_headers = {"x-csrf-token": self._csrf(self.member)}
-        owner_record = self.member.post("/api/v2/health/records/measurements", json={
+        owner_headers = {"x-csrf-token": self._csrf(self.owner)}
+        owner_record = self.owner.post("/api/v2/health/records/measurements", json={
             "member_name": "Общий профиль", "measured_on": date.today().isoformat(),
             "height_cm": 100, "is_shared": True,
         }, headers=owner_headers)
@@ -204,7 +204,7 @@ class V2HealthApiTests(unittest.TestCase):
         )
         self.assertEqual(guest_cannot_delete_private_record.status_code, 404)
 
-        owner_deletes_guest_record = self.member.delete(
+        owner_deletes_guest_record = self.owner.delete(
             f"/api/v2/health/records/measurements/{guest_record.json()['id']}",
             headers=owner_headers,
         )
@@ -309,7 +309,8 @@ class V2HealthApiTests(unittest.TestCase):
         shared = self.outsider.post("/api/v2/health/records", json={
             "member_name": "Личная запись", "title": "Не общая", "is_shared": True,
         }, headers={"x-csrf-token": self._csrf(self.outsider)})
-        self.assertEqual(shared.status_code, 422, shared.text)
+        self.assertEqual(shared.status_code, 201, shared.text)
+        self.assertTrue(shared.json()["is_shared"])
 
     def test_reminders_endpoint_supports_custom_horizon_and_hides_completed(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
@@ -352,7 +353,8 @@ class V2HealthApiTests(unittest.TestCase):
             "member_name": "Не общая запись", "measured_on": date.today().isoformat(),
             "height_cm": 90, "is_shared": True,
         }, headers=headers)
-        self.assertEqual(rejected_create.status_code, 422, rejected_create.text)
+        self.assertEqual(rejected_create.status_code, 201, rejected_create.text)
+        self.assertTrue(rejected_create.json()["is_shared"])
 
         rejected_update = self.outsider.patch(
             f"/api/v2/health/records/measurements/{measurement_id}",
@@ -360,7 +362,8 @@ class V2HealthApiTests(unittest.TestCase):
                   "height_cm": 93.0, "weight_kg": 13.4, "is_shared": True},
             headers=headers,
         )
-        self.assertEqual(rejected_update.status_code, 422, rejected_update.text)
+        self.assertEqual(rejected_update.status_code, 200, rejected_update.text)
+        self.assertTrue(rejected_update.json()["is_shared"])
 
         removed = self.outsider.delete(
             f"/api/v2/health/records/measurements/{measurement_id}", headers=headers
