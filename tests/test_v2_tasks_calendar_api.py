@@ -74,6 +74,11 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             created = client.post("/api/v2/tasks", json={"title": "Личная задача"}, headers=headers)
             self.assertEqual(created.status_code, 201, created.text)
             task_id = created.json()["id"]
+            with Session(self.engine) as db:
+                owner_id = db.query(User.id).filter_by(username="standalone-task-user").scalar()
+                stored_task = db.get(Task, task_id)
+                self.assertEqual(stored_task.workspace_owner_id, owner_id)
+                self.assertEqual(stored_task.created_by, owner_id)
             self.assertEqual([x["title"] for x in client.get("/api/v2/tasks").json()["items"]], ["Личная задача"])
             self.assertEqual(self.client.get("/api/v2/tasks").json()["items"], [])
             updated = client.patch(f"/api/v2/tasks/{task_id}", json={"title": "Изменённая задача"}, headers=headers)
@@ -84,6 +89,10 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             }, headers=headers)
             self.assertEqual(event.status_code, 201, event.text)
             event_id = event.json()["id"]
+            with Session(self.engine) as db:
+                stored_event = db.get(CalendarEvent, event_id)
+                self.assertEqual(stored_event.workspace_owner_id, owner_id)
+                self.assertEqual(stored_event.created_by, owner_id)
             self.assertEqual([x["title"] for x in client.get("/api/v2/calendar/events").json()["items"]],
                              ["Личное событие"])
             self.assertEqual(self.client.get("/api/v2/calendar/events").json()["items"], [])
