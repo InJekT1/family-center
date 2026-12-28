@@ -96,12 +96,13 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
             "mandatory_payments": 1, "period_close_snapshots": 1,
         })
         self.assertEqual(result["new_period_count"], 1)
-        self.assertEqual(result["income_schedules_created"], 2)
+        # Only the member with an explicit legacy salary_day gets a salary schedule.
+        self.assertEqual(result["income_schedules_created"], 1)
         self.assertEqual(result["opening_ledger_entries"], 1)
         with self.engine.connect() as connection:
             schedules = connection.execute(select(FinanceIncomeSchedule.__table__)).mappings().all()
-            self.assertEqual({row["day_of_month"] for row in schedules}, {9, 25})
-            self.assertEqual({row["user_id"] for row in schedules}, {10, 11})
+            self.assertEqual({row["day_of_month"] for row in schedules}, {25})
+            self.assertEqual({row["user_id"] for row in schedules}, {10})
         with self.engine.connect() as connection:
             tx = connection.execute(select(FinanceTransaction.__table__)).mappings().one()
             account = connection.execute(select(FinanceAccount.__table__)).mappings().one()
