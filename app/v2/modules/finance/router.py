@@ -33,7 +33,9 @@ def build_finance_router(session_dependency):
         period = service.get_or_create_current_period(db, user.family_id, timezone_name=request.app.state.settings.timezone_name)
         transactions = service.list_transactions(db, user, period.id)
         shared = [item for item in transactions if not item.is_personal]
-        personal = [item for item in transactions if item.is_personal and item.user_id == user.id]
+        personal = [item for item in transactions if item.is_personal and (
+            item.user_id == user.id or item.is_shared
+        )]
         return {
             "period": service.serialize_period(period),
             "income": round(sum(x.amount for x in shared if x.entry_type == "income"), 2),
@@ -41,7 +43,9 @@ def build_finance_router(session_dependency):
             "balance": round(sum(x.amount if x.entry_type == "income" else -x.amount for x in shared), 2),
             "personal_income": round(sum(x.amount for x in personal if x.entry_type == "income"), 2),
             "personal_expense": round(sum(x.amount for x in personal if x.entry_type == "expense"), 2),
-            "transactions": [serialize_transaction(x) for x in transactions if not x.is_personal or x.user_id == user.id],
+            "transactions": [serialize_transaction(x) for x in transactions if (
+                not x.is_personal or x.user_id == user.id or x.is_shared
+            )],
             "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name} for x in service.list_categories(db, user)],
         }
 
