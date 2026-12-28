@@ -10,7 +10,8 @@ def _sign(payload: str, secret: str) -> str:
     return hmac.new(secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
-def create_session_token(user_id: int, secret: str, ttl_seconds: int, now: int | None = None,\n                         nonce: str | None = None) -> str:
+def create_session_token(user_id: int, secret: str, ttl_seconds: int, now: int | None = None,
+                         nonce: str | None = None) -> str:
     """Create a versioned, tamper-evident session token; never stores credentials."""
     if not isinstance(user_id, int) or user_id <= 0:
         raise ValueError("user_id must be a positive integer")
