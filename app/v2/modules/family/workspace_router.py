@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
+from ..core.workspaces import require_workspace_user, workspace_owner_id
 from .models import WorkspaceAccess
 from .workspace_schemas import WorkspaceAccessCreate, WorkspaceAccessUpdate
 
@@ -33,6 +34,33 @@ def _serialize_access(access: WorkspaceAccess, member: User) -> dict:
 def build_workspace_router(session_dependency):
     router = APIRouter(prefix="/api/v2/workspaces", tags=["workspaces"])
     current_user = build_current_user_dependency(session_dependency)
+    chat_workspace_user = require_workspace_user("chat", session_dependency)
+
+    @router.get("/members")
+    def list_workspace_members(
+        user=Depends(chat_workspace_user), db: Session = Depends(session_dependency),
+    ):
+        owner_id = workspace_owner_id(user)
+        member_ids = set(db.scalars(select(WorkspaceAccess.member_id).where(
+            WorkspaceAccess.owner_id == owner_id,
+            WorkspaceAccess.is_active.is_(True),
+        )).all())
+        member_ids.add(owner_id)
+        if user.family_id is not None and not getattr(user, "workspace_is_guest", False):
+            member_ids.update(db.scalars(select(User.id).where(
+                User.family_id == user.family_id,
+            )).all())
+        members = db.scalars(select(User).where(
+            User.id.in_(member_ids)
+        ).order_by(User.display_name, User.id)).all()
+        return {
+            "is_guest": bool(getattr(user, "workspace_is_guest", False)),
+            "can_view_family_status": user.family_id is not None and not getattr(user, "workspace_is_guest", False),
+            "items": [
+                {"id": member.id, "display_name": member.display_name, "role": member.role}
+                for member in members
+            ],
+        }
 
     @router.get("")
     def list_workspaces(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
