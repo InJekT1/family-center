@@ -216,10 +216,12 @@ class V2HomeApiTests(unittest.TestCase):
         self.assertEqual(len(self.member.get("/api/v2/home/items?category=ТЕХНИКА&room=кладовая&shared=true").json()["items"]), 1)
         self.assertEqual(self.member.get("/api/v2/home/items?shared=false").json()["items"], [])
 
-    def test_user_without_family_cannot_create_item(self):
-        response = self.outsider.post("/api/v2/home/items", json={"item_name": "Item"},
+    def test_user_without_family_can_create_personal_item(self):
+        response = self.outsider.post("/api/v2/home/items", json={"item_name": "Personal item"},
                                       headers={"x-csrf-token": self._csrf(self.outsider)})
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual([item["item_name"] for item in self.outsider.get("/api/v2/home/items").json()["items"]],
+                         ["Personal item"])
 
     def test_reminder_horizon_can_be_adjusted(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
@@ -258,7 +260,7 @@ class V2HomeApiTests(unittest.TestCase):
         self.assertEqual(listed.status_code, 200)
         self.assertEqual(len(listed.json()["items"]), 1)
         self.assertEqual(listed.json()["items"][0]["title"], "Покупка холодильника")
-        self.assertEqual(self.outsider.get(f"/api/v2/home/items/{item_id}/expenses").status_code, 409)
+        self.assertEqual(self.outsider.get(f"/api/v2/home/items/{item_id}/expenses").status_code, 404)
 
     def test_home_item_expense_validation_and_delete_permissions(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
