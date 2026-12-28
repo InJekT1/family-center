@@ -10,7 +10,7 @@ from app.v2.core.config import Settings
 from app.v2.core.database import Base, build_engine, build_session_factory
 from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
-from app.v2.modules.family.models import Family
+from app.v2.modules.family.models import Family, WorkspaceAccess
 from app.v2.modules.identity.models import User
 from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinancePeriod, FinanceTransaction
 from app.v2.modules.finance.schemas import FinanceAccountTransferCreate
@@ -103,6 +103,40 @@ class V2FinanceApiTests(unittest.TestCase):
             self.assertNotIn(created.json()["id"], {item["id"] for item in owner_transactions})
         finally:
             personal.close()
+
+
+    def test_personal_workspace_with_active_member_counts_only_explicit_personal_expenses(self):
+        personal = TestClient(self.app)
+        try:
+            csrf = self.login(personal, "standalone")
+            period = personal.get("/api/v2/finance/summary").json()["period"]
+            with Session(self.engine) as db:
+                db.add(WorkspaceAccess(
+                    owner_id=4, member_id=1, can_finance=True, is_active=True,
+                    invited_by=4,
+                ))
+                db.add_all([
+                    FinanceTransaction(
+                        family_id=None, period_id=period["id"], user_id=4,
+                        workspace_owner_id=4, is_shared=True, entry_type="expense",
+                        category="Личные расходы", amount=80, comment="",
+                        is_personal=True, is_salary_contribution=False, author_name="Личное",
+                    ),
+                    FinanceTransaction(
+                        family_id=None, period_id=period["id"], user_id=4,
+                        workspace_owner_id=4, is_shared=True, entry_type="expense",
+                        category="Общие расходы", amount=50, comment="",
+                        is_personal=False, is_salary_contribution=False, author_name="Личное",
+                    ),
+                ])
+                db.commit()
+            summary = personal.get("/api/v2/finance/summary")
+            self.assertEqual(summary.status_code, 200, summary.text)
+            self.assertEqual(summary.json()["expense"], 130)
+            self.assertEqual(summary.json()["personal_expense"], 80)
+        finally:
+            personal.close()
+
 
     def test_multiple_income_dates_determine_cycle_close_day(self):
         response = self.client.put("/api/v2/finance/cycle", json={"income_dates": [
