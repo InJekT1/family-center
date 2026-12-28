@@ -76,7 +76,7 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
         workspace_owner_id=workspace_owner_id(user), is_shared=payload.is_shared,
         entry_type=payload.entry_type, category=payload.category.strip(),
         amount=round(payload.amount, 2), comment=payload.comment.strip(),
-        is_personal=True if user.family_id is None else payload.is_personal,
+        is_personal=(not bool(getattr(user, "workspace_is_guest", False))) if user.family_id is None else payload.is_personal,
         is_salary_contribution=payload.is_salary_contribution,
         author_name=(user.display_name or user.username or "")[:120],
         occurred_at=occurred_at,
@@ -141,7 +141,7 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_shared", "is_salary_contribution"):
         value = getattr(validated, field)
         if field == "is_personal" and user.family_id is None:
-            value = True
+            value = not bool(getattr(user, "workspace_is_guest", False))
         setattr(item, field, value.strip() if field in {"category", "comment"} else value)
     if occurred_on is not None:
         original_time = item.occurred_at.time()
