@@ -829,6 +829,8 @@ def build_extended_router(session_dependency):
     def set_status(payload: StatusPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(home_user), db: Session = Depends(session_dependency)):
         if user.family_id is None:
             raise HTTPException(status_code=409, detail="Статусы доступны только участникам семьи")
+        if getattr(user, "workspace_is_guest", False):
+            raise HTTPException(status_code=403, detail="Гостям личного пространства статусы семьи недоступны")
         _family(user)
         now = datetime.utcnow()
         item = FamilyStatus(family_id=user.family_id, user_id=user.id, status=payload.status, note=payload.note.strip(), created_at=now, expires_at=now + timedelta(hours=payload.duration_hours))
@@ -841,6 +843,8 @@ def build_extended_router(session_dependency):
     def get_statuses(user: User = Depends(home_user), db: Session = Depends(session_dependency)):
         if user.family_id is None:
             raise HTTPException(status_code=409, detail="Статусы доступны только участникам семьи")
+        if getattr(user, "workspace_is_guest", False):
+            raise HTTPException(status_code=403, detail="Гостям личного пространства статусы семьи недоступны")
         _family(user)
         now = datetime.utcnow()
         rows = db.scalars(select(FamilyStatus).where(FamilyStatus.family_id == user.family_id, FamilyStatus.expires_at > now).order_by(FamilyStatus.created_at.desc())).all()
