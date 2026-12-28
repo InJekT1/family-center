@@ -9,7 +9,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ...core.database import Base
-from ...core.workspaces import require_workspace_user
+from ...core.workspaces import has_workspace_permission, require_workspace_user
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
@@ -401,6 +401,8 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=404, detail="Запись журнала не найдена")
         if item.owner_id != user.id and not user.is_admin:
             raise HTTPException(status_code=403, detail="Удалить запись может её автор или администратор семьи")
+        if item.finance_transaction_id and not has_workspace_permission(user, "finance"):
+            raise HTTPException(status_code=403, detail="Для удаления связанного расхода нужны права на финансы")
         if item.finance_transaction_id:
             transaction = db.get(FinanceTransaction, item.finance_transaction_id)
             if transaction is not None and transaction.family_id == user.family_id:
@@ -506,6 +508,8 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
             raise HTTPException(status_code=422, detail="Пробег записи не может быть меньше текущего")
+        if payload.add_to_budget and not has_workspace_permission(user, "finance"):
+            raise HTTPException(status_code=403, detail="Для списания расходов в бюджет нужны права на финансы")
         if payload.add_to_budget and payload.amount <= 0:
             raise HTTPException(status_code=422, detail="Для учёта в бюджете укажите сумму больше нуля")
         values = payload.model_dump(exclude={"add_to_budget"})
