@@ -15,6 +15,7 @@ from app.v2.modules.identity.models import User
 from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinancePeriod, FinanceTransaction
 from app.v2.modules.finance.schemas import FinanceAccountTransferCreate
 from app.v2.modules.finance.schemas import FinanceTransactionCreate
+from app.v2.modules.finance.common import get_or_create_user_period
 from app.v2.modules.finance import service as finance_service
 
 
@@ -111,7 +112,7 @@ class V2FinanceApiTests(unittest.TestCase):
             csrf = self.login(personal, "standalone")
             with Session(self.engine) as db:
                 standalone_user = db.get(User, 4)
-                personal_period = finance_service.get_or_create_user_period(db, standalone_user)
+                personal_period = get_or_create_user_period(db, standalone_user)
                 db.add(WorkspaceAccess(
                     owner_id=4, member_id=1, can_finance=True, is_active=True,
                     invited_by=4,
