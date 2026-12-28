@@ -670,7 +670,10 @@ def repeat_receipt(db: Session, user: User, receipt_id: int) -> list[ShoppingIte
 def delete_receipts(db: Session, user: User) -> int:
     """Delete only the caller's visible receipt history; keep budget transactions intact."""
     receipts = list(db.scalars(
-        select(ShoppingReceipt).where(_receipt_scope_clause(user))
+        select(ShoppingReceipt).where(
+            _receipt_scope_clause(user),
+            ShoppingReceipt.created_by == user.id,
+        )
     ).all())
     if not receipts:
         return 0
@@ -684,6 +687,7 @@ def delete_receipts(db: Session, user: User) -> int:
         ).update({ShoppingItem.receipt_id: None}, synchronize_session=False)
         db.query(ShoppingReceipt).filter(
             ShoppingReceipt.id.in_(receipt_ids),
+            ShoppingReceipt.created_by == user.id,
             _receipt_scope_clause(user),
         ).delete(synchronize_session=False)
         db.commit()
