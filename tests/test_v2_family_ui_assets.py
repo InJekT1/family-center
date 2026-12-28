@@ -17,6 +17,15 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('"/api/v2/workspaces/access/" + member.member_id', settings)
         self.assertIn("Отозвать доступ", settings)
 
+    def test_shopping_wake_lock_and_modal_dismissal_are_explicit(self):
+        from pathlib import Path
+        html = Path("templates/v2/today.html").read_text(encoding="utf-8")
+        script = Path("static/v2/today.js").read_text(encoding="utf-8")
+        self.assertGreaterEqual(html.count('data-wake-lock-toggle'), 2)
+        self.assertIn('navigator.wakeLock.request("screen")', script)
+        self.assertIn('dialog.addEventListener("cancel"', script)
+        self.assertIn('event.target === dialog', script)
+
     def test_workspace_selector_is_mobile_header_control_and_persists_context(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
