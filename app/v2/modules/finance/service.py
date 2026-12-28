@@ -381,7 +381,7 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
                   "personal": {"income": 0.0, "expense": 0.0, "by_category": {}},
                   "by_member": {}}
         for row in rows:
-            scope = "personal" if row.is_personal else "shared"
+            scope = "personal" if row.family_id is None or row.is_personal else "shared"
             result[scope][row.entry_type] = round(result[scope][row.entry_type] + row.amount, 2)
             bucket = result[scope]["by_category"].setdefault(
                 row.category, {"income": 0.0, "expense": 0.0}
@@ -493,7 +493,10 @@ def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     if period.status == "closed":
         raise ValueError("Период уже закрыт")
     transactions = list_transactions(db, user, period.id)
-    shared = transactions if user.family_id is None else [item for item in transactions if not item.is_personal]
+    shared = transactions if user.family_id is None else [
+        item for item in transactions
+        if item.family_id == user.family_id and not item.is_personal
+    ]
     members = (
         {member.id: member.display_name for member in db.query(User).filter(User.family_id == user.family_id).all()}
         if user.family_id is not None else {user.id: user.display_name or user.username}
@@ -1054,7 +1057,10 @@ def spending_forecast(db: Session, user: User, timezone_name: str = "Europe/Mosc
     today = datetime.now(ZoneInfo(timezone_name)).date()
     period = get_or_create_current_period(db, user.family_id, today, timezone_name)
     transactions = list_transactions(db, user, period.id)
-    shared = [item for item in transactions if not item.is_personal]
+    shared = [
+        item for item in transactions
+        if item.family_id == user.family_id and not item.is_personal
+    ]
     balance = round(sum(item.amount if item.entry_type == "income" else -item.amount
                         for item in shared), 2)
     shared_expense = round(sum(item.amount for item in shared if item.entry_type == "expense"), 2)
@@ -1138,9 +1144,12 @@ def monthly_trend(db: Session, user: User, months: int = 12,
         if datetime.combine(first_month, datetime.min.time()) <= row.occurred_at
         < datetime.combine(after_last, datetime.min.time())
     ]
-    visible = [row for row in rows if not row.is_personal or (
-        not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
-    )]
+    # Trend is the family shared budget view; personal workspace rows and
+    # personal-classified family rows remain in the separate breakdown.
+    visible = [
+        row for row in rows
+        if row.family_id == user.family_id and not row.is_personal
+    ]
     buckets = {}
     cursor = first_month
     for _ in range(months):
