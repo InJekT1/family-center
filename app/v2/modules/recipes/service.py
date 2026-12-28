@@ -13,9 +13,9 @@ def _workspace_owner(user: User) -> bool:
 
 
 def _can_manage_shared_recipes(user: User) -> bool:
-    if hasattr(user, "workspace_is_owner"):
-        return bool(user.workspace_is_owner)
-    return bool(user.is_admin)
+    if getattr(user, "workspace_is_guest", False):
+        return False
+    return bool(getattr(user, "workspace_is_owner", False) or user.is_admin)
 
 
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
