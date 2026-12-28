@@ -80,12 +80,17 @@ def build_dashboard_router(session_dependency):
                 }
             else:
                 finance_transactions = finance_service.list_transactions(db, user)
+                income = round(sum(item.amount for item in finance_transactions if item.entry_type == "income"), 2)
+                expense = round(sum(item.amount for item in finance_transactions if item.entry_type == "expense"), 2)
                 finance_summary = {
-                    "period": None, "income": 0, "expense": 0, "balance": 0,
-                    "personal_income": round(sum(item.amount for item in finance_transactions if item.entry_type == "income"), 2),
-                    "personal_expense": round(sum(item.amount for item in finance_transactions if item.entry_type == "expense"), 2),
+                    "period": None, "income": 0, "expense": 0,
+                    "balance": round(income - expense, 2),
+                    "personal_income": round(sum(item.amount for item in finance_transactions
+                                                 if item.entry_type == "income" and item.is_personal), 2),
+                    "personal_expense": round(sum(item.amount for item in finance_transactions
+                                                  if item.entry_type == "expense" and item.is_personal), 2),
                 }
-        family = get_family_overview(db, user) if permissions.get("can_home") else None
+        family = get_family_overview(db, user) if permissions.get("can_home") and user.family_id is not None else None
         # Family members and explicitly invited workspace guests form one
         # visible workspace roster. Count unique IDs so an invited family
         # member is not counted twice and author labels also appear for a
