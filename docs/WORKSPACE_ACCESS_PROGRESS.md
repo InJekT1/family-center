@@ -17,7 +17,7 @@ Status legend:
 - [x] Backend dependency checks selected workspace membership and requested module permission.
 - [x] Workspace selector persists the selected owner and sends `X-Workspace-Owner-ID`.
 - [x] Access management UI for the eight permissions.
-- [~] Shared access to a standalone (family-less) personal workspace is still blocked; the data model needs an explicit workspace owner boundary before enabling it.
+- [ ] Shared access to a standalone (family-less) personal workspace is still blocked; the data model needs explicit workspace ownership boundaries before enabling it.
 - [~] Audit every endpoint and cross-module action for consistent owner/workspace context.
 
 ## 2. Personal-space data support
@@ -52,8 +52,9 @@ Status legend:
 ## 4. Finance correctness
 
 - [x] Personal and family transaction scopes are separated in the finance service.
-- [ ] Transfers move balances without appearing as income or expense.
-- [ ] Reconcile fund/account balances and monthly totals after transfers.
+- [x] Account transfers debit/credit balances atomically and create transfer + paired ledger entries.
+- [x] Transfer entries are not represented as income/expense transactions, avoiding double counting in monthly totals.
+- [~] Add stronger invariant tests for rollback, concurrent transfers, and account-ledger reconciliation across all transfer pathways.
 - [ ] Verify shopping checkout payer, budget deduction, and receipt linkage without double counting.
 
 ## 5. Mobile safety and daily-use UX
@@ -73,8 +74,10 @@ Status legend:
 - [x] Guest task/calendar, personal-vs-selected-workspace isolation, finance, home, and health regression tests pass in CI.
 - [x] CI run `52250769995` completed successfully, including the finance migration rehearsal, single-head Alembic migration tests, workspace ACL regression suite, desktop/mobile browser smoke tests, JavaScript syntax, and template parsing.
 - [x] Follow-up CI run `52251276697` also completed successfully after recipe-category ownership hardening.
-- [ ] Verify session lifetime (30–90 days) and safe renewal.
-- [ ] Run a full migration upgrade/downgrade rehearsal with representative personal and shared data.
+- [x] Session TTL configuration is clamped to 30–90 days.
+- [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
+- [~] Add regression coverage for renewal edge cases, revoked sessions, and cookie expiry synchronization.
+- [~] Migration upgrade rehearsal is included in CI; full downgrade rehearsal with representative personal and shared data remains outstanding.
 - [ ] Run a complete no-family account journey through all modules.
 - [ ] Run owner + guest multi-account end-to-end scenarios for each permission combination.
 - [ ] Test on a real iPhone Safari session; desktop/mobile browser smoke tests are not a substitute.
@@ -82,8 +85,8 @@ Status legend:
 
 ## Next implementation batch
 
-1. Complete endpoint-by-endpoint authorization and deletion audit for shopping, auto, home, health, recipes, and finance; include historical author labels and legacy private-row rehoming.
-2. Complete finance transfers and receipt-to-budget reconciliation, including ledger invariants.
-3. Add mobile Wake Lock, safe modal behavior, and shared author labels.
-4. Add WebSocket partial updates and session renewal checks.
-5. Run the full CI/regression suite and fix every failure before considering deployment.
+1. Design and implement explicit workspace-owner columns for family-less shared spaces, with staged data migration and per-module scoping; do not make those spaces selectable until safe.
+2. Complete the endpoint-by-endpoint authorization/deletion audit, historical author labels, and legacy private-row rehoming.
+3. Complete shopping checkout ↔ budget ↔ receipt reconciliation, including no-double-count invariants.
+4. Add mobile Wake Lock, safe modal behavior, author labels, and WebSocket partial updates.
+5. Add auth renewal and finance ledger edge-case regression tests, then run full CI and fix every failure.
