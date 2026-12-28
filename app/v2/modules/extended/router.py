@@ -823,7 +823,10 @@ def build_extended_router(session_dependency):
     def create_room(payload: RoomPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(chat_user), db: Session = Depends(session_dependency)):
         _family(user)
         member_ids = sorted(set(payload.member_ids + [user.id]))
-        family_ids = {row[0] for row in db.execute(select(User.id).where(User.family_id == user.family_id)).all()}
+        family_ids = (
+            {row[0] for row in db.execute(select(User.id).where(User.family_id == user.family_id)).all()}
+            if user.family_id is not None else {workspace_owner_id}
+        )
         workspace_owner_id = getattr(user, "workspace_owner_id", user.id)
         invited_ids = set(db.scalars(select(WorkspaceAccess.member_id).where(
             WorkspaceAccess.owner_id == workspace_owner_id,
