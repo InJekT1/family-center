@@ -4,7 +4,7 @@
   const empty = (node, value) => { node.replaceChildren(); const p=document.createElement("p"); p.className="fc-list-empty"; p.textContent=value; node.append(p); };
   const dateLabel = (value) => value ? String(value).slice(0,10).split("-").reverse().join(".") : "—";
   let ctx=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
-  let vehicleLogs=[], activeVehicleId=null, vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="";
+  let vehicleLogs=[], activeVehicleId=null, vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="", chatPollTimer=null, chatPollPending=false;
 
   function renderVehicle(data) {
     const summary=$("vehicle-summary"), logs=$("vehicle-log-list"), form=$("vehicle-form");
@@ -228,6 +228,44 @@
       if(!data.items?.length)empty(list,"Сообщений пока нет. Напишите первым.");list.scrollTop=list.scrollHeight;
     }catch(error){note(error.message);}
   }
+  async function pollChatMessages() {
+    if(chatPollPending||!ctx?.apiRequest||!roomId||document.visibilityState!=="visible")return;
+    const panel=$("chat-panel"),list=$("chat-message-list");
+    if(!panel||panel.hidden||!list||panel.getClientRects().length===0)return;
+    const requestedRoom=roomId;
+    chatPollPending=true;
+    try{
+      const data=await ctx.apiRequest("/api/v2/chat/rooms/"+requestedRoom+"/messages?limit=50");
+      if(roomId!==requestedRoom||document.visibilityState!=="visible")return;
+      const items=data.items||[];
+      const known=new Set(Array.from(list.querySelectorAll("[data-message-id]"),node=>node.dataset.messageId));
+      const fresh=items.filter(item=>!known.has(String(item.id)));
+      if(!fresh.length)return;
+      const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<80;
+      list.querySelector(".fc-list-empty")?.remove();
+      fresh.forEach(item=>list.append(makeMessageNode(item)));
+      applyChatMessageSearch();
+      if(nearBottom)list.scrollTop=list.scrollHeight;
+    }catch(_){
+      // A transient poll failure must not interrupt typing or replace chat history.
+    }finally{
+      chatPollPending=false;
+    }
+  }
+  function scheduleChatPoll(delay=6000) {
+    clearTimeout(chatPollTimer);
+    chatPollTimer=setTimeout(async()=>{
+      await pollChatMessages();
+      scheduleChatPoll(document.visibilityState==="visible"?6000:12000);
+    },delay);
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible")scheduleChatPoll(250);
+    else clearTimeout(chatPollTimer);
+  });
+  window.addEventListener("online",()=>scheduleChatPoll(250));
+  scheduleChatPoll(6000);
+
   async function loadOlderMessages() {
     const list=$("chat-message-list"),button=$("chat-load-older");if(!ctx||!roomId||!list||!button||button.disabled)return;
     const first=list.querySelector("[data-message-id]");if(!first)return;
