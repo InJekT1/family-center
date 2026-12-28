@@ -85,7 +85,7 @@
     const left=Number(v.oil_remaining_km??(Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage)));
     const overdue=Boolean(v.oil_overdue)||left<0,dueSoon=Boolean(v.oil_due_soon)||(!overdue&&left<=1000);
     const oil=document.createElement("span");oil.className="fc-vehicle-oil"+(overdue?" is-overdue":dueSoon?" is-warning":"");
-    oil.textContent=overdue?"Масло просрочено на "+Math.abs(left).toLocaleString("ru-RU")+" км":"Масло · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км";
+    oil.textContent=overdue?"Замена масла просрочена на "+Math.abs(left).toLocaleString("ru-RU")+" км":dueSoon?"Скоро замена масла · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км":"До замены масла · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км";
     identity.append(title,model,mileage,oil);overview.append(identity);
     const actions=document.createElement("div");actions.className="fc-vehicle-overview-actions";
     const edit=document.createElement("details");edit.className="fc-meal-tools fc-vehicle-edit";
