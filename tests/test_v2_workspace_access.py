@@ -159,22 +159,51 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             db.commit()
 
         headers = {"x-csrf-token": self.csrf}
+        owner_item = self.client.post("/api/v2/shopping/items", headers=headers, json={
+            "title": "Покупка семьи",
+        })
+        owner_meal = self.client.put("/api/v2/meals/week/0/breakfast", headers=headers, json={
+            "custom_title": "Общий завтрак",
+        })
+        self.assertEqual(owner_item.status_code, 201, owner_item.text)
+        self.assertEqual(owner_meal.status_code, 200, owner_meal.text)
+
         granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
-            "username": "workspace-guest", "can_recipes": True,
+            "username": "workspace-guest", "can_recipes": True, "can_shopping": True,
         })
         self.assertEqual(granted.status_code, 201, granted.text)
 
         guest = self.client.__class__(self.app)
         try:
-            self._login(guest, "workspace-guest")
+            guest_csrf = self._login(guest, "workspace-guest")
             own_space = guest.get("/api/v2/recipes")
             self.assertEqual(own_space.status_code, 200, own_space.text)
             self.assertEqual(own_space.json()["recipes"], [])
+            personal_recipe = guest.post("/api/v2/recipes", headers={"x-csrf-token": guest_csrf}, json={
+                "category": "Другое", "title": "Личный рецепт гостя",
+                "ingredients": "Сахар", "instructions": "", "is_shared": False,
+            })
+            self.assertEqual(personal_recipe.status_code, 201, personal_recipe.text)
+            personal_item = guest.post("/api/v2/shopping/items", headers={"x-csrf-token": guest_csrf}, json={
+                "title": "Личная покупка гостя",
+            })
+            self.assertEqual(personal_item.status_code, 201, personal_item.text)
+            personal_meal = guest.put("/api/v2/meals/week/0/breakfast", headers={"x-csrf-token": guest_csrf}, json={
+                "custom_title": "Личный завтрак гостя",
+            })
+            self.assertEqual(personal_meal.status_code, 200, personal_meal.text)
 
-            selected = guest.get("/api/v2/recipes", headers={"X-Workspace-Owner-ID": "101"})
+            selected_headers = {"X-Workspace-Owner-ID": "101"}
+            selected = guest.get("/api/v2/recipes", headers=selected_headers)
             self.assertEqual(selected.status_code, 200, selected.text)
             titles = {item["title"] for item in selected.json()["recipes"]}
             self.assertEqual(titles, {"Общий рецепт"})
+            shopping = guest.get("/api/v2/shopping/items", headers=selected_headers)
+            self.assertEqual(shopping.status_code, 200, shopping.text)
+            self.assertEqual({item["title"] for item in shopping.json()["items"]}, {"Покупка семьи"})
+            meals = guest.get("/api/v2/meals/week", headers=selected_headers)
+            self.assertEqual(meals.status_code, 200, meals.text)
+            self.assertEqual({item["custom_title"] for item in meals.json()["items"]}, {"Общий завтрак"})
 
             denied = guest.get("/api/v2/finance/summary", headers={"X-Workspace-Owner-ID": "101"})
             self.assertEqual(denied.status_code, 403, denied.text)
