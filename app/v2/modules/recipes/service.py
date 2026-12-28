@@ -208,9 +208,12 @@ DEFAULT_RECIPE_CATEGORIES = (
 
 
 def _recipe_category_scope(user: User):
-    return RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
+    personal = and_(
         RecipeCategory.family_id.is_(None),
         RecipeCategory.workspace_owner_id == _workspace_owner_id(user),
+    )
+    return personal if user.family_id is None else or_(
+        RecipeCategory.family_id == user.family_id, personal
     )
 
 
