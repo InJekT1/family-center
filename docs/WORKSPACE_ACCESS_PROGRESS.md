@@ -44,10 +44,10 @@ Status legend:
 - [x] Finance: guest personal transactions are excluded from owner-workspace views; private transaction creation is rejected there; accounts and mandatory payments use shared-or-owned visibility rules. Workspace owners can manage guest-created shared transactions.
 - [x] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
 - [x] Health records, growth measurements, and medication courses: guest views are restricted to shared records; private creation in the owner's workspace is rejected.
-- [~] Auto: vehicle records are scoped to the selected family workspace; the module remains an explicit exception granted through `can_auto`. Vehicle and log deletion enforce author-or-workspace-owner rights; deleting a vehicle with linked budget expenses also requires `can_finance`, including after a guest's finance permission is revoked. The remaining endpoints still need a full audit.
+- [x] Auto: vehicle, log, and maintenance mutations use author-or-workspace-owner rules; deleting a vehicle with linked budget expenses also requires `can_finance`, including after a guest's finance permission is revoked. Guest/owner regression tests cover maintenance, vehicle/log deletion, and finance-history protection.
 - [~] Historical author display remains available after membership revocation: task and shopping records preserve former guest author ID/name and shared rows; dashboard task and shopping cards display `Добавил: …` for multi-member workspaces. Extend equivalent display and retention checks to other shared modules.
 - [ ] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked.
-- [ ] Enforce author-or-workspace-owner deletion rules consistently across every shared module.
+- [x] Shared-record edit/delete paths in tasks, calendar, recipes, shopping, finance, home, health, and auto use author/workspace-owner guards; health measurement and vehicle maintenance exceptions were corrected and covered. Chat has no record-delete endpoint.
 
 ## 4. Finance correctness
 
@@ -78,6 +78,8 @@ Status legend:
 - [x] CI run `52257153012` passed auth renewal/expiry, workspace roster, and author-label checks.
 - [x] CI run `52257701825` passed receipt author retention after guest revocation.
 - [x] CI run `52258224267` passed vehicle finance-permission revocation and cleanup regression.
+- [x] CI run `52259266801` passed workspace-owner health measurement deletion checks while denying guest deletion of another member's measurement.
+- [x] CI run `52259731049` passed vehicle maintenance author/workspace-owner permission coverage.
 - [x] Session TTL configuration is clamped to 30–90 days.
 - [x] Auth dependency renews the session token and DB expiry within the 7-day renewal window, preserving the current session ID.
 - [x] Add regression coverage for renewal inside the 7-day window, no renewal outside it, stable session identity, DB expiry extension, revoked/expired sessions, and synchronized CSRF cookie lifetime.
