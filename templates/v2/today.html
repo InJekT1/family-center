@@ -842,19 +842,106 @@
         </details>
       </article>
 
-      <article class="fc-card fc-card-half" id="vehicle-card" data-section="family">
-        <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">⌁</span> Автомобиль</div><span class="fc-card-link">Пробег и обслуживание</span></div>
-        <div id="vehicle-summary" class="fc-extended-summary"><p class="fc-list-empty">Автомобиль ещё не добавлен.</p></div><p id="vehicle-cost-summary" class="fc-form-hint" aria-live="polite"></p>
-        <form class="fc-meal-form" id="vehicle-form">
-          <input name="name" maxlength="120" placeholder="Название автомобиля" required><input name="make_model" maxlength="160" placeholder="Марка и модель"><input name="plate" maxlength="24" placeholder="Госномер (необязательно)">
-          <div class="fc-meal-form-row"><label>Текущий пробег<input name="current_mileage" type="number" min="0" max="2000000" required></label><label>Интервал масла, км<input name="oil_interval" type="number" min="1000" max="50000" value="10000" required></label></div>
-          <label>Пробег при последней замене масла<input name="last_oil_mileage" type="number" min="0" max="2000000" value="0" required></label><label class="fc-check-line"><input name="is_shared" type="checkbox"> Видно участникам пространства</label><button type="submit" class="fc-small-button">Сохранить автомобиль</button>
-        </form>
-        <details class="fc-meal-tools"><summary>Добавить заправку или обслуживание</summary><form class="fc-meal-form" id="vehicle-log-form">
-          <select name="log_type"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
-          <input name="title" maxlength="180" placeholder="Что сделано или куплено" required><div class="fc-meal-form-row"><label>Пробег<input name="mileage" type="number" min="0" max="2000000" required></label><label>Сумма<input name="amount" type="number" min="0" step="0.01" value="0"></label></div>
-          <label>Дата<input name="event_date" type="date" required></label><textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea><label class="fc-checkbox-row"><input name="add_to_budget" type="checkbox" value="true"> Учесть расход в бюджете пространства</label><button type="submit" class="fc-small-button">Добавить запись</button>
-        </form></details><div class="fc-calendar-task-tools"><select id="vehicle-log-filter" aria-label="Тип записи автомобиля"><option value="all">Все записи</option><option value="fuel">Заправки</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select><select id="vehicle-log-page-size" aria-label="Количество записей на странице"><option value="20">20 на странице</option><option value="50">50 на странице</option><option value="100">100 на странице</option></select><label class="fc-form-hint">С даты <input id="vehicle-log-from" type="date" aria-label="Журнал автомобиля с даты"></label><label class="fc-form-hint">По дату <input id="vehicle-log-to" type="date" aria-label="Журнал автомобиля по дату"></label><span id="vehicle-log-count" class="fc-form-hint" role="status" aria-live="polite"></span><button type="button" class="fc-small-button" id="vehicle-log-prev" aria-controls="vehicle-log-list" disabled>Назад</button><button type="button" class="fc-small-button" id="vehicle-log-next" aria-controls="vehicle-log-list" disabled>Далее</button></div><div id="vehicle-log-list" class="fc-data-list"></div>
+      <article class="fc-card fc-card-full fc-vehicle-card" id="vehicle-card" data-section="family">
+        <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">⌁</span> Автомобиль</div><span class="fc-card-link">Пробег, фонды и поездки</span></div>
+        <div id="vehicle-summary" class="fc-extended-summary"></div>
+        <div id="vehicle-form-slot">
+          <form class="fc-meal-form fc-vehicle-form" id="vehicle-form">
+            <label>Название автомобиля<input name="name" maxlength="120" placeholder="Например, Семейный автомобиль" required></label>
+            <label>Марка и модель<input name="make_model" maxlength="160" placeholder="Марка и модель"></label>
+            <div class="fc-meal-form-row"><label>Текущий пробег, км<input name="current_mileage" type="number" min="0" max="2000000" value="0" required></label><label>Интервал замены масла, км<input name="oil_interval" type="number" min="1000" max="50000" value="10000" required></label></div>
+            <div class="fc-meal-form-row"><label>Объём бака, л<input name="tank_volume" type="number" min="5" max="250" step="0.1" value="55" required></label><label>Средний расход, л/100 км<input name="avg_consumption" type="number" min="1" max="60" step="0.1" value="9.5" required></label></div>
+            <div class="fc-meal-form-row"><label>Цена топлива, ₽/л<input name="fuel_price" type="number" min="0.1" max="1000" step="0.01" value="60" required></label><label>Пробег после замены масла, км<input name="last_oil_mileage" type="number" min="0" max="2000000" value="0" required></label></div>
+            <input name="plate" maxlength="24" placeholder="Госномер (необязательно)">
+            <div class="fc-meal-form-row"><label>Рабочих дней в месяц<input name="work_days_per_month" type="number" min="0" max="31" value="15" required></label><label>До работы в одну сторону, км<input name="commute_one_way_km" type="number" min="0" max="1000" step="0.1" value="0" required></label></div>
+            <label>Пробег в выходные за месяц, км<input name="weekend_km_per_month" type="number" min="0" max="10000" step="0.1" value="0" required></label>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox"> Видно участникам пространства</label>
+            <button type="submit" class="fc-small-button">Сохранить автомобиль</button>
+          </form>
+        </div>
+        <div id="vehicle-workspace" hidden>
+          <section class="fc-vehicle-funds">
+            <div class="fc-vehicle-section-head"><strong>Авто-фонды</strong><span id="vehicle-general-balance" class="fc-form-hint">Общий бюджет: —</span></div>
+            <div id="vehicle-funds" class="fc-vehicle-funds-grid"><p class="fc-list-empty">Загружаем фонды…</p></div>
+            <button type="button" class="fc-text-button" id="vehicle-rollover-fuel" hidden>Перенести остаток бензина в ТО и ремонт</button>
+          </section>
+          <div class="fc-vehicle-tabs" role="tablist" aria-label="Разделы автомобиля">
+            <button type="button" class="is-active" data-vehicle-tab="journal" role="tab" aria-selected="true">Журнал и ТО</button>
+            <button type="button" data-vehicle-tab="monthly" role="tab" aria-selected="false">Калькулятор на месяц</button>
+            <button type="button" data-vehicle-tab="trip" role="tab" aria-selected="false">Дальняя поездка</button>
+          </div>
+          <section id="vehicle-panel-journal" class="fc-vehicle-panel">
+            <details class="fc-meal-tools" id="vehicle-edit-details"><summary>Редактировать авто</summary></details>
+            <details class="fc-meal-tools" id="vehicle-log-details"><summary>＋ Добавить запись</summary>
+              <form class="fc-meal-form" id="vehicle-log-form">
+                <select name="log_type" aria-label="Тип записи"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
+                <input name="title" maxlength="180" placeholder="Что сделано или куплено" required>
+                <div class="fc-meal-form-row"><label>Пробег, км<input name="mileage" type="number" min="0" max="2000000" required></label><label>Сумма, ₽<input name="amount" type="number" min="0" step="0.01" value="0" required></label></div>
+                <label>Источник списания<select name="fund_source"><option value="fuel">Фонд «Бензин»</option><option value="maintenance">Фонд «ТО и ремонт»</option><option value="general" selected>Общий бюджет</option></select></label>
+                <label>Дата<input name="event_date" type="date" required></label>
+                <textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea>
+                <label class="fc-checkbox-row"><input name="add_to_budget" type="checkbox" checked> Учесть расход в бюджете и списать из выбранного источника</label>
+                <button type="submit" class="fc-small-button">Добавить запись</button>
+              </form>
+            </details>
+            <details class="fc-meal-tools" id="vehicle-filters-details"><summary>Фильтры журнала</summary>
+              <div class="fc-calendar-task-tools">
+                <select id="vehicle-log-filter" aria-label="Тип записи автомобиля"><option value="all">Все записи</option><option value="fuel">Заправки</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
+                <label class="fc-form-hint">С даты <input id="vehicle-log-from" type="date" aria-label="Журнал автомобиля с даты"></label>
+                <label class="fc-form-hint">По дату <input id="vehicle-log-to" type="date" aria-label="Журнал автомобиля по дату"></label>
+                <select id="vehicle-log-page-size" aria-label="Количество записей на странице"><option value="20">20 на странице</option><option value="50">50 на странице</option><option value="100">100 на странице</option></select>
+              </div>
+            </details>
+            <section class="fc-vehicle-maintenance">
+              <div class="fc-vehicle-section-head"><strong>Регламент ТО</strong><button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Добавить</button></div>
+              <p class="fc-form-hint">Плановое обслуживание по пробегу и календарю.</p>
+              <div id="vehicle-maintenance-editor"></div>
+              <div id="vehicle-maintenance-list" class="fc-data-list"></div>
+            </section>
+            <div class="fc-vehicle-log-head"><strong>Последние записи</strong><span id="vehicle-log-count" class="fc-form-hint" role="status" aria-live="polite"></span></div>
+            <div id="vehicle-log-list" class="fc-data-list"></div>
+            <div class="fc-vehicle-pagination"><button type="button" class="fc-small-button" id="vehicle-log-prev" aria-controls="vehicle-log-list" disabled>Назад</button><button type="button" class="fc-small-button" id="vehicle-log-next" aria-controls="vehicle-log-list" disabled>Далее</button></div>
+            <p id="vehicle-cost-summary" class="fc-form-hint" aria-live="polite"></p>
+          </section>
+          <section id="vehicle-panel-monthly" class="fc-vehicle-panel" hidden>
+            <h3>Калькулятор расходов на месяц</h3>
+            <div class="fc-vehicle-calc-grid">
+              <label>Рабочих дней<input id="vehicle-month-days" type="number" min="0" max="31" step="1"></label>
+              <label>До работы в одну сторону, км<input id="vehicle-month-commute" type="number" min="0" max="1000" step="0.1"></label>
+              <label>Пробег в выходные за месяц, км<input id="vehicle-month-weekend" type="number" min="0" max="10000" step="0.1"></label>
+              <label>Средний расход, л/100 км<input id="vehicle-month-consumption" type="number" min="1" max="60" step="0.1"></label>
+              <label>Цена топлива, ₽/л<input id="vehicle-month-price" type="number" min="0.1" max="1000" step="0.01"></label>
+            </div>
+            <div class="fc-vehicle-calc-result">
+              <div><span>Пробег за месяц</span><strong id="vehicle-month-distance">—</strong></div>
+              <div><span>Топливо</span><strong id="vehicle-month-litres">—</strong></div>
+              <div><span>Базовая сумма</span><strong id="vehicle-month-base">—</strong></div>
+              <div class="is-total"><span>С запасом +10%</span><strong id="vehicle-month-total">—</strong></div>
+            </div>
+            <button type="button" class="fc-small-button" id="vehicle-month-save-topup">Сохранить параметры и пополнить фонд «Бензин»</button>
+          </section>
+          <section id="vehicle-panel-trip" class="fc-vehicle-panel" hidden>
+            <h3>Калькулятор дальней поездки</h3>
+            <div class="fc-vehicle-presets">
+              <button type="button" data-trip-distance="710">Москва — СПб · 710 км</button>
+              <button type="button" data-trip-distance="380">Поездка · 380 км</button>
+              <button type="button" data-trip-distance="1000">Поездка · 1000 км</button>
+            </div>
+            <div class="fc-vehicle-calc-grid">
+              <label>Расстояние маршрута, км<input id="vehicle-trip-distance" type="number" min="1" max="20000" step="1" value="710"></label>
+              <label>Объём бака, л<input id="vehicle-trip-tank" type="number" min="5" max="250" step="0.1"></label>
+              <label>Топливо в баке, %<input id="vehicle-trip-level" type="number" min="0" max="100" step="1" value="100"></label>
+              <label>Расход на трассе, л/100 км<input id="vehicle-trip-consumption" type="number" min="1" max="60" step="0.1"></label>
+              <label>Цена топлива, ₽/л<input id="vehicle-trip-price" type="number" min="0.1" max="1000" step="0.01"></label>
+            </div>
+            <div class="fc-vehicle-calc-result">
+              <div><span>Топливо с запасом +10%</span><strong id="vehicle-trip-litres">—</strong></div>
+              <div><span>Стоимость поездки</span><strong id="vehicle-trip-cost">—</strong></div>
+              <div><span>Запас хода сейчас (резерв 15%)</span><strong id="vehicle-trip-range">—</strong></div>
+            </div>
+            <div id="vehicle-trip-stops" class="fc-vehicle-trip-stops">Введите параметры поездки.</div>
+          </section>
+        </div>
       </article>
       <article class="fc-card fc-card-half" id="family-status-card" data-section="family">
         <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">●</span> Где мы и как дела</div></div><div id="family-status-list" class="fc-data-list"><p class="fc-list-empty">Статусы пока не указаны.</p></div>
