@@ -389,7 +389,7 @@
               <div class="fc-recipe-category-row"><select name="category" id="recipe-category-select" required></select><button type="button" class="fc-small-button" id="recipe-categories-manage" aria-label="Управление категориями" title="Управление категориями">⚙</button></div>
               <textarea name="ingredients" rows="2" maxlength="12000" placeholder="Ингредиенты через запятую" required></textarea>
               <div class="fc-recipe-steps-editor" id="recipe-steps-editor"><label>Шаг 1<textarea name="recipe_step" rows="2" maxlength="4000" placeholder="Опишите шаг приготовления"></textarea><button type="button" class="fc-text-button fc-recipe-step-remove" aria-label="Удалить шаг" hidden>✕</button></label></div><button type="button" class="fc-small-button" id="recipe-step-add">＋ Добавить шаг</button>
-              <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий рецепт семьи</label>
+              <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Видно участникам пространства</label>
               <button type="submit" class="fc-primary-button">Сохранить рецепт</button>
               <p id="recipe-form-error" class="fc-form-hint" role="alert" hidden></p>
             </form>
@@ -426,7 +426,7 @@
             <form class="fc-meal-form" id="meal-slot-dialog-form">
               <div class="fc-card-head"><h2 id="meal-slot-title">Блюдо</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="meal-slot-dialog" aria-label="Закрыть">✕</button></div>
               <select id="meal-slot-recipe" aria-label="Выбрать рецепт"><option value="">Выбрать рецепт</option></select><select id="meal-slot-day" aria-label="День недели"><option value="0">Понедельник</option><option value="1">Вторник</option><option value="2">Среда</option><option value="3">Четверг</option><option value="4">Пятница</option><option value="5">Суббота</option><option value="6">Воскресенье</option></select><select id="meal-slot-type" aria-label="Приём пищи"><option value="breakfast">Завтрак</option><option value="lunch">Обед</option><option value="dinner">Ужин</option></select>
-              <input id="meal-slot-custom-title" maxlength="200" placeholder="Или ввести название блюда">
+              <input id="meal-slot-custom-title" maxlength="200" placeholder="Или ввести название блюда"><label class="fc-check-line"><input id="meal-slot-is-shared" type="checkbox"> Видно участникам пространства</label>
               <button type="submit" class="fc-primary-button">Сохранить</button>
               <p id="meal-slot-error" class="fc-form-hint" role="alert" hidden></p>
               <button type="button" class="fc-small-button" id="meal-slot-clear">Убрать блюдо</button>
