@@ -482,6 +482,7 @@ class V2ShoppingApiTests(unittest.TestCase):
         self.assertEqual(checkout.status_code, 201, checkout.text)
         receipt = checkout.json()
         self.assertEqual(receipt["total"], 425.50)
+        self.assertEqual(receipt["paid_by_user_id"], self.client.get("/api/v2/auth/me").json()["user"]["id"])
         self.assertEqual(receipt["item_count"], 2)
         self.assertIsNotNone(receipt["finance_transaction_id"])
 
