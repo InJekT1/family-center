@@ -333,7 +333,7 @@ def build_home_router(session_dependency):
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_item(payload: HomeItemPayload, _csrf: Annotated[None, Depends(require_csrf)],
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if user.family_id is None and payload.is_shared:
+        if user.family_id is None and not _is_workspace_guest(user) and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие записи")
         item = HomeItem(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), **payload.model_dump())
         return _save(db, item, user)
@@ -346,7 +346,7 @@ def build_home_router(session_dependency):
         changes = payload.model_dump(exclude_unset=True)
         if _is_workspace_guest(user) and changes.get("is_shared") is False:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие вещи")
-        if user.family_id is None and changes.get("is_shared") is True:
+        if user.family_id is None and not _is_workspace_guest(user) and changes.get("is_shared") is True:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие записи")
         effective = {
             "purchase_date": changes.get("purchase_date", item.purchase_date),
