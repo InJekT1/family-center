@@ -38,7 +38,7 @@ class ChildMeasurement(Base):
     __tablename__ = "child_measurements_v2"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     member_name: Mapped[str] = mapped_column(String(120), nullable=False)
     measured_on: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
@@ -239,7 +239,6 @@ def build_health_router(session_dependency):
         date_to: str = Query(default="", max_length=10),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        _require_family(user)
         for value in (date_from, date_to):
             if value:
                 try:
@@ -250,10 +249,15 @@ def build_health_router(session_dependency):
                     raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД")
         if date_from and date_to and date_from > date_to:
             raise HTTPException(status_code=422, detail="Начальная дата не может быть позже конечной")
-        query = select(ChildMeasurement).where(
-            ChildMeasurement.family_id == user.family_id,
-            or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id),
-        ).order_by(ChildMeasurement.measured_on.desc(), ChildMeasurement.id.desc())
+        if user.family_id is None:
+            scope = (ChildMeasurement.family_id.is_(None)) & (ChildMeasurement.owner_id == user.id)
+        else:
+            scope = (ChildMeasurement.family_id == user.family_id) & (
+                or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id)
+            )
+        query = select(ChildMeasurement).where(scope).order_by(
+            ChildMeasurement.measured_on.desc(), ChildMeasurement.id.desc()
+        )
         items = list(db.scalars(query).all())
         term = member.strip().casefold()
         if term:
@@ -286,7 +290,8 @@ def build_health_router(session_dependency):
         payload: ChildMeasurementPayload, _csrf: Annotated[None, Depends(require_csrf)],
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        _require_family(user)
+        if user.family_id is None and payload.is_shared:
+            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
         item = ChildMeasurement(
             family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
             measured_on=payload.measured_on, height_cm=payload.height_cm,
@@ -305,9 +310,10 @@ def build_health_router(session_dependency):
         _csrf: Annotated[None, Depends(require_csrf)],
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        _require_family(user)
+        scope = (ChildMeasurement.family_id.is_(None) & (ChildMeasurement.owner_id == user.id)
+                 if user.family_id is None else ChildMeasurement.family_id == user.family_id)
         item = db.scalar(select(ChildMeasurement).where(
-            ChildMeasurement.id == measurement_id, ChildMeasurement.family_id == user.family_id,
+            ChildMeasurement.id == measurement_id, scope,
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
@@ -330,9 +336,10 @@ def build_health_router(session_dependency):
         measurement_id: int, _csrf: Annotated[None, Depends(require_csrf)],
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        _require_family(user)
+        scope = (ChildMeasurement.family_id.is_(None) & (ChildMeasurement.owner_id == user.id)
+                 if user.family_id is None else ChildMeasurement.family_id == user.family_id)
         item = db.scalar(select(ChildMeasurement).where(
-            ChildMeasurement.id == measurement_id, ChildMeasurement.family_id == user.family_id,
+            ChildMeasurement.id == measurement_id, scope,
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
