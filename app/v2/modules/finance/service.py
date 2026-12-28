@@ -526,7 +526,7 @@ def transfer_general_budget_to_fund(
             if personal_after is None:
                 return None
             db.add(FinanceAccountEntry(
-                family_id=None, account_id=destination.id, user_id=user.id,
+                family_id=None, workspace_owner_id=workspace_owner_id(user), account_id=destination.id, user_id=user.id,
                 action="add", amount=amount, balance_after=personal_after,
                 comment="Пополнение личного фонда",
             ))
@@ -565,7 +565,7 @@ def transfer_general_budget_to_fund(
         if destination_after is None:
             raise ValueError("Не удалось пополнить выбранный фонд")
         db.add(FinanceAccountEntry(
-            family_id=user.family_id, account_id=source.id, user_id=user.id,
+            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user), account_id=source.id, user_id=user.id,
             action="subtract", amount=amount, balance_after=source_after,
             comment="Перевод в фонд " + destination.name,
         ))
