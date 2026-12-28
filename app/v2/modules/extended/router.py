@@ -346,7 +346,7 @@ def _room_access(db, user, room_id):
     if room is None:
         raise HTTPException(status_code=404, detail="Чат не найден")
     member_ids = set(json.loads(room.member_ids_json or "[]"))
-    if getattr(user, "workspace_is_guest", False) and room.room_type == "family" and not room.is_shared:
+    if room.room_type == "family" and not room.is_shared and room.owner_id != user.id:
         raise HTTPException(status_code=404, detail="Чат не найден")
     if room.room_type in {"direct", "group"} and user.id not in member_ids:
         raise HTTPException(status_code=403, detail="Нет доступа к этому чату")
@@ -873,6 +873,8 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=422, detail="В чате могут быть только участники этого пространства")
         if payload.room_type == "direct" and len(member_ids) != 2:
             raise HTTPException(status_code=422, detail="Для личного чата нужны ровно два участника")
+        if getattr(user, "workspace_is_guest", False) and user.family_id is not None and payload.room_type == "family":
+            raise HTTPException(status_code=403, detail="Гость может создавать личные и групповые чаты, но не общий чат всей семьи")
         shared_room = bool(payload.is_shared or getattr(user, "workspace_is_guest", False))
         item = ChatRoomV2(family_id=user.family_id, workspace_owner_id=selected_workspace_owner_id,
                           is_shared=shared_room, owner_id=user.id, title=payload.title.strip(),
@@ -896,7 +898,7 @@ def build_extended_router(session_dependency):
             room for room in rows
             if (
                 room.room_type == "family"
-                and (not is_guest or room.is_shared)
+                and (room.is_shared or (not is_guest and room.owner_id == user.id))
             ) or (
                 room.room_type in {"direct", "group"}
                 and user.id in set(json.loads(room.member_ids_json or "[]"))
