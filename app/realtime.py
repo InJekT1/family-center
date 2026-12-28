@@ -176,6 +176,12 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE quick_status_buttons ADD COLUMN is_active BOOLEAN DEFAULT 1",
         "ALTER TABLE shopping_items ADD COLUMN weight VARCHAR DEFAULT ''",
         "ALTER TABLE tasks ADD COLUMN due_date VARCHAR DEFAULT ''",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN tank_volume FLOAT NOT NULL DEFAULT 55.0",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN avg_consumption FLOAT NOT NULL DEFAULT 9.5",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN fuel_price FLOAT NOT NULL DEFAULT 60.0",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN work_days_per_month INTEGER NOT NULL DEFAULT 15",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN commute_one_way_km FLOAT NOT NULL DEFAULT 0.0",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN weekend_km_per_month FLOAT NOT NULL DEFAULT 0.0",
 
     ]
 
