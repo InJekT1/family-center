@@ -165,8 +165,10 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     validated = FinanceTransactionCreate.model_validate(combined)
     if getattr(user, "workspace_is_guest", False) and (validated.is_personal or not validated.is_shared):
         raise PermissionError("В общем пространстве гостю доступны только общие финансовые операции")
-    if (validated.is_personal or user.family_id is None) and item.user_id != user.id:
-        raise PermissionError("Личную операцию может изменять только её автор")
+    if item.user_id != user.id and (
+        not item.is_shared or not _can_manage_shared_finance(user)
+    ):
+        raise PermissionError("Изменять общую операцию может только автор или владелец пространства")
     for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_shared", "is_salary_contribution"):
         value = getattr(validated, field)
         if field == "is_personal" and user.family_id is None:
@@ -200,8 +202,10 @@ def archive_transaction(db: Session, user: User, transaction_id: int):
     item = query.first()
     if item is None:
         return None
-    if item.user_id != user.id and (item.is_personal or not _can_manage_shared_finance(user)):
-        raise PermissionError("Архивировать операцию может её автор или владелец пространства")
+    if item.user_id != user.id and (
+        not item.is_shared or not _can_manage_shared_finance(user)
+    ):
+        raise PermissionError("Архивировать общую операцию может только автор или владелец пространства")
     period = db.get(FinancePeriod, item.period_id) if item.period_id is not None else None
     if period is not None and period.status != "open":
         raise ValueError("Операции закрытого периода нельзя архивировать")
