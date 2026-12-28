@@ -1,3 +1,4 @@
+from ...core.workspaces import require_workspace_user
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from ..identity.auth import require_csrf
@@ -9,7 +10,7 @@ from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, Finance
 
 def build_finance_router(session_dependency):
     router = APIRouter(prefix="/api/v2/finance", tags=["finance"])
-    current_user = build_current_user_dependency(session_dependency)
+    current_user = require_workspace_user("finance", session_dependency)
 
     @router.get("/summary")
     def summary(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
