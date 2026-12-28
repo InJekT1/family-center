@@ -77,19 +77,32 @@ def list_stores(db: Session, user: User) -> list[dict]:
     return [{"id": row.id, "store_name": row.name} for row in rows]
 
 
-def _ensure_store(db: Session, user: User, name: str, is_shared: bool = False) -> None:
+def _ensure_store(
+    db: Session, user: User, name: str, is_shared: bool = False,
+    scope_family_id: int | None = None, scope_owner_id: int | None = None,
+) -> None:
     clean = " ".join((name or "").split())
     if not clean:
         return
-    rows = db.scalars(select(ShoppingStore).where(store_scope_clause(user))).all()
+    if scope_family_id is None and scope_owner_id is not None:
+        store_scope = and_(
+            ShoppingStore.family_id.is_(None),
+            ShoppingStore.workspace_owner_id == scope_owner_id,
+        )
+    elif scope_family_id is not None:
+        store_scope = ShoppingStore.family_id == scope_family_id
+    else:
+        store_scope = store_scope_clause(user)
+    rows = db.scalars(select(ShoppingStore).where(store_scope)).all()
     existing = next((row for row in rows if row.name.casefold() == clean.casefold()), None)
     if existing is not None:
         if is_shared and _can_manage_shared_shopping(user):
             existing.is_shared = True
         return
     db.add(ShoppingStore(
-        family_id=user.family_id, owner_id=user.id,
-        workspace_owner_id=_workspace_owner_id(user),
+        family_id=scope_family_id if scope_family_id is not None else None,
+        owner_id=user.id,
+        workspace_owner_id=(scope_owner_id or _workspace_owner_id(user)) if scope_family_id is None else None,
         is_shared=bool(is_shared or getattr(user, "workspace_is_guest", False)), name=clean,
     ))
 
@@ -286,7 +299,10 @@ def update_item(
     if "is_purchased" in changes:
         item.purchased_at = datetime.utcnow() if item.is_purchased else None
     if "store_name" in changes:
-        _ensure_store(db, user, item.store_name)
+        _ensure_store(
+            db, user, item.store_name, is_shared=item.is_shared,
+            scope_family_id=item.family_id, scope_owner_id=item.workspace_owner_id,
+        )
     item.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(item)
@@ -495,6 +511,21 @@ def checkout_active_items(
     if not active or (item_ids is not None and len(active) != len(item_ids)):
         return None
 
+    scope_keys = {
+        (item.family_id, item.workspace_owner_id if item.family_id is None else None)
+        for item in active
+    }
+    if len(scope_keys) != 1:
+        raise ValueError("Нельзя закрыть одним чеком товары из разных пространств")
+    receipt_family_id = active[0].family_id
+    receipt_owner_id = (
+        active[0].workspace_owner_id or _workspace_owner_id(user)
+        if receipt_family_id is None else None
+    )
+    receipt_is_shared = bool(
+        getattr(user, "workspace_is_guest", False) or any(item.is_shared for item in active)
+    )
+
     now_local = datetime.now(ZoneInfo(timezone_name))
     now = now_local.replace(tzinfo=None)
     transaction = None
@@ -506,20 +537,26 @@ def checkout_active_items(
                                   if account.id == fund_account_id and account.name in SHOPPING_FUND_NAMES), None)
             if selected_fund is None:
                 raise ValueError("Выбранный фонд не найден")
+            if selected_fund.family_id != receipt_family_id or (
+                receipt_family_id is None and selected_fund.workspace_owner_id != receipt_owner_id
+            ):
+                raise ValueError("Фонд и список покупок принадлежат разным пространствам")
             expense_category = selected_fund.name
-        if add_to_budget and user.family_id is None and fund_account_id is None:
-            raise ValueError("Личный список не связан с семейным бюджетом. Отключите запись расхода.")
-        if add_to_budget and user.family_id:
+        if add_to_budget and receipt_family_id is None and fund_account_id is None:
+            raise ValueError("Личный список не связан с семейным бюджетом. Выберите личный фонд или отключите запись расхода.")
+        if add_to_budget and receipt_family_id is not None:
             period = get_or_create_current_period(
-                db, user.family_id, today=now_local.date(), timezone_name=timezone_name
+                db, receipt_family_id, today=now_local.date(), timezone_name=timezone_name
             )
             if period.status != "open":
                 raise ValueError("Финансовый период закрыт. Откройте период или отключите запись расхода.")
             transaction = FinanceTransaction(
-                family_id=user.family_id, period_id=period.id, user_id=user.id,
+                family_id=receipt_family_id, period_id=period.id, user_id=user.id,
+                workspace_owner_id=None, is_shared=receipt_is_shared,
                 entry_type="expense", category=expense_category, amount=round(total, 2),
                 comment=("Покупка · " + store_name if store_name else "Покупка · Family Center"),
-                is_personal=False, is_salary_contribution=False, occurred_at=now,
+                is_personal=False, is_salary_contribution=False,
+                author_name=(user.display_name or user.username or "")[:120], occurred_at=now,
             )
             db.add(transaction)
             db.flush()
@@ -534,18 +571,17 @@ def checkout_active_items(
                 raise ValueError("Выбранный фонд не найден")
 
         receipt = ShoppingReceipt(
-            family_id=user.family_id, created_by=user.id, paid_by_user_id=user.id,
-            workspace_owner_id=_workspace_owner_id(user),
-            is_shared=(
-                bool(getattr(user, "workspace_is_guest", False))
-                or any(item.is_shared for item in active)
-            ), store_name=store_name,
-            total=round(total, 2),
+            family_id=receipt_family_id, created_by=user.id, paid_by_user_id=user.id,
+            workspace_owner_id=receipt_owner_id, is_shared=receipt_is_shared,
+            store_name=store_name, total=round(total, 2),
             finance_transaction_id=transaction.id if transaction else None,
             purchased_at=now,
         )
         db.add(receipt)
-        _ensure_store(db, user, store_name, is_shared=receipt.is_shared)
+        _ensure_store(
+            db, user, store_name, is_shared=receipt.is_shared,
+            scope_family_id=receipt.family_id, scope_owner_id=receipt.workspace_owner_id,
+        )
         db.flush()
         db.add_all([ShoppingReceiptLine(
             receipt_id=receipt.id, source_item_id=item.id, title=item.title,
