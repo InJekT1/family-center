@@ -15,6 +15,11 @@ def _workspace_owner_id(user: User) -> int | None:
     return getattr(user, "workspace_owner_id", user.id) if user.family_id is None else None
 
 
+def _repository_scope_user_id(user: User) -> int:
+    """Use actor identity in family task queries and owner identity in personal ones."""
+    return user.id if user.family_id is not None else _workspace_owner_id(user)
+
+
 def _include_private_events(user: User) -> bool:
     return not bool(getattr(user, "workspace_is_guest", False))
 
@@ -93,12 +98,12 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
         events = [event for event in events if not event["is_completed"]]
     tasks = serialize_tasks(
         task_repository.list_calendar_tasks(
-            db, user.family_id, _workspace_owner_id(user), from_at, to_at, include_completed, include_undated,
+            db, user.family_id, _repository_scope_user_id(user), from_at, to_at, include_completed, include_undated,
             not bool(getattr(user, "workspace_is_guest", False)),
         ), db
     )
     progress = task_repository.get_subtask_progress(
-        db, user.family_id, _workspace_owner_id(user),
+        db, user.family_id, _repository_scope_user_id(user),
         [task["id"] for task in tasks if task["parent_task_id"] is None],
         not bool(getattr(user, "workspace_is_guest", False)),
     )
