@@ -1,3 +1,4 @@
+from ...core.workspaces import require_workspace_user
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -13,7 +14,7 @@ from .schemas import DatedMealShoppingRequest, DATED_MEAL_TYPES, MEAL_TYPES, Mea
 
 def build_meals_router(session_dependency):
     router = APIRouter(prefix="/api/v2/meals", tags=["meals"])
-    current_user = build_current_user_dependency(session_dependency)
+    current_user = require_workspace_user("meals", session_dependency)
 
     @router.get("/week")
     def get_week(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
