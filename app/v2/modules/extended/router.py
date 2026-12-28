@@ -436,7 +436,7 @@ def build_extended_router(session_dependency):
 
     @router.delete("/api/v2/vehicles/{vehicle_id}", status_code=204)
     def delete_vehicle(vehicle_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        vehicle = _get_vehicle(db, user.family_id, vehicle_id, user.id)
+        vehicle = _get_vehicle(db, user, vehicle_id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         if not _can_manage_owned_workspace_record(user, vehicle):
@@ -461,7 +461,7 @@ def build_extended_router(session_dependency):
 
     @router.delete("/api/v2/vehicles/{vehicle_id}/logs/{log_id}", status_code=204)
     def delete_vehicle_log(vehicle_id: int, log_id: int, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        if _get_vehicle(db, user.family_id, vehicle_id, user.id) is None:
+        if _get_vehicle(db, user, vehicle_id) is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         item = db.scalar(select(VehicleLog).where(
             VehicleLog.id == log_id, VehicleLog.vehicle_id == vehicle_id,
@@ -487,7 +487,7 @@ def build_extended_router(session_dependency):
         date_to: str = Query(default="", max_length=10),
         user: User = Depends(auto_user), db: Session = Depends(session_dependency),
     ):
-        if _get_vehicle(db, user.family_id, vehicle_id, user.id) is None:
+        if _get_vehicle(db, user, vehicle_id) is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         for value in (date_from, date_to):
             if value:
@@ -536,7 +536,7 @@ def build_extended_router(session_dependency):
         user: User = Depends(auto_user),
         db: Session = Depends(session_dependency),
     ):
-        if _get_vehicle(db, user.family_id, vehicle_id, user.id) is None:
+        if _get_vehicle(db, user, vehicle_id) is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         allowed_types = {"fuel", "service", "repair", "insurance", "other"}
         if log_type and log_type not in allowed_types:
@@ -573,7 +573,7 @@ def build_extended_router(session_dependency):
 
     @router.post("/api/v2/vehicles/{vehicle_id}/logs", status_code=201)
     def create_vehicle_log(vehicle_id: int, payload: VehicleLogPayload, request: Request, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        vehicle = _get_vehicle(db, user.family_id, vehicle_id, user.id)
+        vehicle = _get_vehicle(db, user, vehicle_id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         if payload.mileage < vehicle.current_mileage and payload.log_type != "fuel":
@@ -612,7 +612,7 @@ def build_extended_router(session_dependency):
     @router.get("/api/v2/vehicles/{vehicle_id}/maintenance")
     def list_vehicle_maintenance(vehicle_id: int, user: User = Depends(auto_user),
                                  db: Session = Depends(session_dependency)):
-        vehicle = _get_vehicle(db, user.family_id, vehicle_id, user.id)
+        vehicle = _get_vehicle(db, user, vehicle_id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         today = date.today()
@@ -654,7 +654,7 @@ def build_extended_router(session_dependency):
     def create_vehicle_maintenance(vehicle_id: int, payload: VehicleMaintenancePayload,
                                    _csrf: Annotated[None, Depends(require_csrf)],
                                    user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        vehicle = _get_vehicle(db, user.family_id, vehicle_id, user.id)
+        vehicle = _get_vehicle(db, user, vehicle_id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         if payload.last_service_mileage is not None and payload.last_service_mileage > vehicle.current_mileage:
@@ -678,7 +678,7 @@ def build_extended_router(session_dependency):
     def update_vehicle_maintenance(vehicle_id: int, rule_id: int, payload: VehicleMaintenancePayload,
                                    _csrf: Annotated[None, Depends(require_csrf)],
                                    user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        vehicle = _get_vehicle(db, user.family_id, vehicle_id, user.id)
+        vehicle = _get_vehicle(db, user, vehicle_id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         item = db.scalar(select(VehicleMaintenanceRule).where(
@@ -710,7 +710,7 @@ def build_extended_router(session_dependency):
     def complete_vehicle_maintenance(vehicle_id: int, rule_id: int, payload: VehicleMaintenanceCompletion,
                                      _csrf: Annotated[None, Depends(require_csrf)],
                                      user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        vehicle = _get_vehicle(db, user.family_id, vehicle_id, user.id)
+        vehicle = _get_vehicle(db, user, vehicle_id)
         if vehicle is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         item = db.scalar(select(VehicleMaintenanceRule).where(
@@ -872,7 +872,10 @@ def build_extended_router(session_dependency):
         if user.family_id is None:
             room_scope = personal
         elif getattr(user, "workspace_is_guest", False):
-            room_scope = (ChatRoomV2.family_id == user.family_id) & ChatRoomV2.is_shared.is_(True)
+            room_scope = (
+                ((ChatRoomV2.family_id == user.family_id) & ChatRoomV2.is_shared.is_(True))
+                | personal
+            )
         else:
             room_scope = (ChatRoomV2.family_id == user.family_id) | personal
         rows = db.scalars(select(ChatRoomV2).where(room_scope).order_by(ChatRoomV2.updated_at.desc())).all()
