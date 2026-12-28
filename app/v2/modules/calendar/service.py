@@ -10,6 +10,11 @@ from .models import CalendarEvent
 from .recurrence import next_occurrence
 from .schemas import EventCreate, EventUpdate
 
+def _workspace_owner_id(user: User) -> int | None:
+    """Return the data-space owner for personal rows; family rows stay family-scoped."""
+    return getattr(user, "workspace_owner_id", user.id) if user.family_id is None else None
+
+
 def _can_manage_event(user: User, event: CalendarEvent) -> bool:
     if event.created_by == user.id:
         return True
@@ -157,7 +162,8 @@ def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent
         raise ValueError("В личном пространстве нельзя создавать общие события")
     _validate_members(db, user.family_id, payload.allowed_user_ids)
     event = CalendarEvent(
-        family_id=user.family_id, created_by=user.id, title=payload.title.strip(),
+        family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+        created_by=user.id, title=payload.title.strip(),
         notes=payload.notes.strip(), starts_at=payload.starts_at, ends_at=payload.ends_at,
         all_day=payload.all_day, repeat_interval=payload.repeat_interval,
         custom_next_at=payload.custom_next_at, is_shared=payload.is_shared,
@@ -173,7 +179,8 @@ def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | N
     if not _can_manage_event(user, source):
         raise PermissionError("Дублировать событие может его автор или администратор семьи")
     duplicate = CalendarEvent(
-        family_id=user.family_id, created_by=user.id, title=source.title,
+        family_id=user.family_id, workspace_owner_id=_workspace_owner_id(user),
+        created_by=user.id, title=source.title,
         notes=source.notes, starts_at=source.starts_at, ends_at=source.ends_at,
         all_day=source.all_day, repeat_interval="once",
         custom_next_at=None, is_shared=source.is_shared,
@@ -272,7 +279,8 @@ def _create_next_event(db: Session, event: CalendarEvent) -> CalendarEvent | Non
     duration = event.ends_at - event.starts_at if event.ends_at else None
     root_id = event.recurrence_root_id or event.id
     next_event = CalendarEvent(
-        family_id=event.family_id, created_by=event.created_by,
+        family_id=event.family_id, workspace_owner_id=event.workspace_owner_id,
+        created_by=event.created_by,
         title=event.title, notes=event.notes, starts_at=following,
         ends_at=following + duration if duration else None,
         all_day=event.all_day,
