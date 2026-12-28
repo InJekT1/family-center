@@ -631,7 +631,7 @@ def adjust_account(db: Session, user: User, account_id: int, action: str, amount
         FinanceAccount.id == account_id,
         scope,
         FinanceAccount.is_active.is_(True),
-        _shared_or_owned_scope(FinanceAccount, user) if user.family_id else (FinanceAccount.owner_id == user.id),
+        _account_visibility_scope(user),
     ]
     if not user.family_id:
         conditions.append(FinanceAccount.owner_id == user.id)
@@ -673,7 +673,7 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
         FinanceAccount.family_id == user.family_id,
         FinanceAccount.is_active.is_(True),
         FinanceAccount.id.in_([source_id, destination_id]),
-        _shared_or_owned_scope(FinanceAccount, user),
+        _account_visibility_scope(user),
     ).all()
     accounts = {account.id: account for account in visible_accounts}
     source, destination = accounts.get(source_id), accounts.get(destination_id)
@@ -693,7 +693,7 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
                 FinanceAccount.id == source_id,
                 FinanceAccount.family_id == user.family_id,
                 FinanceAccount.is_active.is_(True),
-                _shared_or_owned_scope(FinanceAccount, user),
+                _account_visibility_scope(user),
                 FinanceAccount.balance >= amount,
             )
             .values(balance=func.round(FinanceAccount.balance - amount, 2))
@@ -709,7 +709,7 @@ def transfer_between_accounts(db: Session, user: User, payload: FinanceAccountTr
                 FinanceAccount.id == destination_id,
                 FinanceAccount.family_id == user.family_id,
                 FinanceAccount.is_active.is_(True),
-                _shared_or_owned_scope(FinanceAccount, user),
+                _account_visibility_scope(user),
             )
             .values(balance=func.round(FinanceAccount.balance + amount, 2))
             .returning(FinanceAccount.balance)
@@ -759,7 +759,7 @@ def list_account_entries(db: Session, user: User, account_id: int):
     account = db.query(FinanceAccount).filter(
         FinanceAccount.id == account_id, scope,
         FinanceAccount.is_active.is_(True),
-        _shared_or_owned_scope(FinanceAccount, user) if user.family_id else (FinanceAccount.owner_id == user.id),
+        _account_visibility_scope(user),
     ).first()
     if account is None:
         return None

@@ -529,6 +529,7 @@ class V2FinanceApiTests(unittest.TestCase):
             db.commit()
             private_id = accounts[0].id
             allowed_id = accounts[1].id
+            second_allowed_id = accounts[2].id
 
         spouse = TestClient(self.app)
         try:
@@ -553,6 +554,19 @@ class V2FinanceApiTests(unittest.TestCase):
             )
             self.assertEqual(allowed.status_code, 200, allowed.text)
             self.assertEqual(allowed.json()["balance"], 10)
+            history = spouse.get(f"/api/v2/finance/accounts/{allowed_id}/history")
+            self.assertEqual(history.status_code, 200, history.text)
+            self.assertEqual(len(history.json()["items"]), 1)
+
+            second = spouse.post(
+                "/api/v2/finance/accounts/transfer",
+                json={"source_account_id": allowed_id, "destination_account_id": second_allowed_id,
+                      "amount": 5, "comment": "Проверка allow-list"},
+                headers={"x-csrf-token": csrf},
+            )
+            self.assertEqual(second.status_code, 200, second.text)
+            self.assertEqual(second.json()["source_balance"], 5)
+            self.assertEqual(second.json()["destination_balance"], 5)
         finally:
             spouse.close()
 
