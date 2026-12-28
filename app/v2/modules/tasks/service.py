@@ -8,6 +8,11 @@ from . import repository
 from .models import Task
 from .schemas import TaskBatchComplete, TaskBatchArchive, TaskBatchReschedule, TaskCreate, TaskUpdate
 
+def _include_private_tasks(user: User) -> bool:
+    """Only workspace owners may see their own private rows in a shared family."""
+    return bool(getattr(user, "workspace_is_owner", True))
+
+
 
 def list_family_tasks(db: Session, user: User, include_completed: bool = True,
                       include_archived: bool = False, due_from: datetime | None = None,
@@ -15,7 +20,7 @@ def list_family_tasks(db: Session, user: User, include_completed: bool = True,
                       due_state: str = "all", now: datetime | None = None, q: str = "") -> list[Task]:
     return repository.list_tasks(
         db, user.family_id, user.id, include_completed, include_archived, due_from, due_to,
-        assignee_id, due_state, now, q,
+        assignee_id, due_state, now, q, _include_private_tasks(user),
     )
 
 
@@ -47,13 +52,13 @@ def _validate_parent(db: Session, user: User, parent_task_id: int | None,
         return None
     if current_task_id == parent_task_id:
         raise ValueError("Задача не может быть родителем самой себя")
-    parent = repository.get_task(db, user.family_id, parent_task_id, user.id)
+    parent = repository.get_task(db, user.family_id, parent_task_id, user.id, _include_private_tasks(user))
     if parent is None:
         raise ValueError("Родительская задача не найдена в вашей семье")
     if parent.parent_task_id is not None:
         raise ValueError("Допустим только один уровень подзадач")
     if current_task_id is not None and repository.get_children(
-        db, user.family_id, current_task_id, user.id
+        db, user.family_id, current_task_id, user.id, _include_private_tasks(user)
     ):
         raise ValueError("Задачу с подзадачами нельзя переместить внутрь другой задачи")
     if parent.is_shared != shared:
@@ -82,6 +87,8 @@ def _validate_recurrence(parent_task_id: int | None, due_at: datetime | None,
 
 
 def create_task(db: Session, user: User, payload: TaskCreate) -> Task:
+    if not _include_private_tasks(user) and not payload.is_shared:
+        raise ValueError("В общем пространстве гостю можно создавать только общие задачи")
     if user.family_id is None and payload.is_shared:
         raise ValueError("В личном пространстве нельзя создавать общие задачи")
     _validate_recurrence(payload.parent_task_id, payload.due_at,
@@ -101,7 +108,7 @@ def create_task(db: Session, user: User, payload: TaskCreate) -> Task:
 
 
 def duplicate_task(db: Session, user: User, task_id: int) -> Task | None:
-    source = repository.get_task(db, user.family_id, task_id, user.id)
+    source = repository.get_task(db, user.family_id, task_id, user.id, _include_private_tasks(user))
     if source is None or not can_mutate_task(user, source):
         return None
     assigned = repository.get_assignee_ids(db, source.id)
@@ -116,7 +123,7 @@ def duplicate_task(db: Session, user: User, task_id: int) -> Task | None:
 def can_mutate_task(user: User, task: Task) -> bool:
     if task.created_by == user.id:
         return True
-    return bool(task.is_shared and user.is_admin)
+    return bool(task.is_shared and _include_private_tasks(user))
 
 
 def can_complete_task(user: User, task: Task) -> bool:
@@ -138,7 +145,7 @@ def _next_task_bundle(db: Session, task: Task) -> tuple[Task | None, list[Task]]
     # reset their completion state, and preserve their offset from the parent date.
     offset = following - task.due_at
     next_children = []
-    for child in repository.get_children(db, task.family_id, task.id, task.created_by):
+    for child in repository.get_children(db, task.family_id, task.id, task.created_by, True):
         if child.is_archived:
             continue
         child_due = child.due_at + offset if child.due_at is not None else None
@@ -156,6 +163,8 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
     if task is None or not can_mutate_task(user, task):
         return None
     values = payload.model_dump(exclude_unset=True)
+    if not _include_private_tasks(user) and values.get("is_shared") is False:
+        return None
     if "parent_task_id" in values:
         try:
             _validate_parent(db, user, values["parent_task_id"], values.get("is_shared", task.is_shared),
@@ -171,10 +180,10 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
         except ValueError:
             return None
         if task.parent_task_id is not None:
-            parent = repository.get_task(db, user.family_id, task.parent_task_id, user.id)
+            parent = repository.get_task(db, user.family_id, task.parent_task_id, user.id, _include_private_tasks(user))
             if parent is not None and parent.is_shared != values["is_shared"]:
                 return None
-        children = repository.get_children(db, user.family_id, task.id, user.id)
+        children = repository.get_children(db, user.family_id, task.id, user.id, _include_private_tasks(user))
         if any(child.is_shared != values["is_shared"] for child in children):
             return None
     interval = values.get("repeat_interval", task.repeat_interval)
@@ -237,7 +246,7 @@ def update_task(db: Session, user: User, task_id: int, payload: TaskUpdate) -> T
 
 
 def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int | None:
-    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids, user.id)
+    tasks = repository.get_tasks_by_ids(db, user.family_id, payload.task_ids, user.id, _include_private_tasks(user))
     if len(tasks) != len(payload.task_ids) or any(not can_complete_task(user, task) for task in tasks):
         return None
     now = datetime.utcnow()
@@ -265,7 +274,7 @@ def complete_batch(db: Session, user: User, payload: TaskBatchComplete) -> int |
     for original, following, children in new_bundles:
         repository.replace_assignees(db, following.id, repository.get_assignee_ids(db, original.id))
         original_children = [
-            child for child in repository.get_children(db, user.family_id, original.id, user.id)
+            child for child in repository.get_children(db, user.family_id, original.id, user.id, _include_private_tasks(user))
             if not child.is_archived
         ]
         for original_child, next_child in zip(original_children, children):
@@ -325,7 +334,7 @@ def get_task_series(db: Session, user: User, task_id: int) -> list[dict] | None:
     if task is None or not (task.is_shared or task.created_by == user.id):
         return None
     root_id = task.recurrence_root_id or task.id
-    series = repository.list_series(db, user.family_id, root_id, user.id)
+    series = repository.list_series(db, user.family_id, root_id, user.id, _include_private_tasks(user))
     return serialize_tasks(series, db)
 
 
@@ -341,7 +350,7 @@ def archive_open_series(db: Session, user: User, task_id: int) -> int | None:
     for item in open_tasks:
         if item.parent_task_id is None:
             children_to_archive.extend(
-                child for child in repository.get_children(db, user.family_id, item.id, user.id)
+                child for child in repository.get_children(db, user.family_id, item.id, user.id, _include_private_tasks(user))
                 if not child.is_archived
             )
         item.is_archived = True
