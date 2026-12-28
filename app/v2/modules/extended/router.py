@@ -588,7 +588,8 @@ def build_extended_router(session_dependency):
                 transaction = finance_service.create_transaction(
                     db, user,
                     FinanceTransactionCreate(entry_type="expense", category="Автомобиль",
-                        amount=payload.amount, comment=payload.title, occurred_on=payload.event_date),
+                        amount=payload.amount, comment=payload.title, occurred_on=payload.event_date,
+                        is_shared=vehicle.is_shared),
                     request.app.state.settings.timezone_name,
                 )
             except ValueError as exc:
@@ -799,6 +800,8 @@ def build_extended_router(session_dependency):
 
     @router.post("/api/v2/family/status")
     def set_status(payload: StatusPayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(home_user), db: Session = Depends(session_dependency)):
+        if user.family_id is None:
+            raise HTTPException(status_code=409, detail="Статусы доступны только участникам семьи")
         _family(user)
         now = datetime.utcnow()
         item = FamilyStatus(family_id=user.family_id, user_id=user.id, status=payload.status, note=payload.note.strip(), created_at=now, expires_at=now + timedelta(hours=payload.duration_hours))
@@ -809,6 +812,8 @@ def build_extended_router(session_dependency):
 
     @router.get("/api/v2/family/status")
     def get_statuses(user: User = Depends(home_user), db: Session = Depends(session_dependency)):
+        if user.family_id is None:
+            raise HTTPException(status_code=409, detail="Статусы доступны только участникам семьи")
         _family(user)
         now = datetime.utcnow()
         rows = db.scalars(select(FamilyStatus).where(FamilyStatus.family_id == user.family_id, FamilyStatus.expires_at > now).order_by(FamilyStatus.created_at.desc())).all()
