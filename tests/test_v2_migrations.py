@@ -29,7 +29,7 @@ class V2MigrationTests(unittest.TestCase):
             self.assertTrue({
                 "families", "users", "auth_sessions", "login_attempts",
                 "tasks", "calendar_events", "shopping_items_v2", "shopping_stores_v2", "recipes_v2",
-                "weekly_meal_plans_v2", "dated_meal_plans_v2", "finance_categories_v2",
+                "weekly_meal_plans_v2", "dated_meal_plans_v2", "recipe_categories_v2", "finance_categories_v2",
                 "finance_periods_v2", "finance_transactions_v2", "finance_accounts_v2",
                 "finance_mandatory_payments_v2", "finance_income_schedules_v2", "finance_account_entries_v2",
                 "finance_mandatory_payment_runs_v2", "finance_account_transfers_v2",
@@ -84,6 +84,17 @@ class V2MigrationTests(unittest.TestCase):
                 column["name"] for column in inspect(engine).get_columns("shopping_stores_v2")
             }
             self.assertTrue({"family_id", "owner_id", "name"} <= store_columns)
+            category_columns = {
+                column["name"] for column in inspect(engine).get_columns("recipe_categories_v2")
+            }
+            self.assertTrue({"id", "family_id", "owner_id", "name", "created_at"} <= category_columns)
+            category_indexes = {
+                index["name"] for index in inspect(engine).get_indexes("recipe_categories_v2")
+            }
+            self.assertTrue({
+                "ix_recipe_categories_v2_family_id", "ix_recipe_categories_v2_owner_id",
+                "uq_recipe_categories_v2_family_name", "uq_recipe_categories_v2_personal_name",
+            } <= category_indexes)
             recipe_columns = {
                 column["name"] for column in inspect(engine).get_columns("recipes_v2")
             }
