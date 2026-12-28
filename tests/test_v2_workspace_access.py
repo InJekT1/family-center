@@ -769,5 +769,56 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             guest.close()
 
 
+    def test_birthdays_routes_enforce_home_workspace_permission(self):
+        headers = {"x-csrf-token": self.csrf}
+        created = self.client.post("/api/v2/birthdays", headers=headers, json={
+            "person_name": "Общий день рождения", "birth_date": "1990-04-15",
+            "gift_ideas": "Книги", "is_shared": True,
+        })
+        self.assertEqual(created.status_code, 201, created.text)
+
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest",
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            guest_csrf = self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            denied_read = guest.get("/api/v2/birthdays", headers=selected)
+            denied_write = guest.post("/api/v2/birthdays", headers={
+                **selected, "x-csrf-token": guest_csrf,
+            }, json={
+                "person_name": "Неавторизованная запись", "birth_date": "2000-01-01",
+            })
+            self.assertEqual(denied_read.status_code, 403, denied_read.text)
+            self.assertEqual(denied_write.status_code, 403, denied_write.text)
+
+            updated = self.client.patch("/api/v2/workspaces/access/102", headers=headers, json={
+                "can_shopping": False, "can_recipes": False, "can_finance": False,
+                "can_tasks": False, "can_auto": False, "can_home": True,
+                "can_health": False, "can_chat": False,
+            })
+            self.assertEqual(updated.status_code, 200, updated.text)
+
+            allowed = guest.get("/api/v2/birthdays", headers=selected)
+            self.assertEqual(allowed.status_code, 200, allowed.text)
+            self.assertEqual(
+                [item["person_name"] for item in allowed.json()["items"]],
+                ["Общий день рождения"],
+            )
+            created_by_guest = guest.post("/api/v2/birthdays", headers={
+                **selected, "x-csrf-token": guest_csrf,
+            }, json={
+                "person_name": "Запись гостя", "birth_date": "2001-02-03",
+                "is_shared": True,
+            })
+            self.assertEqual(created_by_guest.status_code, 201, created_by_guest.text)
+        finally:
+            guest.close()
+
+
+
 if __name__ == "__main__":
     unittest.main()

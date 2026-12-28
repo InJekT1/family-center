@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from ..identity.auth import require_csrf
-from ..identity.dependencies import build_current_user_dependency
+from ...core.workspaces import require_workspace_user
 from ..identity.models import User
 from . import service
 from .schemas import BirthdayCreate, BirthdayUpdate
@@ -12,7 +12,7 @@ from .schemas import BirthdayCreate, BirthdayUpdate
 
 def build_birthdays_router(session_dependency):
     router = APIRouter(prefix="/api/v2/birthdays", tags=["birthdays"])
-    current_user = build_current_user_dependency(session_dependency)
+    current_user = require_workspace_user("home", session_dependency)
 
     @router.get("")
     def get_birthdays(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
