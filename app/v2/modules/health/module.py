@@ -317,6 +317,8 @@ def build_health_router(session_dependency):
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
+        if user.family_id is None and payload.is_shared:
+            raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие измерения")
         if item.owner_id != user.id and (not user.is_admin or not item.is_shared):
             raise HTTPException(status_code=403, detail="Изменить измерение может его автор или администратор общей записи")
         item.member_name = payload.member_name
