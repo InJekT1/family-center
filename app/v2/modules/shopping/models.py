@@ -38,7 +38,6 @@ class ShoppingReceipt(Base):
     __tablename__ = "shopping_receipts_v2"
     __table_args__ = (
         Index("ix_shopping_receipts_v2_family_purchased", "family_id", "purchased_at"),
-        Index("ix_shopping_receipts_v2_paid_by_user_id", "paid_by_user_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
