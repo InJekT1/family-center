@@ -20,6 +20,10 @@ class ShoppingItem(Base):
     created_by: Mapped[int] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     quantity: Mapped[str] = mapped_column(String(60), nullable=False, default="")
     store_name: Mapped[str] = mapped_column(String(100), nullable=False, default="")
@@ -44,6 +48,10 @@ class ShoppingReceipt(Base):
     family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     paid_by_user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     store_name: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     total: Mapped[float] = mapped_column(Float, nullable=False)
     finance_transaction_id: Mapped[int | None] = mapped_column(
@@ -78,6 +86,10 @@ class ShoppingStore(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
