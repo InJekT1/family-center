@@ -338,7 +338,11 @@ def build_home_router(session_dependency):
                   user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if user.family_id is None and not _is_workspace_guest(user) and payload.is_shared:
             raise HTTPException(status_code=422, detail="В личном пространстве нельзя создавать общие записи")
-        item = HomeItem(family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user), **payload.model_dump())
+        values = payload.model_dump()
+        if _is_workspace_guest(user):
+            values["is_shared"] = True
+        item = HomeItem(family_id=user.family_id, owner_id=user.id,
+                        workspace_owner_id=workspace_owner_id(user), **values)
         return _save(db, item, user)
 
     @router.patch("/{item_id}")
