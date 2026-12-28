@@ -8,7 +8,8 @@ from .models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer,
 from .schemas import FinanceAccountTransferCreate
 from .constants import SHOPPING_FUND_NAMES
 from .period_rules import month_day as _month_day
-from .service import get_or_create_current_period, get_or_create_user_period, _account_scope, _account_visibility_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope
+from .common import get_or_create_current_period, get_or_create_user_period, _account_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope
+from .account_access import account_visibility_scope as _account_visibility_scope
 
 
 def list_accounts(db: Session, user: User):
