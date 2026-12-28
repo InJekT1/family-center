@@ -193,7 +193,7 @@
           ["current_mileage","oil_interval","last_oil_mileage","tank_volume","avg_consumption","fuel_price","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(key=>values[key]=Number(values[key]||0));
           values.work_days_per_month=calc.days;values.commute_one_way_km=calc.commute;values.weekend_km_per_month=calc.weekend;
           values.avg_consumption=calc.consumption;values.fuel_price=calc.price;values.is_shared=Boolean(form.elements.is_shared?.checked);
-          await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
+          await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
           await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:"Бензин",amount:Number(calc.total.toFixed(2))})});
           await loadAll();note("Параметры сохранены, фонд «Бензин» пополнен на "+money(calc.total)+".");
         }catch(error){note(error.message);}
@@ -291,7 +291,7 @@
       });
       maintenanceEditor.append(editor);nameField.querySelector("input").focus();
     };
-    if(addRule&&!addRule.dataset.bound){addRule.addEventListener("click",()=>openMaintenanceEditor(null));addRule.dataset.bound="true";}
+    if(addRule)addRule.onclick=()=>openMaintenanceEditor(null);
     if(maintenanceList){
       empty(maintenanceList,"Загружаем регламент ТО…");
       ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance").then(result=>{
