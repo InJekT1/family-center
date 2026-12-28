@@ -407,9 +407,8 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
         result["period"] = None
         return result
     rows = list_transactions(db, user, period_id)
-    visible = [row for row in rows if not row.is_personal or (
-        not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
-    )]
+    # The source query already enforces is_shared/private visibility.
+    visible = rows
     members = {
         member.id: member.display_name
         for member in db.query(User).filter(User.family_id == user.family_id).all()
@@ -457,9 +456,7 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
                 row for row in list_transactions(db, user)
                 if previous_start <= row.occurred_at.date() < period.start_date
             ]
-        previous_visible = [row for row in previous_rows if not row.is_personal or (
-            not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
-        )]
+        previous_visible = previous_rows
         previous = {"shared": {"income": 0.0, "expense": 0.0},
                     "personal": {"income": 0.0, "expense": 0.0}}
         for row in previous_visible:
@@ -1136,12 +1133,11 @@ def monthly_trend(db: Session, user: User, months: int = 12,
     next_index = current_month.year * 12 + current_month.month
     next_year, next_month_zero = divmod(next_index, 12)
     after_last = date(next_year, next_month_zero + 1, 1)
-    rows = db.query(FinanceTransaction).filter(
-        FinanceTransaction.family_id == user.family_id,
-        FinanceTransaction.is_archived.is_(False),
-        FinanceTransaction.occurred_at >= datetime.combine(first_month, datetime.min.time()),
-        FinanceTransaction.occurred_at < datetime.combine(after_last, datetime.min.time()),
-    ).order_by(FinanceTransaction.occurred_at.asc(), FinanceTransaction.id.asc()).all()
+    rows = [
+        row for row in list_transactions(db, user)
+        if datetime.combine(first_month, datetime.min.time()) <= row.occurred_at
+        < datetime.combine(after_last, datetime.min.time())
+    ]
     visible = [row for row in rows if not row.is_personal or (
         not getattr(user, "workspace_is_guest", False) and row.user_id == user.id
     )]
