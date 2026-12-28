@@ -3,7 +3,8 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
-MEAL_TYPES = {"breakfast", "lunch", "dinner"}\nDATED_MEAL_TYPES = MEAL_TYPES | {"holiday"}
+MEAL_TYPES = {"breakfast", "lunch", "dinner"}
+DATED_MEAL_TYPES = MEAL_TYPES | {"holiday"}
 
 
 class WeeklyMealShoppingRequest(BaseModel):
