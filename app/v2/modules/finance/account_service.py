@@ -1,4 +1,5 @@
 from .service import *
+from .constants import SHOPPING_FUND_NAMES
 from .service import _account_scope, _account_visibility_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope, _month_day
 
 def list_accounts(db: Session, user: User):
@@ -14,8 +15,6 @@ def list_accounts(db: Session, user: User):
         scope, visibility, FinanceAccount.is_active.is_(True)
     ).order_by(FinanceAccount.id).all()
 
-
-SHOPPING_FUND_NAMES = ("Продукты", "Дом и быт")
 
 
 def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
