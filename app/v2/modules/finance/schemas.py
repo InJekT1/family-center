@@ -36,6 +36,8 @@ class FinanceTransactionCreate(BaseModel):
             raise ValueError("Укажите категорию")
         if self.is_salary_contribution and (self.entry_type != "income" or self.is_personal):
             raise ValueError("Личным расходам и не-доходам нельзя назначить вклад в семейный бюджет")
+        if self.is_salary_contribution:
+            self.is_shared = True
         return self
 
 
