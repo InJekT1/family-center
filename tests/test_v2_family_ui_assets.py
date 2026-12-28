@@ -46,6 +46,30 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('fc-workspace-switch', styles)
         self.assertIn('max-width: 520px', styles)
 
+    def test_guest_workspace_permissions_hide_inaccessible_sections_and_refresh_acl(self):
+        root = Path(__file__).resolve().parents[1]
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        today = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        settings = (root / "static/v2/settings.js").read_text(encoding="utf-8")
+        extended = (root / "static/v2/extended.js").read_text(encoding="utf-8")
+        for selector in ("tasks-card", "calendar-card", "birthdays-card", "finance-card",
+                         "shopping-workspace", "health-card", "medication-card",
+                         "storage-card", "vehicle-card", "family-chat-card",
+                         "workspace-access-details"):
+            self.assertIn(f'setNodeAccess("{selector}"', today)
+        self.assertIn('setNodeAccess("shopping-recipes-archive", canRecipes)', today)
+        self.assertIn('setNodeAccess("shopping-history-archive", canShopping)', today)
+        self.assertIn('panel.dataset.workspaceAccessHidden !== "true"', today)
+        self.assertIn('targetButton?.hidden', today)
+        self.assertIn('document.addEventListener("visibilitychange"', today)
+        self.assertIn('fc-workspace-access-changed', today)
+        self.assertIn('document.dispatchEvent(new Event("fc-workspace-access-changed"))', settings)
+        self.assertIn('deniedBySelectedWorkspace', settings)
+        self.assertIn('statusCard.dataset.workspaceAccessHidden', extended)
+        self.assertIn('id="calendar-card"', template)
+        self.assertIn('id="shopping-tabs"', template)
+        self.assertIn('id="dated-meals-archive"', template)
+
     def test_admin_can_copy_invitation_code_and_rotate_it(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
