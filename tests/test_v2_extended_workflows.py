@@ -308,6 +308,73 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(owner_delete.status_code, 204, owner_delete.text)
         self.assertEqual(self.member.get("/api/v2/finance/summary").json()["expense"], 0)
 
+    def test_workspace_owner_can_manage_guest_vehicle_maintenance_rules(self):
+        from app.v2.modules.family.models import WorkspaceAccess
+        with Session(self.engine) as db:
+            owner = db.query(User).filter(User.username == "extended-member").one()
+            guest = db.query(User).filter(User.username == "extended-outsider").one()
+            owner_id, guest_id = owner.id, guest.id
+            db.add(WorkspaceAccess(
+                owner_id=owner_id, member_id=guest_id, invited_by=owner_id,
+                can_auto=True, is_active=True,
+            ))
+            db.commit()
+
+        car = self.member.post("/api/v2/vehicles", json={
+            "name": "Maintenance workspace car", "make_model": "Model",
+            "current_mileage": 1000, "oil_interval": 10000, "last_oil_mileage": 0,
+        }, headers=self._headers(self.member))
+        self.assertEqual(car.status_code, 201, car.text)
+        vehicle_id = car.json()["id"]
+        selected = {
+            **self._headers(self.outsider), "X-Workspace-Owner-ID": str(owner_id),
+        }
+        guest_rule = self.outsider.post(
+            f"/api/v2/vehicles/{vehicle_id}/maintenance",
+            json={"item_name": "Guest service", "interval_km": 10000,
+                  "last_service_mileage": 1000},
+            headers=selected,
+        )
+        self.assertEqual(guest_rule.status_code, 201, guest_rule.text)
+
+        owner_rule = self.member.post(
+            f"/api/v2/vehicles/{vehicle_id}/maintenance",
+            json={"item_name": "Owner service", "interval_months": 12},
+            headers=self._headers(self.member),
+        )
+        self.assertEqual(owner_rule.status_code, 201, owner_rule.text)
+
+        listed = self.member.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").json()["items"]
+        guest_entry = next(row for row in listed if row["id"] == guest_rule.json()["id"])
+        self.assertTrue(guest_entry["can_edit"])
+
+        guest_cannot_delete_owner_rule = self.outsider.delete(
+            f"/api/v2/vehicles/{vehicle_id}/maintenance/{owner_rule.json()['id']}",
+            headers=selected,
+        )
+        self.assertEqual(guest_cannot_delete_owner_rule.status_code, 403)
+
+        updated = self.member.patch(
+            f"/api/v2/vehicles/{vehicle_id}/maintenance/{guest_rule.json()['id']}",
+            json={"item_name": "Guest service updated", "interval_km": 12000,
+                  "last_service_mileage": 1000},
+            headers=self._headers(self.member),
+        )
+        self.assertEqual(updated.status_code, 200, updated.text)
+
+        completed = self.member.post(
+            f"/api/v2/vehicles/{vehicle_id}/maintenance/{guest_rule.json()['id']}/complete",
+            json={"serviced_on": date.today().isoformat(), "mileage": 1100},
+            headers=self._headers(self.member),
+        )
+        self.assertEqual(completed.status_code, 200, completed.text)
+
+        removed = self.member.delete(
+            f"/api/v2/vehicles/{vehicle_id}/maintenance/{guest_rule.json()['id']}",
+            headers=self._headers(self.member),
+        )
+        self.assertEqual(removed.status_code, 204)
+
     def test_vehicle_log_and_vehicle_deletion_are_scoped_and_clean_up_history(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Temporary", "make_model": "Model", "current_mileage": 1000,
