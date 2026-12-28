@@ -136,14 +136,20 @@ class V2TaskCalendarApiTests(unittest.TestCase):
         with Session(self.engine) as db:
             db.add_all([
                 CalendarEvent(family_id=None, workspace_owner_id=3, created_by=4,
-                              title="Общее событие гостя", starts_at=datetime(2027, 1, 15, 10)),
+                              title="Общее событие гостя", starts_at=datetime(2027, 1, 15, 10), is_shared=True),
+                CalendarEvent(family_id=None, workspace_owner_id=3, created_by=3,
+                              title="Личное событие владельца", starts_at=datetime(2027, 1, 15, 9), is_shared=False),
                 CalendarEvent(family_id=None, workspace_owner_id=4, created_by=4,
                               title="Чужое событие", starts_at=datetime(2027, 1, 15, 11)),
             ])
             db.commit()
             owner_rows = calendar_repository.list_events(db, None, owner_id=3)
-            self.assertEqual([row.title for row in owner_rows], ["Общее событие гостя"])
-            event = owner_rows[0]
+            self.assertEqual({row.title for row in owner_rows}, {
+                "Общее событие гостя", "Личное событие владельца",
+            })
+            shared_rows = calendar_repository.list_events(db, None, owner_id=3, include_private=False)
+            self.assertEqual([row.title for row in shared_rows], ["Общее событие гостя"])
+            event = next(row for row in owner_rows if row.title == "Общее событие гостя")
             self.assertIsNotNone(calendar_repository.get_event(db, None, event.id, 3))
             self.assertIsNone(calendar_repository.get_event(db, None, event.id, 4))
 
