@@ -15,7 +15,7 @@ from .schemas import DATED_MEAL_TYPES, MEAL_TYPES, MealSlotUpdate
 def _meal_scope_clause(model, user: User):
     personal = and_(model.family_id.is_(None), model.user_id == user.id)
     if user.family_id is not None:
-        if getattr(user, "workspace_is_owner", True):
+        if not getattr(user, "workspace_is_guest", False):
             return or_(model.family_id == user.family_id, personal)
         return model.family_id == user.family_id
     return personal
