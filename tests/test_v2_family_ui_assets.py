@@ -16,6 +16,9 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('"/api/v2/workspaces/access"', settings)
         self.assertIn('"/api/v2/workspaces/access/" + member.member_id', settings)
         self.assertIn("Отозвать доступ", settings)
+        self.assertIn("Доступ отозван. Сохранение прав повторно откроет доступ этому участнику.", settings)
+        self.assertIn('member.is_active ? "Сохранить права" : "Сохранить и восстановить доступ"', settings)
+        self.assertIn("revoke.hidden = !member.is_active", settings)
 
     def test_shopping_wake_lock_and_modal_dismissal_are_explicit(self):
         from pathlib import Path
