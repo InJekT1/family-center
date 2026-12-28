@@ -1,3 +1,4 @@
+from ...core.workspaces import require_workspace_user
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
@@ -10,7 +11,7 @@ from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurcha
 
 def build_shopping_router(session_dependency):
     router = APIRouter(prefix="/api/v2/shopping/items", tags=["shopping"])
-    current_user = build_current_user_dependency(session_dependency)
+    current_user = require_workspace_user("shopping", session_dependency)
 
     @router.post("/checkout", status_code=status.HTTP_201_CREATED)
     def checkout_items(
