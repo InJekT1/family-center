@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from app.v2.core.workspaces import WorkspaceContext, require_module_access
+from app.v2.core.workspaces import WorkspaceContext, has_workspace_permission, require_module_access
 from app.v2.modules.family.models import WorkspaceAccess
 
 
