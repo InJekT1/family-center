@@ -26,6 +26,15 @@ def upgrade():
 
 
 def downgrade():
+    connection = op.get_bind()
+    authored_count = connection.execute(sa.text(
+        "SELECT COUNT(*) FROM finance_categories_v2 WHERE created_by IS NOT NULL"
+    )).scalar_one()
+    if authored_count:
+        raise RuntimeError(
+            "Cannot downgrade finance category authorship without exporting or preserving creator IDs"
+        )
+
     with op.batch_alter_table("finance_categories_v2") as batch_op:
         batch_op.drop_index("ix_finance_categories_v2_created_by")
         batch_op.drop_constraint(
