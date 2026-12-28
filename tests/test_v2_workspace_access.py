@@ -318,6 +318,12 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             self.assertEqual(revoked.status_code, 204, revoked.text)
             guest_after_revoke = guest.get("/api/v2/chat/rooms", headers=selected)
             self.assertEqual(guest_after_revoke.status_code, 404, guest_after_revoke.text)
+            # Health data must be revoked immediately too, even when the guest
+            # retains a previously authenticated session and workspace ID.
+            health_after_revoke = guest.get(
+                "/api/v2/health/medication-courses", headers=selected,
+            )
+            self.assertEqual(health_after_revoke.status_code, 404, health_after_revoke.text)
             owner_after_revoke = self.client.get("/api/v2/chat/rooms")
             self.assertIn(room.json()["id"], {
                 row["id"] for row in owner_after_revoke.json()["items"]
