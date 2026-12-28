@@ -9,7 +9,7 @@ from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Te
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ...core.database import Base
-from ...core.workspaces import has_workspace_permission, require_workspace_user, workspace_owner_id
+from ...core.workspaces import has_workspace_permission, personal_workspace_scope, require_workspace_user, workspace_owner_id
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
@@ -181,9 +181,12 @@ class MedicationDose(Base):
 
 
 def _medication_course_scope(user):
+    personal = personal_workspace_scope(
+        MedicationCourse, user,
+        shared_only=bool(getattr(user, "workspace_is_guest", False)),
+    )
     if user.family_id is None:
-        return (MedicationCourse.family_id.is_(None) &
-                (MedicationCourse.owner_id == user.id))
+        return personal
     if getattr(user, "workspace_is_guest", False):
         return (MedicationCourse.family_id == user.family_id) & MedicationCourse.is_shared.is_(True)
     return (MedicationCourse.family_id == user.family_id) & (
@@ -202,6 +205,7 @@ def _can_manage_owned_workspace_record(user, record):
 class VehiclePayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=120)
+    is_shared: bool = False
     make_model: str = Field(default="", max_length=160)
     plate: str = Field(default="", max_length=24)
     current_mileage: int = Field(ge=0, le=2_000_000)
@@ -244,6 +248,7 @@ class RoomPayload(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     room_type: str = Field(default="family", pattern="^(family|group|direct)$")
     member_ids: list[int] = Field(default_factory=list, max_length=50)
+    is_shared: bool = False
 
 
 class MessagePayload(BaseModel):
@@ -319,15 +324,24 @@ class DosePayload(BaseModel):
 
 
 def _family(user):
-    if not user.family_id:
-        raise HTTPException(status_code=409, detail="Сначала создайте семью или присоединитесь к ней")
+    if user.family_id is None and not getattr(user, "workspace_owner_id", None):
+        raise HTTPException(status_code=409, detail="Личное пространство не определено")
 
 
 def _room_access(db, user, room_id):
-    room = db.scalar(select(ChatRoomV2).where(ChatRoomV2.id == room_id, ChatRoomV2.family_id == user.family_id))
+    personal = personal_workspace_scope(
+        ChatRoomV2, user,
+        shared_only=bool(getattr(user, "workspace_is_guest", False)),
+    )
+    scope = personal if user.family_id is None else (
+        (ChatRoomV2.family_id == user.family_id) | personal
+    )
+    room = db.scalar(select(ChatRoomV2).where(ChatRoomV2.id == room_id, scope))
     if room is None:
         raise HTTPException(status_code=404, detail="Чат не найден")
     member_ids = set(json.loads(room.member_ids_json or "[]"))
+    if getattr(user, "workspace_is_guest", False) and not room.is_shared:
+        raise HTTPException(status_code=404, detail="Чат не найден")
     if room.room_type in {"direct", "group"} and member_ids and user.id not in member_ids:
         raise HTTPException(status_code=403, detail="Нет доступа к этому чату")
     return room
@@ -356,18 +370,18 @@ def build_extended_router(session_dependency):
         return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes, "is_budgeted": item.is_budgeted}
 
     def _vehicle_scope(model, user):
-        scope = [model.family_id == user.family_id]
-        if user.family_id is None:
-            scope.append(model.owner_id == user.id)
-        return scope
-
-    def _get_vehicle(db, family_id, vehicle_id, owner_id=None):
-        query = select(VehicleProfile).where(
-            VehicleProfile.id == vehicle_id, VehicleProfile.family_id == family_id
+        personal = personal_workspace_scope(
+            model, user,
+            shared_only=bool(getattr(user, "workspace_is_guest", False)),
         )
-        if family_id is None:
-            query = query.where(VehicleProfile.owner_id == owner_id)
-        return db.scalar(query)
+        if user.family_id is None:
+            return [personal]
+        return [(model.family_id == user.family_id) | personal]
+
+    def _get_vehicle(db, user, vehicle_id):
+        return db.scalar(select(VehicleProfile).where(
+            VehicleProfile.id == vehicle_id, *_vehicle_scope(VehicleProfile, user)
+        ))
 
     @router.get("/api/v2/vehicles")
     def list_vehicles(user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
@@ -386,7 +400,7 @@ def build_extended_router(session_dependency):
 
     @router.put("/api/v2/vehicles/{vehicle_id}")
     def update_vehicle(vehicle_id: int, payload: VehiclePayload, _csrf: Annotated[None, Depends(require_csrf)], user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
-        item = _get_vehicle(db, user.family_id, vehicle_id, user.id)
+        item = _get_vehicle(db, user, vehicle_id)
         if item is None:
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         if not _can_manage_owned_workspace_record(user, item):
