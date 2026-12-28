@@ -1112,6 +1112,9 @@
       if (selectedWorkspaceOwnerId) window.localStorage.setItem("fc-v2-workspace-owner", String(selectedWorkspaceOwnerId));
       else window.localStorage.removeItem("fc-v2-workspace-owner");
     } catch (_) {}
+    // Apply cached ACL immediately so forbidden navigation and open panels
+    // disappear in the same interaction, before the dashboard refresh awaits.
+    applyWorkspacePermissions();
     try {
       await showDashboard();
       document.getElementById("dashboard-note").textContent = selectedWorkspaceOwnerId
