@@ -140,6 +140,13 @@ class V2AuthApiTests(unittest.TestCase):
             session = db.get(AuthSession, session_id)
             self.assertGreater(session.expires_at, datetime.utcnow() + timedelta(days=29))
 
+    def test_csrf_cookie_lifetime_supports_long_lived_sessions(self):
+        response = self.client.get("/api/v2/auth/csrf")
+        self.assertEqual(response.status_code, 200)
+        cookie = response.headers.get("set-cookie", "")
+        self.assertIn("fc_v2_csrf=", cookie)
+        self.assertIn("Max-Age=7776000", cookie)
+
     def test_default_session_lifetime_is_thirty_days(self):
         self.assertEqual(Settings().session_ttl_seconds, 60 * 60 * 24 * 30)
 
