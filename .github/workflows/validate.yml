@@ -175,6 +175,11 @@ jobs:
           SESSION_SECRET: ci-only-session-secret
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_legacy_domain_inventory -v
+      - name: Run read-only identity migration dry-run tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_identity_migration_dry_run -v
 
       - name: Run v2 migration tests
         env:

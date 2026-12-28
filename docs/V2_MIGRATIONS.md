@@ -40,3 +40,26 @@ The test suite verifies upgrade and downgrade against a temporary SQLite databas
 - Do not use `Base.metadata.create_all` as a production migration mechanism.
 
 The v2 application remains isolated from legacy `app/main.py`; no deployment or production schema changes are part of this branch work.
+
+
+## Identity and family migration preflight
+
+`scripts/identity_migration_dry_run.py` audits the legacy `users` and `families`
+tables in read-only mode before any account import. It checks required V2 columns,
+case-normalized username collisions, V2 username/display-name limits, password
+hash compatibility, family references, administrator coverage, invite-code
+collisions, and salary-day bounds. Its report contains aggregate counts and
+numeric source IDs for exceptions only; it never exports names, usernames,
+password hashes, or invite codes.
+
+Run it against a disposable copy first:
+
+```bash
+python scripts/identity_migration_dry_run.py /path/to/family.db --json identity-report.json
+```
+
+Exit code 2 means the identity/family import is blocked. A clean report is only
+a prerequisite check: it does not import users, preserve credentials by itself,
+or certify any other domain. V2 currently verifies bcrypt and PBKDF2-SHA256
+password hashes; unsupported legacy hash formats must be explicitly resolved
+before users are moved.
