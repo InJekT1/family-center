@@ -612,6 +612,7 @@ def build_extended_router(session_dependency):
                         amount=payload.amount, comment=payload.title, occurred_on=payload.event_date,
                         is_shared=vehicle.is_shared),
                     request.app.state.settings.timezone_name,
+                    commit=False,
                 )
             except ValueError as exc:
                 db.rollback()
