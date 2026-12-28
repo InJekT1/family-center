@@ -88,7 +88,8 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         snapshot = self.owner.get("/api/v2/vehicle").json()
         self.assertEqual(snapshot["vehicle"]["current_mileage"], 51000)
         self.assertEqual(snapshot["logs"][0]["amount"], 12500.5)
-        self.assertEqual(self.outsider.get("/api/v2/vehicle").status_code, 409)
+        self.assertEqual(self.outsider.get("/api/v2/vehicle").status_code, 200)
+        self.assertIsNone(self.outsider.get("/api/v2/vehicle").json()["vehicle"])
 
     def test_multiple_vehicles_keep_profiles_and_logs_isolated(self):
         first = self.owner.put("/api/v2/vehicle", json={
@@ -118,7 +119,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual({item["id"] for item in listed}, {first_id, second_id})
         self.assertEqual([x["title"] for x in self.owner.get(f"/api/v2/vehicles/{first_id}/logs").json()["items"]], ["Service A"])
         self.assertEqual([x["title"] for x in self.owner.get(f"/api/v2/vehicles/{second_id}/logs").json()["items"]], ["Fuel B"])
-        self.assertEqual(self.outsider.get(f"/api/v2/vehicles/{first_id}/logs").status_code, 409)
+        self.assertEqual(self.outsider.get(f"/api/v2/vehicles/{first_id}/logs").status_code, 404)
         self.assertEqual(self.owner.get("/api/v2/vehicles/999999/logs").status_code, 404)
 
     def test_vehicle_log_history_supports_server_filters_and_pagination(self):
@@ -435,7 +436,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             "last_service_mileage": 10000,
         }, headers=self._headers(self.owner))
         self.assertEqual(second.status_code, 201, second.text)
-        self.assertEqual(self.outsider.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").status_code, 409)
+        self.assertEqual(self.outsider.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").status_code, 404)
         self.assertEqual(self.owner.get(f"/api/v2/vehicles/999999/maintenance").status_code, 404)
 
     def test_vehicle_maintenance_completion_resets_due_counters_and_records_service(self):
@@ -514,6 +515,32 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             "item_name": "АКБ", "interval_months": 60,
         }, headers=self._headers(self.member))
         self.assertEqual(denied.status_code, 403)
+
+
+    def test_standalone_user_can_manage_private_vehicle_profile_logs_and_maintenance(self):
+        headers = self._headers(self.outsider)
+        created = self.outsider.post("/api/v2/vehicles", json={
+            "name": "Личный автомобиль", "make_model": "Private model",
+            "current_mileage": 12000, "oil_interval": 10000, "last_oil_mileage": 10000,
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        vehicle_id = created.json()["id"]
+
+        log = self.outsider.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
+            "log_type": "fuel", "title": "Заправка", "mileage": 12000,
+            "amount": 2500, "event_date": date.today().isoformat(),
+        }, headers=headers)
+        self.assertEqual(log.status_code, 201, log.text)
+
+        rule = self.outsider.post(f"/api/v2/vehicles/{vehicle_id}/maintenance", json={
+            "item_name": "Замена масла", "interval_km": 10000,
+        }, headers=headers)
+        self.assertEqual(rule.status_code, 201, rule.text)
+
+        self.assertEqual(len(self.outsider.get("/api/v2/vehicles").json()["items"]), 1)
+        self.assertEqual(len(self.outsider.get(f"/api/v2/vehicles/{vehicle_id}/logs").json()["items"]), 1)
+        self.assertEqual(len(self.outsider.get(f"/api/v2/vehicles/{vehicle_id}/maintenance").json()["items"]), 1)
+        self.assertEqual(self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").status_code, 404)
 
 
 if __name__ == "__main__":
