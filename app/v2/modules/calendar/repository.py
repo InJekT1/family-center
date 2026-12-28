@@ -1,19 +1,34 @@
 from datetime import datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from .models import CalendarEvent
 
 
+def _workspace_scope(family_id: int | None, owner_id: int | None, include_private: bool):
+    personal = and_(
+        CalendarEvent.family_id.is_(None),
+        func.coalesce(CalendarEvent.workspace_owner_id, CalendarEvent.created_by) == owner_id,
+    )
+    if not include_private:
+        personal = and_(personal, CalendarEvent.is_shared.is_(True))
+    if family_id is None:
+        return personal
+    family = CalendarEvent.family_id == family_id
+    if not include_private:
+        family = and_(family, CalendarEvent.is_shared.is_(True))
+    else:
+        family = and_(family, or_(
+            CalendarEvent.is_shared.is_(True), CalendarEvent.created_by == owner_id
+        ))
+    return or_(family, personal)
+
+
 def list_events(db: Session, family_id: int | None, from_at: datetime | None = None,
                 to_at: datetime | None = None, owner_id: int | None = None,
                 include_private: bool = True) -> list[CalendarEvent]:
-    query = select(CalendarEvent).where(CalendarEvent.family_id == family_id)
-    if family_id is None:
-        query = query.where(func.coalesce(CalendarEvent.workspace_owner_id, CalendarEvent.created_by) == owner_id)
-        if not include_private:
-            query = query.where(CalendarEvent.is_shared.is_(True))
+    query = select(CalendarEvent).where(_workspace_scope(family_id, owner_id, include_private))
     if from_at:
         # Include events that began before the visible range but overlap it.
         query = query.where(or_(
@@ -28,27 +43,17 @@ def list_events(db: Session, family_id: int | None, from_at: datetime | None = N
 def get_event(db: Session, family_id: int | None, event_id: int,
               owner_id: int | None = None, include_private: bool = True) -> CalendarEvent | None:
     query = select(CalendarEvent).where(
-        CalendarEvent.id == event_id, CalendarEvent.family_id == family_id
+        CalendarEvent.id == event_id, _workspace_scope(family_id, owner_id, include_private)
     )
-    if family_id is None:
-        query = query.where(func.coalesce(CalendarEvent.workspace_owner_id, CalendarEvent.created_by) == owner_id)
-        if not include_private:
-            query = query.where(CalendarEvent.is_shared.is_(True))
     return db.scalar(query)
 
 
 def list_series(db: Session, family_id: int | None, root_id: int,
                 owner_id: int | None = None, include_private: bool = True) -> list[CalendarEvent]:
     query = select(CalendarEvent).where(
-        CalendarEvent.family_id == family_id,
         or_(CalendarEvent.id == root_id, CalendarEvent.recurrence_root_id == root_id),
+        _workspace_scope(family_id, owner_id, include_private),
     )
-    if family_id is None:
-        query = query.where(func.coalesce(CalendarEvent.workspace_owner_id, CalendarEvent.created_by) == owner_id)
-        if not include_private:
-            query = query.where(CalendarEvent.is_shared.is_(True))
-    elif not include_private:
-        query = query.where(CalendarEvent.is_shared.is_(True))
     return list(db.scalars(query.order_by(CalendarEvent.starts_at.asc(), CalendarEvent.id.asc())).all())
 
 
