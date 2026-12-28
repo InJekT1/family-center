@@ -34,7 +34,10 @@ def get_or_create_user_period(db: Session, user: User, today: date | None = None
     if user.family_id is not None:
         return get_or_create_current_period(db, user.family_id, today=today, timezone_name=timezone_name)
     today = today or datetime.now(ZoneInfo(timezone_name)).date()
-    start, end = period_bounds(today, 9)
+    close_day = getattr(user, "salary_day", None)
+    if not isinstance(close_day, int) or not 1 <= close_day <= 31:
+        close_day = 9
+    start, end = period_bounds(today, close_day)
     owner_id = workspace_owner_id(user)
     period = db.query(FinancePeriod).filter(
         FinancePeriod.family_id.is_(None),
