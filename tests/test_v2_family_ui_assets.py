@@ -80,10 +80,12 @@ class V2FamilyUiAssetTests(unittest.TestCase):
                           "shopping-receipt-dialog", "shopping-item-dialog",
                           "shopping-fund-topup-dialog", "shopping-checkout-dialog",
                           "weekly-ingredients-dialog"):
-            self.assertIn(f'setNodeAccess("{dialog_id}", canShopping)', today)
+            self.assertIn(f'"{dialog_id}"', today)
+        self.assertIn('].forEach(id => setNodeAccess(id, canShopping))', today)
         for dialog_id in ("recipe-detail-dialog", "recipe-categories-dialog",
                           "recipe-menu-choice-dialog", "recipe-menu-date-dialog"):
-            self.assertIn(f'setNodeAccess("{dialog_id}", canRecipes)', today)
+            self.assertIn(f'"{dialog_id}"', today)
+        self.assertIn('].forEach(id => setNodeAccess(id, canRecipes))', today)
 
     def test_admin_can_copy_invitation_code_and_rotate_it(self):
         root = Path(__file__).resolve().parents[1]
