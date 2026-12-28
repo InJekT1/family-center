@@ -293,13 +293,27 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         guest = self.client.__class__(self.app)
         try:
             guest_csrf = self._login(guest, "workspace-guest")
+            own_private = guest.post("/api/v2/finance/transactions", headers={"x-csrf-token": guest_csrf}, json={
+                "entry_type": "expense", "category": "Личное гостя", "amount": 55,
+                "is_personal": True,
+            })
+            self.assertEqual(own_private.status_code, 201, own_private.text)
             selected = {"X-Workspace-Owner-ID": "101"}
             summary = guest.get("/api/v2/finance/summary", headers=selected)
             self.assertEqual(summary.status_code, 200, summary.text)
             ids = {item["id"] for item in summary.json()["transactions"]}
             self.assertIn(shared.json()["id"], ids)
             self.assertNotIn(private.json()["id"], ids)
+            self.assertNotIn(own_private.json()["id"], ids)
             self.assertEqual(summary.json()["personal_expense"], 0)
+
+            private_create = guest.post("/api/v2/finance/transactions", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={
+                "entry_type": "expense", "category": "Личное в чужом пространстве",
+                "amount": 10, "is_personal": True,
+            })
+            self.assertEqual(private_create.status_code, 409, private_create.text)
 
             update = guest.patch(
                 f"/api/v2/finance/transactions/{private.json()['id']}",
