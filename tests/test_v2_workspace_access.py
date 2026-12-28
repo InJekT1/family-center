@@ -514,6 +514,54 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         self.assertEqual(saved_receipt["created_by"], 102)
         self.assertEqual(saved_receipt["created_by_name"], "Гость")
 
+    def test_home_and_health_shared_records_keep_guest_author_and_workspace_owner(self):
+        from sqlalchemy.orm import Session
+        from app.v2.modules.home.module import HomeItem
+        from app.v2.modules.health.module import HealthRecord
+
+        headers = {"x-csrf-token": self.csrf}
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_home": True, "can_health": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            guest_csrf = self._login(guest, "workspace-guest")
+            selected = {"X-Workspace-Owner-ID": "101"}
+            home = guest.post("/api/v2/home/items", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={"item_name": "Шкаф, добавленный гостем", "is_shared": True})
+            health = guest.post("/api/v2/health/records", headers={
+                "x-csrf-token": guest_csrf, **selected,
+            }, json={
+                "member_name": "Семья", "record_type": "note",
+                "title": "Запись здоровья от гостя", "is_shared": True,
+            })
+            self.assertEqual(home.status_code, 201, home.text)
+            self.assertEqual(health.status_code, 201, health.text)
+            home_id, health_id = home.json()["id"], health.json()["id"]
+        finally:
+            guest.close()
+
+        with Session(self.engine) as db:
+            home_row = db.get(HomeItem, home_id)
+            health_row = db.get(HealthRecord, health_id)
+            self.assertEqual(home_row.owner_id, 102)
+            self.assertEqual(home_row.workspace_owner_id, 101)
+            self.assertEqual(health_row.owner_id, 102)
+            self.assertEqual(health_row.workspace_owner_id, 101)
+
+        revoked = self.client.delete("/api/v2/workspaces/access/102", headers=headers)
+        self.assertEqual(revoked.status_code, 204, revoked.text)
+        home_rows = self.client.get("/api/v2/home/items").json()["items"]
+        health_rows = self.client.get("/api/v2/health/records").json()["items"]
+        saved_home = next(row for row in home_rows if row["id"] == home_id)
+        saved_health = next(row for row in health_rows if row["id"] == health_id)
+        self.assertFalse(saved_home["is_owner"])
+        self.assertFalse(saved_health["is_owner"])
+
+
     def test_dashboard_snapshot_only_includes_authorized_workspace_modules(self):
         from sqlalchemy.orm import Session
         from app.v2.modules.identity.models import User
