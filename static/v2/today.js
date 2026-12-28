@@ -938,6 +938,8 @@
     });
     workspaceSwitch.value = selectedWorkspaceOwnerId ? String(selectedWorkspaceOwnerId) : "";
     workspaceSwitch.hidden = options.length < 2;
+    const workspaceLabel = document.querySelector('label[for="workspace-switch"]');
+    if (workspaceLabel) workspaceLabel.hidden = options.length < 2;
     workspaceOptionsLoaded = true;
   };
   workspaceSwitch?.addEventListener("change", async () => {
