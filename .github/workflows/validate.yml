@@ -106,6 +106,12 @@ jobs:
           VOICE_UPLOAD_DIR: /tmp/family-center-voice
         run: python -m unittest tests.test_v2_extended_workflows tests.test_v2_extended_ui_assets -v
 
+      - name: Run v2 home inventory API tests
+        env:
+          SESSION_SECRET: ci-only-session-secret
+          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+        run: python -m unittest tests.test_v2_home_api -v
+
       - name: Run v2 route registry tests
         env:
           SESSION_SECRET: ci-only-session-secret
