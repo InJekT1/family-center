@@ -61,6 +61,36 @@ class V2SQLiteBackupTests(unittest.TestCase):
 
             self.assertEqual(destination.read_bytes(), b"do not overwrite")
 
+    def test_concurrent_backup_calls_cannot_claim_the_same_destination(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "family.db"
+            destination = root / "backup.db"
+            self._database(source, "concurrent-safe")
+            barrier = Barrier(2)
+
+            def attempt():
+                barrier.wait(timeout=5)
+                try:
+                    backup(source, destination)
+                    return "created"
+                except FileExistsError:
+                    return "refused"
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                outcomes = list(pool.map(lambda _: attempt(), range(2)))
+
+            self.assertCountEqual(outcomes, ["created", "refused"])
+            integrity_check(destination)
+            with sqlite3.connect(destination) as db:
+                self.assertEqual(
+                    db.execute("SELECT value FROM sample").fetchone()[0],
+                    "concurrent-safe",
+                )
+
     def test_backup_and_restore_reject_source_as_destination(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "family.db"
