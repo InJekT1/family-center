@@ -108,7 +108,9 @@ def build_workspace_router(session_dependency):
         ))
         if access is None:
             raise HTTPException(status_code=404, detail="Участник не найден")
-        db.delete(access)
+        # Revoke access without deleting the membership row. Historical records
+        # keep their author IDs, and a later invitation can reactivate this ACL.
+        access.is_active = False
         db.commit()
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
