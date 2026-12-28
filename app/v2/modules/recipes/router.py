@@ -1,4 +1,4 @@
-from ...core.workspaces import require_workspace_user
+from ...core.workspaces import has_workspace_permission, require_workspace_user
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
@@ -72,6 +72,8 @@ def build_recipes_router(session_dependency):
         user: User = Depends(current_user),
         db: Session = Depends(session_dependency),
     ):
+        if not has_workspace_permission(user, "shopping"):
+            raise HTTPException(status_code=403, detail="Для добавления ингредиентов нужны права на покупки")
         try:
             result = service.add_recipe_ingredients_to_shopping(db, user, recipe_id, payload)
         except ValueError as exc:
