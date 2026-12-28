@@ -64,17 +64,16 @@ def _validate_assignees(db: Session, user: User, is_shared: bool, user_ids: list
         return
     if not is_shared and any(user_id != user.id for user_id in user_ids):
         raise ValueError("Личную задачу можно назначить только себе")
-    if user.family_id is None:
-        if any(user_id != user.id for user_id in user_ids):
-            from ..family.models import WorkspaceAccess
-            owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
-            allowed = {owner_id}
-            allowed.update(db.scalars(select(WorkspaceAccess.member_id).where(
-                WorkspaceAccess.owner_id == owner_id,
-                WorkspaceAccess.is_active.is_(True),
-            )).all())
-            if not set(user_ids).issubset(allowed):
-                raise ValueError("Исполнители должны быть участниками этого пространства")
+    if getattr(user, "workspace_is_guest", False) or user.family_id is None:
+        from ..family.models import WorkspaceAccess
+        owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
+        allowed = {owner_id}
+        allowed.update(db.scalars(select(WorkspaceAccess.member_id).where(
+            WorkspaceAccess.owner_id == owner_id,
+            WorkspaceAccess.is_active.is_(True),
+        )).all())
+        if not set(user_ids).issubset(allowed):
+            raise ValueError("Исполнители должны быть участниками этого пространства")
         return
     members = repository.get_family_users(db, user.family_id)
     valid_ids = {member.id for member in members}
