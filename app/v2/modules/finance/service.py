@@ -152,9 +152,11 @@ def update_transaction(db: Session, user: User, transaction_id: int,
 
 
 def create_category(db: Session, user: User, payload: FinanceCategoryCreate):
-    if not user.family_id:
-        raise ValueError("Пользователь не состоит в семье")
-    item = FinanceCategory(family_id=user.family_id, entry_type=payload.entry_type, name=payload.name.strip())
+    item = FinanceCategory(
+        family_id=user.family_id,
+        workspace_owner_id=workspace_owner_id(user) if user.family_id is None else None,
+        entry_type=payload.entry_type, name=payload.name.strip(),
+    )
     db.add(item)
     try:
         db.commit()
@@ -165,9 +167,14 @@ def create_category(db: Session, user: User, payload: FinanceCategoryCreate):
     return item
 
 
-def list_categories(db: Session, family_id: int):
+def list_categories(db: Session, user: User):
+    personal_scope = personal_workspace_scope(FinanceCategory, user)
+    scope = (
+        personal_scope if user.family_id is None
+        else or_(FinanceCategory.family_id == user.family_id, personal_scope)
+    )
     return db.query(FinanceCategory).filter(
-        FinanceCategory.family_id == family_id, FinanceCategory.is_active.is_(True)
+        scope, FinanceCategory.is_active.is_(True)
     ).order_by(FinanceCategory.entry_type, FinanceCategory.name).all()
 
 
