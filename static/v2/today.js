@@ -39,6 +39,8 @@
   });
 
   let csrfToken = "";
+  let selectedWorkspaceOwnerId = null;
+  try { const savedOwner = Number(window.localStorage.getItem("fc-v2-workspace-owner")); if (Number.isInteger(savedOwner) && savedOwner > 0) selectedWorkspaceOwnerId = savedOwner; } catch (_) {}
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
   let activeSection = "today";
   // Read the persisted section before the first dashboard render; otherwise
@@ -162,10 +164,12 @@
     csrfToken = data.csrf_token;
   };
   const apiRequest = async (url, options = {}) => {
+    const workspaceHeader = selectedWorkspaceOwnerId
+      ? { "X-Workspace-Owner-ID": String(selectedWorkspaceOwnerId) } : {};
     const response = await fetch(url, {
       credentials: "same-origin",
       ...options,
-      headers: { ...(options.headers || {}), ...(options.method && options.method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}) }
+      headers: { ...workspaceHeader, ...(options.headers || {}), ...(options.method && options.method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}) }
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
@@ -914,9 +918,53 @@
   };
 
   let settingsController = null;
+  let workspaceOptionsLoaded = false;
+  const workspaceSwitch = document.getElementById("workspace-switch");
+  const loadWorkspaceOptions = async (force = false) => {
+    if (!workspaceSwitch || (workspaceOptionsLoaded && !force)) return;
+    const result = await apiRequest("/api/v2/workspaces");
+    const options = [{ owner_id: null, label: "Личное пространство" }, ...(result.available || [])];
+    const validOwners = new Set(options.map((item) => item.owner_id === null ? "" : String(item.owner_id)));
+    if (selectedWorkspaceOwnerId && !validOwners.has(String(selectedWorkspaceOwnerId))) {
+      selectedWorkspaceOwnerId = null;
+      try { window.localStorage.removeItem("fc-v2-workspace-owner"); } catch (_) {}
+    }
+    workspaceSwitch.replaceChildren();
+    options.forEach((item) => {
+      const option = document.createElement("option");
+      option.value = item.owner_id === null ? "" : String(item.owner_id);
+      option.textContent = item.label + (item.username ? " · @" + item.username : "");
+      workspaceSwitch.append(option);
+    });
+    workspaceSwitch.value = selectedWorkspaceOwnerId ? String(selectedWorkspaceOwnerId) : "";
+    workspaceSwitch.hidden = options.length < 2;
+    workspaceOptionsLoaded = true;
+  };
+  workspaceSwitch?.addEventListener("change", async () => {
+    const next = Number(workspaceSwitch.value);
+    selectedWorkspaceOwnerId = Number.isInteger(next) && next > 0 ? next : null;
+    try {
+      if (selectedWorkspaceOwnerId) window.localStorage.setItem("fc-v2-workspace-owner", String(selectedWorkspaceOwnerId));
+      else window.localStorage.removeItem("fc-v2-workspace-owner");
+    } catch (_) {}
+    try {
+      await showDashboard();
+      document.getElementById("dashboard-note").textContent = selectedWorkspaceOwnerId
+        ? "Открыто пространство участника семьи." : "Открыто личное пространство.";
+    } catch (error) {
+      selectedWorkspaceOwnerId = null;
+      workspaceSwitch.value = "";
+      try { window.localStorage.removeItem("fc-v2-workspace-owner"); } catch (_) {}
+      document.getElementById("dashboard-note").textContent = error.message;
+      await showDashboard();
+    }
+  });
 
   const showDashboard = async () => {
-    const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin" });
+    await loadWorkspaceOptions();
+    const workspaceHeader = selectedWorkspaceOwnerId
+      ? { "X-Workspace-Owner-ID": String(selectedWorkspaceOwnerId) } : {};
+    const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin", headers: workspaceHeader });
     if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
     const snapshot = await response.json();
     const currentDate = snapshot.date || localDateString(new Date());
