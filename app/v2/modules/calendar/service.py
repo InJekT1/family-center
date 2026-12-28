@@ -15,6 +15,10 @@ def _workspace_owner_id(user: User) -> int | None:
     return getattr(user, "workspace_owner_id", user.id) if user.family_id is None else None
 
 
+def _include_private_events(user: User) -> bool:
+    return not bool(getattr(user, "workspace_is_guest", False))
+
+
 def _can_manage_event(user: User, event: CalendarEvent) -> bool:
     if event.created_by == user.id:
         return True
@@ -30,7 +34,11 @@ def _allowed_ids(event: CalendarEvent) -> set[int]:
 
 def can_view_event(event: CalendarEvent, user: User) -> bool:
     if user.family_id is None:
-        return event.family_id is None and event.created_by == user.id
+        if event.family_id is not None or event.workspace_owner_id != _workspace_owner_id(user):
+            return False
+        if getattr(user, "workspace_is_guest", False):
+            return bool(event.is_shared and (not _allowed_ids(event) or user.id in _allowed_ids(event)))
+        return bool(event.created_by == user.id or event.is_shared)
     if getattr(user, "workspace_is_guest", False):
         allowed = _allowed_ids(event)
         return bool(
@@ -55,7 +63,7 @@ def _validate_members(db: Session, family_id: int | None, user_ids: list[int]) -
 def list_family_events(db: Session, user: User, from_at: datetime | None = None,
                        to_at: datetime | None = None) -> list[CalendarEvent]:
     return [
-        event for event in repository.list_events(db, user.family_id, from_at, to_at, _workspace_owner_id(user))
+        event for event in repository.list_events(db, user.family_id, from_at, to_at, _workspace_owner_id(user), _include_private_events(user))
         if can_view_event(event, user)
     ]
 
@@ -85,12 +93,12 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
         events = [event for event in events if not event["is_completed"]]
     tasks = serialize_tasks(
         task_repository.list_calendar_tasks(
-            db, user.family_id, user.id, from_at, to_at, include_completed, include_undated,
+            db, user.family_id, _workspace_owner_id(user), from_at, to_at, include_completed, include_undated,
             not bool(getattr(user, "workspace_is_guest", False)),
         ), db
     )
     progress = task_repository.get_subtask_progress(
-        db, user.family_id, user.id,
+        db, user.family_id, _workspace_owner_id(user),
         [task["id"] for task in tasks if task["parent_task_id"] is None],
         not bool(getattr(user, "workspace_is_guest", False)),
     )
@@ -173,7 +181,7 @@ def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent
 
 
 def duplicate_event(db: Session, user: User, event_id: int) -> CalendarEvent | None:
-    source = repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user))
+    source = repository.get_event(db, user.family_id, event_id, _workspace_owner_id(user), _include_private_events(user))
     if source is None or not can_view_event(source, user):
         return None
     if not _can_manage_event(user, source):
@@ -199,7 +207,7 @@ def update_event(db: Session, user: User, event_id: int, payload: EventUpdate,
     if not _can_manage_event(user, event):
         raise PermissionError("Изменять событие может его автор или администратор семьи")
     root_id = event.recurrence_root_id or event.id
-    series = repository.list_series(db, user.family_id, root_id, _workspace_owner_id(user))
+    series = repository.list_series(db, user.family_id, root_id, _workspace_owner_id(user), _include_private_events(user))
     changes = payload.model_dump(exclude_unset=True)
     if "allowed_user_ids" in changes:
         _validate_members(db, user.family_id, changes["allowed_user_ids"])
