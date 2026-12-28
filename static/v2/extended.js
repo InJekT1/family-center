@@ -233,7 +233,7 @@
       const target=$("vehicle-trip-stops");
       if(target){
         target.replaceChildren();
-        const intro=document.createElement("strong");intro.textContent=stops.length?"План дозаправок":"Остановки на АЗС не требуются";
+        const intro=document.createElement("strong");intro.textContent=stops.length?stops.length+" дозаправок · план остановок":"Остановки на АЗС не требуются";
         target.append(intro);
         if(stops.length){
           const list=document.createElement("ol");
