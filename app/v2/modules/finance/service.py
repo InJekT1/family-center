@@ -28,6 +28,30 @@ def get_or_create_current_period(db: Session, family_id: int, today: date | None
     return period
 
 
+def get_or_create_user_period(db: Session, user: User, today: date | None = None,
+                               timezone_name: str = "Europe/Moscow") -> FinancePeriod:
+    """Get the current period inside the selected family or personal workspace."""
+    if user.family_id is not None:
+        return get_or_create_current_period(db, user.family_id, today=today, timezone_name=timezone_name)
+    today = today or datetime.now(ZoneInfo(timezone_name)).date()
+    start, end = period_bounds(today, 9)
+    owner_id = workspace_owner_id(user)
+    period = db.query(FinancePeriod).filter(
+        FinancePeriod.family_id.is_(None),
+        FinancePeriod.workspace_owner_id == owner_id,
+        FinancePeriod.start_date == start,
+        FinancePeriod.end_date == end,
+    ).first()
+    if period is None:
+        period = FinancePeriod(
+            family_id=None, workspace_owner_id=owner_id,
+            start_date=start, end_date=end, status="open",
+        )
+        db.add(period)
+        db.flush()
+    return period
+
+
 def list_transactions(db: Session, user: User, period_id: int | None = None):
     query = db.query(FinanceTransaction).filter(FinanceTransaction.is_archived.is_(False))
     personal_scope = personal_workspace_scope(
@@ -54,18 +78,16 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
     occurred_on = payload.occurred_on
     if occurred_on is not None and occurred_on > local_now.date():
         raise ValueError("Нельзя добавить фактическую операцию будущей датой")
-    period = None
-    if user.family_id:
-        period = get_or_create_current_period(
-            db, user.family_id, today=local_now.date(), timezone_name=timezone_name
+    period = get_or_create_user_period(
+        db, user, today=local_now.date(), timezone_name=timezone_name
+    )
+    if occurred_on is not None and not period.start_date <= occurred_on <= period.end_date:
+        raise ValueError(
+            f"Дата операции должна входить в текущий финансовый период "
+            f"({period.start_date.isoformat()} — {period.end_date.isoformat()})"
         )
-        if occurred_on is not None and period is not None and not period.start_date <= occurred_on <= period.end_date:
-            raise ValueError(
-                f"Дата операции должна входить в текущий финансовый период "
-                f"({period.start_date.isoformat()} — {period.end_date.isoformat()})"
-            )
-        if period.status != "open":
-            raise ValueError("Финансовый период закрыт")
+    if period.status != "open":
+        raise ValueError("Финансовый период закрыт")
     # Finance timestamps are stored as naive local wall time throughout this
     # module. Keep the default path consistent with explicitly backdated entries.
     occurred_at = datetime.combine(
@@ -109,14 +131,13 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         return None
     if item.user_id != user.id and (item.is_personal or not _can_manage_shared_finance(user)):
         raise PermissionError("Изменять операцию может её автор или владелец пространства")
-    period = None
-    if user.family_id:
-        period = db.query(FinancePeriod).filter(
-            FinancePeriod.id == item.period_id,
-            FinancePeriod.family_id == user.family_id,
-        ).first()
-        if period is None or period.status != "open":
-            raise ValueError("Операции закрытого периода нельзя изменять")
+    period = db.query(FinancePeriod).filter(
+        FinancePeriod.id == item.period_id,
+        FinancePeriod.family_id == user.family_id if user.family_id is not None else FinancePeriod.family_id.is_(None),
+        FinancePeriod.workspace_owner_id == workspace_owner_id(user) if user.family_id is None else FinancePeriod.family_id == user.family_id,
+    ).first()
+    if period is None or period.status != "open":
+        raise ValueError("Операции закрытого периода нельзя изменять")
     changes = payload.model_dump(exclude_unset=True)
     occurred_on = changes.pop("occurred_on", item.occurred_at.date())
     local_today = datetime.now(ZoneInfo(timezone_name)).date()
