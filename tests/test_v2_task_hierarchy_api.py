@@ -109,7 +109,7 @@ class V2TaskHierarchyApiTests(unittest.TestCase):
     def test_member_can_add_child_to_shared_parent_but_not_private_parent(self):
         shared_parent = self.create("Shared root")
         child = self.member.post("/api/v2/tasks",
-                                 json={"title": "Member child", "parent_task_id": shared_parent["id"]},
+                                 json={"title": "Member child", "parent_task_id": shared_parent["id"], "is_shared": True},
                                  headers=self.headers(self.member))
         self.assertEqual(child.status_code, 201)
         private_parent = self.create("Private root", shared=False)
