@@ -37,6 +37,10 @@ def _scope_clause(model, user: User):
     return personal
 
 
+def _receipt_scope_clause(user: User):
+    return _scope_clause(ShoppingReceipt, user)
+
+
 PRODUCT_CATALOG = [
     "Молоко", "Морковь", "Мука", "Макароны", "Масло сливочное", "Масло растительное",
     "Мясо", "Мандарины", "Мёд", "Майонез", "Мыло", "Мешки для мусора",
@@ -52,7 +56,7 @@ def suggest_products(db: Session, user: User, query: str, limit: int = 8) -> lis
     if not term:
         return []
     recent = db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user)
+        _scope_clause(ShoppingItem, user)
     ).order_by(ShoppingItem.created_at.desc()).limit(100)).all()
     result, seen = [], set()
     for name in [item.title for item in recent] + PRODUCT_CATALOG:
@@ -118,7 +122,7 @@ def update_store(db: Session, user: User, store_id: int, name: str) -> dict | No
     old_name = row.name
     row.name = name
     active = db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
+        _scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
     )).all()
     for item in active:
         if item.store_name.casefold() == old_name.casefold():
@@ -138,7 +142,7 @@ def delete_store(db: Session, user: User, store_id: int) -> bool:
         return False
     old_name = row.name
     active = db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
+        _scope_clause(ShoppingItem, user), ShoppingItem.is_purchased.is_(False)
     )).all()
     for item in active:
         if item.store_name.casefold() == old_name.casefold():
@@ -152,7 +156,7 @@ def list_items(
     db: Session, user: User, include_purchased: bool = True,
     search: str = "", store_name: str = "",
 ) -> list[ShoppingItem]:
-    statement = select(ShoppingItem).where(shopping_scope_clause(ShoppingItem, user))
+    statement = select(ShoppingItem).where(_scope_clause(ShoppingItem, user))
     if not include_purchased:
         statement = statement.where(ShoppingItem.is_purchased.is_(False))
     statement = statement.order_by(
@@ -177,7 +181,7 @@ def list_history(
     db: Session, user: User, limit: int = 30, offset: int = 0
 ) -> tuple[list[ShoppingItem], int]:
     base = select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user),
+        _scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(True),
     )
     total = db.scalar(select(func.count()).select_from(base.subquery())) or 0
@@ -190,7 +194,7 @@ def list_history(
 
 def store_summary(db: Session, user: User) -> list[dict]:
     items = list(db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user)
+        _scope_clause(ShoppingItem, user)
     )).all())
     grouped: dict[str, dict] = {}
     no_store = {"store_name": "Без магазина", "active_count": 0,
@@ -265,7 +269,7 @@ def update_item(
 ) -> ShoppingItem | None:
     item = db.scalar(
         select(ShoppingItem).where(
-            ShoppingItem.id == item_id, shopping_scope_clause(ShoppingItem, user)
+            ShoppingItem.id == item_id, _scope_clause(ShoppingItem, user)
         )
     )
     if item is None:
@@ -287,7 +291,7 @@ def update_item(
 
 def update_purchase_batch(db: Session, user: User, item_ids: list[int], is_purchased: bool) -> int | None:
     rows = list(db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user),
+        _scope_clause(ShoppingItem, user),
         ShoppingItem.id.in_(item_ids),
     )).all())
     if len(rows) != len(item_ids):
@@ -304,7 +308,7 @@ def update_purchase_batch(db: Session, user: User, item_ids: list[int], is_purch
 def delete_item(db: Session, user: User, item_id: int) -> bool:
     item = db.scalar(
         select(ShoppingItem).where(
-            ShoppingItem.id == item_id, shopping_scope_clause(ShoppingItem, user)
+            ShoppingItem.id == item_id, _scope_clause(ShoppingItem, user)
         )
     )
     if item is None:
@@ -323,7 +327,7 @@ def purchase_all_active_items(db: Session, user: User) -> int | None:
         result = db.execute(
             update(ShoppingItem)
             .where(
-                shopping_scope_clause(ShoppingItem, user),
+                _scope_clause(ShoppingItem, user),
                 ShoppingItem.is_purchased.is_(False),
             )
             .values(is_purchased=True, purchased_at=now, updated_at=now)
@@ -338,7 +342,7 @@ def purchase_all_active_items(db: Session, user: User) -> int | None:
 def repeat_purchased_items(db: Session, user: User, item_ids: list[int]) -> list[ShoppingItem] | None:
     """Copy selected family purchase-history rows into the active list atomically."""
     originals = list(db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user),
+        _scope_clause(ShoppingItem, user),
         ShoppingItem.id.in_(item_ids),
         ShoppingItem.is_purchased.is_(True),
     )).all())
@@ -382,7 +386,7 @@ def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[Sho
     """Repeat all purchased rows from one store without modifying purchase history."""
     store_key = store_name.strip().casefold()
     history = list(db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user),
+        _scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(True),
     ).order_by(ShoppingItem.id.asc())).all())
     originals = [item for item in history if item.store_name.strip().casefold() == store_key]
@@ -409,7 +413,7 @@ def repeat_purchased_store(db: Session, user: User, store_name: str) -> list[Sho
 def repeat_purchase_date(db: Session, user: User, purchase_date: date, store_name: str | None = None) -> list[ShoppingItem] | None:
     """Copy all purchased items from a selected day, optionally narrowed to a store."""
     query = select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user),
+        _scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(True),
         func.date(ShoppingItem.purchased_at) == purchase_date.isoformat(),
     )
@@ -440,7 +444,7 @@ def repeat_latest_store_purchase(db: Session, user: User, store_name: str) -> li
     if not store_key:
         return None
     history = list(db.scalars(select(ShoppingItem).where(
-        shopping_scope_clause(ShoppingItem, user),
+        _scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(True),
     )).all())
     matching = [
@@ -478,7 +482,7 @@ def checkout_active_items(
     """Persist a receipt for the selected checked items (or all active items for legacy callers)."""
     from zoneinfo import ZoneInfo
 
-    query = select(ShoppingItem).where(shopping_scope_clause(ShoppingItem, user))
+    query = select(ShoppingItem).where(_scope_clause(ShoppingItem, user))
     if item_ids is not None:
         query = query.where(ShoppingItem.id.in_(item_ids), ShoppingItem.is_purchased.is_(True))
     else:
