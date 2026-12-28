@@ -12,6 +12,12 @@ from .schemas import ShoppingItemCreate, ShoppingItemUpdate
 
 
 
+def _can_manage_shared_shopping(user: User) -> bool:
+    if getattr(user, "workspace_is_guest", False):
+        return False
+    return bool(getattr(user, "workspace_is_owner", False) or user.is_admin)
+
+
 def shopping_scope_clause(model, user: User):
     personal = and_(model.family_id.is_(None), model.created_by == user.id)
     if user.family_id is not None:
@@ -98,6 +104,8 @@ def update_store(db: Session, user: User, store_id: int, name: str) -> dict | No
     ))
     if row is None:
         return None
+    if row.owner_id != user.id and not _can_manage_shared_shopping(user):
+        return None
     others = db.scalars(select(ShoppingStore).where(
         store_scope_clause(user), ShoppingStore.id != store_id
     )).all()
@@ -121,6 +129,8 @@ def delete_store(db: Session, user: User, store_id: int) -> bool:
         ShoppingStore.id == store_id, store_scope_clause(user)
     ))
     if row is None:
+        return False
+    if row.owner_id != user.id and not _can_manage_shared_shopping(user):
         return False
     old_name = row.name
     active = db.scalars(select(ShoppingItem).where(
@@ -290,6 +300,8 @@ def delete_item(db: Session, user: User, item_id: int) -> bool:
         )
     )
     if item is None:
+        return False
+    if item.created_by != user.id and not _can_manage_shared_shopping(user):
         return False
     db.delete(item)
     db.commit()
