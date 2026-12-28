@@ -231,7 +231,7 @@ jobs:
         run: python -m unittest tests.test_v2_bootstrap -v
 
       - name: Run workspace ACL and private-default regression tests
-        run: python -m unittest tests.test_v2_workspace_access tests.test_v2_private_defaults -v
+        run: python -m unittest tests.test_v2_workspace_access tests.test_v2_workspace_private_quarantine tests.test_v2_private_defaults -v
 
       - name: Install Chromium for V2 browser smoke tests
         timeout-minutes: 8
