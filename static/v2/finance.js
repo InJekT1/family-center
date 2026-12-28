@@ -239,7 +239,7 @@
     const { apiRequest, showDashboard } = context;
     financeApiRequest = apiRequest;
     financeRefreshDashboard = showDashboard;
-    const summary = finance?.summary || {};
+    const summary = finance?.summary || finance || {};
     document.getElementById("finance-income").textContent = money(summary.income);
     document.getElementById("finance-expense").textContent = money(summary.expense);
     document.getElementById("finance-balance").textContent = money(summary.balance);
