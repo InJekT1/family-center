@@ -390,6 +390,24 @@
               <p id="recipe-form-error" class="fc-form-hint" role="alert" hidden></p>
             </form>
           </dialog>
+          <section class="fc-meal-tools" id="dated-meal-tools" aria-labelledby="dated-meal-tools-title">
+            <h3 id="dated-meal-tools-title">Меню по датам</h3>
+            <p class="fc-form-hint">Перенесите шаблон недели на календарные даты или соберите покупки за период.</p>
+            <form class="fc-meal-form" id="dated-menu-apply-form">
+              <label>Начальная дата<input type="date" name="from_date" required></label>
+              <label>На сколько дней<input type="number" name="days" min="1" max="31" value="7" required></label>
+              <label class="fc-check-line"><input type="checkbox" name="replace_existing"> Заменить уже заполненные блюда</label>
+              <button type="submit" class="fc-small-button">Применить недельное меню</button>
+              <p class="fc-form-hint" id="dated-menu-apply-note" role="status" aria-live="polite"></p>
+            </form>
+            <form class="fc-meal-form" id="dated-menu-shopping-form">
+              <label>С даты<input type="date" name="from_date" required></label>
+              <label>По дату<input type="date" name="to_date" required></label>
+              <label>Магазин<input name="store_name" maxlength="100" placeholder="Необязательно"></label>
+              <button type="submit" class="fc-small-button">Ингредиенты периода в покупки</button>
+              <p class="fc-form-hint" id="dated-menu-shopping-note" role="status" aria-live="polite"></p>
+            </form>
+          </section>
           <div id="dated-meals-list" hidden></div><button type="button" id="dated-meals-show-all" hidden></button>
           <form class="fc-meal-form fc-meal-slot-form" id="quick-meal-form" hidden>
             <select name="day_index" aria-label="День недели"><option value="0">Пн</option><option value="1">Вт</option><option value="2">Ср</option><option value="3">Чт</option><option value="4">Пт</option><option value="5">Сб</option><option value="6">Вс</option></select>
