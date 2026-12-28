@@ -1488,3 +1488,13 @@ html[data-fc-section="shopping"] #family-status-card {
 
 
 .fc-item-author { display: block; color: var(--fc-muted, #8b91a0); font-size: 0.72rem; line-height: 1.25; margin-top: 2px; }
+
+
+/* Compact shopping helpers and sticky-tab alignment. */
+@media (min-width:721px){.fc-shopping-tabs{top:76px}}
+@media (max-width:720px){.fc-shopping-tabs{top:calc(env(safe-area-inset-top) + 66px)}}
+.fc-shopping-frequent{display:flex;gap:7px;max-width:100%;margin:7px 0 2px;padding:2px 0 5px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+.fc-shopping-frequent::-webkit-scrollbar{display:none}
+.fc-shopping-frequent button{flex:0 0 auto;min-height:32px;padding:6px 11px;border:1px solid var(--fc-border);border-radius:999px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:12px;white-space:nowrap}
+.fc-shopping-quantity-badge{flex:0 0 auto;align-self:center;padding:5px 8px;border:1px solid color-mix(in srgb,var(--fc-accent) 28%,var(--fc-border));border-radius:999px;background:color-mix(in srgb,var(--fc-accent) 12%,var(--fc-surface));color:var(--fc-accent);font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap}
+.fc-shopping-trash-button svg{width:19px;height:19px;display:block}

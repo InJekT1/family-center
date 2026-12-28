@@ -123,8 +123,12 @@
     if (entry) entry.hidden = tab !== "list";
     const archiveRecipes = document.getElementById("shopping-recipes-archive");
     const archiveHistory = document.getElementById("shopping-history-archive");
+    const datedMenuTools = document.getElementById("dated-meal-tools");
+    const datedMealsArchive = document.querySelector(".fc-dated-meals-archive");
     if (archiveRecipes) archiveRecipes.hidden = tab !== "archive";
     if (archiveHistory) archiveHistory.hidden = tab !== "archive";
+    if (datedMenuTools) datedMenuTools.hidden = tab !== "menu";
+    if (datedMealsArchive) datedMealsArchive.hidden = tab !== "menu";
     shoppingTabs.forEach((button) => {
       if (button.dataset.shoppingTab === tab) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
@@ -679,7 +683,7 @@
         });
         const copy = document.createElement("span"); copy.className = "fc-shopping-copy";
         const title = document.createElement("strong"); title.textContent = item.title;
-        const meta = document.createElement("small"); meta.textContent = item.quantity || ""; meta.hidden = !item.quantity; copy.append(title, meta);
+        copy.append(title);
         if (Number(snapshot.workspace_member_count || 0) > 1 && item.created_by_name) {
           const author = document.createElement("small");
           author.className = "fc-item-author";
@@ -692,7 +696,14 @@
           form.elements.item_id.value = String(item.id); form.elements.title.value = item.title || ""; form.elements.quantity.value = item.quantity || ""; form.elements.store_name.value = item.store_name || ""; form.elements.notes.value = item.notes || "";
           if (typeof dialog.showModal === "function") dialog.showModal(); else document.getElementById("dashboard-note").textContent = "Ваш браузер не поддерживает диалог редактирования.";
         });
-        row.append(checkbox, copy, edit); rows.append(row);
+        row.append(checkbox, copy);
+        if (item.quantity) {
+          const quantity = document.createElement("span");
+          quantity.className = "fc-shopping-quantity-badge";
+          quantity.textContent = item.quantity;
+          row.append(quantity);
+        }
+        row.append(edit); rows.append(row);
       });
     });
     updateShoppingSelectionControls();
@@ -1742,23 +1753,59 @@
   });
   const productInput = quickShoppingForm?.elements.title;
   const productSuggestions = document.getElementById("shopping-product-suggestions");
+  const frequentProducts = document.getElementById("shopping-frequent-products");
   let productSuggestionSequence = 0;
+  const parseShoppingQuantity = (rawTitle) => {
+    const raw = String(rawTitle || "").trim().replace(/\s+/g, " ");
+    const match = raw.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)\s*(шт\.?|штук(?:а|и)?|кг|г|гр|грамм(?:а|ов)?|л|литр(?:а|ов)?|мл|уп\.?|упаковк(?:а|и)?)$/i);
+    if (!match || !match[1].trim()) return { title: raw, quantity: "" };
+    return { title: match[1].trim(), quantity: match[2].replace(",", ".") + " " + match[3].replace(/\.$/, "") };
+  };
   const clearProductEntry = () => {
     if (productInput) productInput.value = "";
     if (productSuggestions) { productSuggestions.hidden = true; productSuggestions.replaceChildren(); }
+    if (frequentProducts) { frequentProducts.hidden = true; frequentProducts.replaceChildren(); }
     productInput?.focus({ preventScroll: true });
   };
   const addShoppingProduct = async (title, quantity = "") => {
+    const parsed = quantity ? { title: String(title || "").trim(), quantity } : parseShoppingQuantity(title);
     const storeName = quickStorePicker?.value === "__manage_stores__" ? "" : (quickStorePicker?.value || "");
     return apiRequest("/api/v2/shopping/items", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: String(title || "").trim(), quantity, store_name: storeName })
+      body: JSON.stringify({ title: parsed.title, quantity: parsed.quantity, store_name: storeName })
     });
   };
+  const renderFrequentShoppingProducts = () => {
+    if (!frequentProducts || !latestDashboardSnapshot) return;
+    const counts = new Map();
+    (latestDashboardSnapshot.shopping?.items || []).forEach((item) => {
+      const name = String(item.title || "").trim(); if (!name || item.is_purchased) return;
+      const key = name.toLocaleLowerCase("ru-RU"), entry = counts.get(key) || { name, count: 0 };
+      entry.count += 1; counts.set(key, entry);
+    });
+    const ranked = [...counts.values()].sort((a,b) => b.count-a.count).map(item => item.name);
+    const catalog = ["Молоко","Хлеб","Яйца","Сметана","Сыр","Яблоки","Бананы","Картофель","Сахар","Курица"];
+    const names = [...ranked,...catalog].filter((name,index,all) => all.findIndex(other => other.toLocaleLowerCase("ru-RU") === name.toLocaleLowerCase("ru-RU")) === index).slice(0,6);
+    frequentProducts.replaceChildren();
+    names.forEach((name) => {
+      const chip = document.createElement("button"); chip.type = "button"; chip.textContent = name;
+      chip.addEventListener("pointerdown", event => { if (event.pointerType === "mouse") event.preventDefault(); });
+      chip.addEventListener("click", async () => {
+        const selectedStore = quickStorePicker?.value || ""; chip.disabled = true;
+        try { await addShoppingProduct(name); clearProductEntry(); await showDashboard(); if (quickStorePicker) quickStorePicker.value = selectedStore; productInput?.focus({preventScroll:true}); }
+        catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
+        finally { chip.disabled = false; }
+      });
+      frequentProducts.append(chip);
+    });
+    frequentProducts.hidden = !names.length;
+  };
+  productInput?.addEventListener("focus", () => { if (!productInput.value.trim()) renderFrequentShoppingProducts(); });
   productInput?.addEventListener("input", async () => {
     const query = productInput.value.trim();
     const sequence = ++productSuggestionSequence;
-    if (!query) { productSuggestions.hidden = true; productSuggestions.replaceChildren(); return; }
+    if (!query) { productSuggestions.hidden = true; productSuggestions.replaceChildren(); renderFrequentShoppingProducts(); return; }
+    if (frequentProducts) frequentProducts.hidden = true;
     try {
       const result = await apiRequest("/api/v2/shopping/items/suggestions?q=" + encodeURIComponent(query));
       if (sequence !== productSuggestionSequence || productInput.value.trim() !== query) return;
@@ -1778,9 +1825,11 @@
           submit.disabled = true;
           productSuggestions.hidden = true;
           try {
-            await addShoppingProduct(name, "");
+            const selectedStore = quickStorePicker?.value || "";
+            await addShoppingProduct(name);
             clearProductEntry();
             await showDashboard();
+            if (quickStorePicker) quickStorePicker.value = selectedStore;
             productInput?.focus({ preventScroll: true });
           } catch (error) {
             document.getElementById("dashboard-note").textContent = "Не удалось добавить «" + name + "»: " + error.message;
@@ -1789,6 +1838,7 @@
         productSuggestions.append(option);
       });
       productSuggestions.hidden = !(result.items || []).length;
+      if (frequentProducts) frequentProducts.hidden = true;
     } catch (_) { productSuggestions.hidden = true; }
   });
 
@@ -1821,7 +1871,9 @@
         const lower = item.toLocaleLowerCase("ru-RU");
         if (/^\d+(?:[.,]\d+)?$/.test(item) && index < words.length && units.has(words[index].toLocaleLowerCase("ru-RU"))) {
           item += " " + words[index++];
-          if (index < words.length && !connectors.has(words[index].toLocaleLowerCase("ru-RU"))) item += " " + words[index++];
+          if (products.length) products[products.length - 1] += " " + item;
+          else products.push(item);
+          continue;
         } else if (adjectiveEndings.test(lower) && index < words.length) {
           item += " " + words[index++];
         } else if (connectors.has(lower) && index < words.length) {
@@ -1959,12 +2011,14 @@
     const form = event.currentTarget;
     const title = String(form.elements.title.value || "").trim();
     if (!title) return;
+    const selectedStore = quickStorePicker?.value || "";
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
-      await addShoppingProduct(title, "");
+      await addShoppingProduct(title);
       clearProductEntry();
       await showDashboard();
+      if (quickStorePicker) quickStorePicker.value = selectedStore;
       productInput?.focus({ preventScroll: true });
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;

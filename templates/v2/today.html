@@ -324,9 +324,10 @@
             <select name="store_name" aria-label="Магазин"><option value="">Без магазина</option><option value="__manage_stores__">＋ Добавить / изменить магазины</option></select>
             <button type="button" class="fc-shopping-voice" id="shopping-voice-button" aria-label="Начать голосовой ввод" title="Надиктовать продукты">🎙</button>
             <button type="button" class="fc-shopping-voice-stop" id="shopping-voice-stop" hidden>Стоп</button>
-            <button type="button" class="fc-icon-button fc-shopping-trash-button" id="shopping-trash-open" aria-label="Управление корзиной" title="Корзина">🗑</button>
+            <button type="button" class="fc-icon-button fc-shopping-trash-button" id="shopping-trash-open" aria-label="Управление корзиной" title="Корзина"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="m5 7 1 13h12l1-13"/><path d="M9 7V4h6v3"/></svg></button>
             <button type="submit" aria-label="Добавить товар">＋</button>
           </form>
+          <div class="fc-shopping-frequent" id="shopping-frequent-products" aria-label="Частые покупки" hidden></div>
           <div class="fc-product-suggestions" id="shopping-product-suggestions" role="listbox" aria-label="Подходящие товары" hidden></div>
           <div class="fc-shopping-voice-panel" id="shopping-voice-panel" hidden>
             <div class="fc-shopping-voice-live"><span class="fc-shopping-voice-dot"></span><strong>Идёт запись</strong><span id="shopping-voice-elapsed">Говорите…</span></div>
@@ -370,8 +371,8 @@
           <div class="fc-meal-day-slots fc-meal-day-slots-selected" id="meal-week-list"><p class="fc-list-empty">Меню пока не заполнено.</p></div>
           <button type="button" class="fc-primary-button" id="weekly-menu-ingredients-open">Отправить ингредиенты недели в список покупок</button>
           <div class="fc-archive-recipes" id="shopping-recipes-archive">
-            <div class="fc-shopping-section-head"><h2>Мои рецепты</h2><div class="fc-recipe-actions"><button type="button" class="fc-small-button" data-wake-lock-toggle aria-pressed="false">☀ Не гасить экран</button><button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button></div></div>
-            <div class="fc-calendar-task-tools fc-recipe-filters"><input id="recipe-search" type="search" maxlength="120" placeholder="Поиск по блюду или ингредиентам" aria-label="Поиск рецептов"><select id="recipe-category-filter" aria-label="Фильтр рецептов по категории"><option value="">Все категории</option></select></div>
+            <div class="fc-shopping-section-head"><h2>Мои рецепты</h2><div class="fc-recipe-actions"><button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button></div></div>
+            <div class="fc-calendar-task-tools fc-recipe-filters"><input id="recipe-search" type="search" maxlength="120" placeholder="Найти рецепт..." aria-label="Поиск рецептов"><select id="recipe-category-filter" aria-label="Фильтр рецептов по категории"><option value="">Все категории</option></select></div>
             <div class="fc-data-list" id="recipe-list"><p class="fc-list-empty">Рецептов пока нет.</p></div>
           </div>
           <div class="fc-archive-history" id="shopping-history-archive">
@@ -976,7 +977,7 @@
           <button type="button" class="fc-small-button" id="auth-revoke-other-sessions">Завершить остальные сеансы</button>
         </details>
       </article>
-    <p class="fc-footer-note" id="dashboard-note">Панель подключена к защищённому API. Разделы будут наполняться по мере переноса данных.</p>
+    <p class="fc-footer-note" id="dashboard-note" hidden></p>
     </div>
   </main>
 
