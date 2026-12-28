@@ -157,7 +157,7 @@
             <input name="person_name" maxlength="120" placeholder="Имя человека" required>
             <input name="birth_date" type="date" required aria-label="Дата рождения">
             <textarea name="gift_ideas" rows="2" maxlength="4000" placeholder="Идеи подарков (необязательно)"></textarea>
-            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Видно всей семье</label>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Видно участникам пространства</label>
             <button type="submit" class="fc-small-button">Сохранить</button>
           </form>
         </details>
@@ -207,7 +207,7 @@
           <input name="starts_at" type="datetime-local" aria-label="Дата и время" required>
           <select name="repeat_interval" aria-label="Повторение"><option value="once">Без повтора</option><option value="daily">Каждый день</option><option value="weekly">Каждую неделю</option><option value="monthly">Каждый месяц</option><option value="3months">Раз в 3 месяца</option><option value="6months">Раз в 6 месяцев</option><option value="yearly">Каждый год</option><option value="custom">В свою дату</option></select>
           <input name="custom_next_at" type="datetime-local" aria-label="Следующая дата для произвольного повтора">
-          <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Видно семье</label>
+          <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Видно участникам пространства</label>
           <button type="submit" aria-label="Добавить событие">＋</button>
         </form>
       </article>
@@ -273,7 +273,7 @@
           <form class="fc-meal-form" id="quick-finance-account-form">
             <input name="name" maxlength="100" placeholder="Название фонда" required>
             <input name="target_amount" type="number" min="0" step="0.01" placeholder="Цель ₽">
-            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий фонд семьи</label>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий фонд пространства</label>
             <button type="submit" class="fc-small-button">Создать фонд</button>
           </form>
         </details>
@@ -290,7 +290,7 @@
             <input name="expected_amount" type="number" min="0" step="0.01" placeholder="Сумма ₽" required>
             <input name="due_day" type="number" min="1" max="31" value="1" placeholder="День оплаты">
             <input name="category" maxlength="80" value="Обязательные платежи" placeholder="Категория">
-            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Семейный платеж</label>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий платёж пространства</label>
             <button type="submit" class="fc-small-button">Добавить платеж</button>
           </form>
         </details>
@@ -848,12 +848,12 @@
         <form class="fc-meal-form" id="vehicle-form">
           <input name="name" maxlength="120" placeholder="Название автомобиля" required><input name="make_model" maxlength="160" placeholder="Марка и модель"><input name="plate" maxlength="24" placeholder="Госномер (необязательно)">
           <div class="fc-meal-form-row"><label>Текущий пробег<input name="current_mileage" type="number" min="0" max="2000000" required></label><label>Интервал масла, км<input name="oil_interval" type="number" min="1000" max="50000" value="10000" required></label></div>
-          <label>Пробег при последней замене масла<input name="last_oil_mileage" type="number" min="0" max="2000000" value="0" required></label><button type="submit" class="fc-small-button">Сохранить автомобиль</button>
+          <label>Пробег при последней замене масла<input name="last_oil_mileage" type="number" min="0" max="2000000" value="0" required></label><label class="fc-check-line"><input name="is_shared" type="checkbox"> Видно участникам пространства</label><button type="submit" class="fc-small-button">Сохранить автомобиль</button>
         </form>
         <details class="fc-meal-tools"><summary>Добавить заправку или обслуживание</summary><form class="fc-meal-form" id="vehicle-log-form">
           <select name="log_type"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
           <input name="title" maxlength="180" placeholder="Что сделано или куплено" required><div class="fc-meal-form-row"><label>Пробег<input name="mileage" type="number" min="0" max="2000000" required></label><label>Сумма<input name="amount" type="number" min="0" step="0.01" value="0"></label></div>
-          <label>Дата<input name="event_date" type="date" required></label><textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea><label class="fc-checkbox-row"><input name="add_to_budget" type="checkbox" value="true"> Учесть расход в семейном бюджете</label><button type="submit" class="fc-small-button">Добавить запись</button>
+          <label>Дата<input name="event_date" type="date" required></label><textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea><label class="fc-checkbox-row"><input name="add_to_budget" type="checkbox" value="true"> Учесть расход в бюджете пространства</label><button type="submit" class="fc-small-button">Добавить запись</button>
         </form></details><div class="fc-calendar-task-tools"><select id="vehicle-log-filter" aria-label="Тип записи автомобиля"><option value="all">Все записи</option><option value="fuel">Заправки</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select><select id="vehicle-log-page-size" aria-label="Количество записей на странице"><option value="20">20 на странице</option><option value="50">50 на странице</option><option value="100">100 на странице</option></select><label class="fc-form-hint">С даты <input id="vehicle-log-from" type="date" aria-label="Журнал автомобиля с даты"></label><label class="fc-form-hint">По дату <input id="vehicle-log-to" type="date" aria-label="Журнал автомобиля по дату"></label><span id="vehicle-log-count" class="fc-form-hint" role="status" aria-live="polite"></span><button type="button" class="fc-small-button" id="vehicle-log-prev" aria-controls="vehicle-log-list" disabled>Назад</button><button type="button" class="fc-small-button" id="vehicle-log-next" aria-controls="vehicle-log-list" disabled>Далее</button></div><div id="vehicle-log-list" class="fc-data-list"></div>
       </article>
       <article class="fc-card fc-card-half" id="family-status-card" data-section="family">
