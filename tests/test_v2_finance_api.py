@@ -78,7 +78,10 @@ class V2FinanceApiTests(unittest.TestCase):
             }, headers=headers)
             self.assertEqual(created.status_code, 201, created.text)
             self.assertTrue(created.json()["is_personal"])
-            self.assertIsNone(created.json()["period_id"])
+            with Session(self.engine) as db:
+                saved_transaction = db.get(FinanceTransaction, created.json()["id"])
+                self.assertIsNone(saved_transaction.family_id)
+                self.assertIsNone(saved_transaction.period_id)
 
             summary = personal.get("/api/v2/finance/summary")
             self.assertEqual(summary.status_code, 200, summary.text)
