@@ -13,6 +13,7 @@ from ...core.workspaces import has_workspace_permission, require_workspace_user
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
+from ..family.models import WorkspaceAccess
 from ..finance.models import FinanceTransaction
 from ..finance.schemas import FinanceTransactionCreate
 from ..finance import service as finance_service
@@ -778,8 +779,14 @@ def build_extended_router(session_dependency):
         _family(user)
         member_ids = sorted(set(payload.member_ids + [user.id]))
         family_ids = {row[0] for row in db.execute(select(User.id).where(User.family_id == user.family_id)).all()}
-        if not set(member_ids).issubset(family_ids):
-            raise HTTPException(status_code=422, detail="В чате могут быть только участники вашей семьи")
+        workspace_owner_id = getattr(user, "workspace_owner_id", user.id)
+        invited_ids = set(db.scalars(select(WorkspaceAccess.member_id).where(
+            WorkspaceAccess.owner_id == workspace_owner_id,
+            WorkspaceAccess.is_active.is_(True),
+        )).all())
+        allowed_member_ids = family_ids | invited_ids | {workspace_owner_id}
+        if not set(member_ids).issubset(allowed_member_ids):
+            raise HTTPException(status_code=422, detail="В чате могут быть только участники этого пространства")
         if payload.room_type == "direct" and len(member_ids) != 2:
             raise HTTPException(status_code=422, detail="Для личного чата нужны ровно два участника")
         item = ChatRoomV2(family_id=user.family_id, owner_id=user.id, title=payload.title.strip(), room_type=payload.room_type, member_ids_json=json.dumps(member_ids), created_at=datetime.utcnow(), updated_at=datetime.utcnow())
