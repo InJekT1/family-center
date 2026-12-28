@@ -446,6 +446,17 @@ def build_extended_router(session_dependency):
         logs = db.scalars(select(VehicleLog).where(
             *_vehicle_scope(VehicleLog, user), VehicleLog.vehicle_id == vehicle.id
         )).all()
+        rules = db.scalars(select(VehicleMaintenanceRule).where(
+            *_vehicle_scope(VehicleMaintenanceRule, user), VehicleMaintenanceRule.vehicle_id == vehicle.id
+        )).all()
+        if getattr(user, "workspace_is_guest", False) and (
+            any(log.owner_id != user.id for log in logs)
+            or any(rule.owner_id != user.id for rule in rules)
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="Автомобиль содержит записи других участников. Удалить его может владелец пространства.",
+            )
         if any(log.finance_transaction_id for log in logs) and not has_workspace_permission(user, "finance"):
             raise HTTPException(
                 status_code=403,
@@ -454,7 +465,9 @@ def build_extended_router(session_dependency):
         for log in logs:
             if log.finance_transaction_id:
                 transaction = db.get(FinanceTransaction, log.finance_transaction_id)
-                if transaction is not None and transaction.family_id == user.family_id and (user.family_id is not None or transaction.user_id == user.id):
+                if transaction is not None and transaction.family_id == user.family_id and (
+                    transaction.user_id == user.id or _can_manage_shared_finance(user)
+                ):
                     db.delete(transaction)
             db.delete(log)
         db.delete(vehicle)
@@ -477,7 +490,9 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=403, detail="Для удаления связанного расхода нужны права на финансы")
         if item.finance_transaction_id:
             transaction = db.get(FinanceTransaction, item.finance_transaction_id)
-            if transaction is not None and transaction.family_id == user.family_id and (user.family_id is not None or transaction.user_id == user.id):
+            if transaction is not None and transaction.family_id == user.family_id and (
+                transaction.user_id == user.id or _can_manage_shared_finance(user)
+            ):
                 db.delete(transaction)
         db.delete(item)
         db.commit()
