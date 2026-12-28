@@ -212,7 +212,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             "title": "Покупка семьи", "is_shared": True,
         })
         owner_meal = self.client.put("/api/v2/meals/week/0/breakfast", headers=headers, json={
-            "custom_title": "Общий завтрак",
+            "custom_title": "Общий завтрак", "is_shared": True,
         })
         self.assertEqual(owner_item.status_code, 201, owner_item.text)
         self.assertEqual(owner_meal.status_code, 200, owner_meal.text)
@@ -421,7 +421,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
                 "x-csrf-token": guest_csrf, **selected,
             }, json={
                 "entry_type": "expense", "category": "Общий расход гостя",
-                "amount": 20, "is_personal": False,
+                "amount": 20, "is_personal": False, "is_shared": True,
             })
             self.assertEqual(guest_shared.status_code, 201, guest_shared.text)
             owner_update = self.client.patch(
