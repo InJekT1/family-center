@@ -78,6 +78,31 @@ class V2HomeApiTests(unittest.TestCase):
         )
         self.assertEqual(forbidden.status_code, 403)
 
+    def test_standalone_user_can_manage_private_home_items_and_expenses(self):
+        headers = {"x-csrf-token": self._csrf(self.outsider)}
+        created = self.outsider.post("/api/v2/home/items", json={
+            "item_name": "Личный инструмент", "room": "Кладовая",
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        item_id = created.json()["id"]
+        self.assertEqual([x["item_name"] for x in self.outsider.get("/api/v2/home/items").json()["items"]],
+                         ["Личный инструмент"])
+        self.assertEqual(self.owner.get("/api/v2/home/items").json()["items"], [])
+        expense = self.outsider.post(f"/api/v2/home/items/{item_id}/expenses", json={
+            "expense_type": "repair", "title": "Замена детали",
+            "amount": "125.50", "occurred_on": date.today().isoformat(),
+        }, headers=headers)
+        self.assertEqual(expense.status_code, 201, expense.text)
+        self.assertEqual(len(self.outsider.get(f"/api/v2/home/items/{item_id}/expenses").json()["items"]), 1)
+        updated = self.outsider.patch(f"/api/v2/home/items/{item_id}", json={"room": "Балкон"}, headers=headers)
+        self.assertEqual(updated.status_code, 200, updated.text)
+        deleted_expense = self.outsider.delete(
+            f"/api/v2/home/items/{item_id}/expenses/{expense.json()['id']}", headers=headers
+        )
+        self.assertEqual(deleted_expense.status_code, 204)
+        deleted_item = self.outsider.delete(f"/api/v2/home/items/{item_id}", headers=headers)
+        self.assertEqual(deleted_item.status_code, 204)
+
     def test_update_delete_validation_and_csrf(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
         created = self.owner.post("/api/v2/home/items", json={
