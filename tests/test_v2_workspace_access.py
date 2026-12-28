@@ -201,6 +201,20 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             shopping = guest.get("/api/v2/shopping/items", headers=selected_headers)
             self.assertEqual(shopping.status_code, 200, shopping.text)
             self.assertEqual({item["title"] for item in shopping.json()["items"]}, {"Покупка семьи"})
+            shared_item = guest.post("/api/v2/shopping/items", headers={
+                "x-csrf-token": guest_csrf, **selected_headers,
+            }, json={"title": "Покупка, добавленная гостем"})
+            self.assertEqual(shared_item.status_code, 201, shared_item.text)
+            guest_delete_owner_item = guest.delete(
+                f"/api/v2/shopping/items/{owner_item.json()['id']}",
+                headers={"x-csrf-token": guest_csrf, **selected_headers},
+            )
+            self.assertEqual(guest_delete_owner_item.status_code, 404, guest_delete_owner_item.text)
+            owner_delete_guest_item = self.client.delete(
+                f"/api/v2/shopping/items/{shared_item.json()['id']}",
+                headers=headers,
+            )
+            self.assertEqual(owner_delete_guest_item.status_code, 204, owner_delete_guest_item.text)
             meals = guest.get("/api/v2/meals/week", headers=selected_headers)
             self.assertEqual(meals.status_code, 200, meals.text)
             self.assertEqual({item["custom_title"] for item in meals.json()["items"]}, {"Общий завтрак"})
