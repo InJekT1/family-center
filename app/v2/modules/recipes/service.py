@@ -14,7 +14,7 @@ def _workspace_owner(user: User) -> bool:
 
 def _visible_to_user(recipe: Recipe, user: User) -> bool:
     if recipe.family_id is None:
-        return user.family_id is None and recipe.owner_id == user.id
+        return _workspace_owner(user) and recipe.owner_id == user.id
     return user.family_id == recipe.family_id and (
         recipe.is_shared or (_workspace_owner(user) and recipe.owner_id == user.id)
     )
@@ -29,11 +29,11 @@ def list_recipes(db: Session, user: User, search: str = "", category: str = "") 
     else:
         scope = Recipe.family_id == user.family_id
     statement = select(Recipe).where(scope)
-    statement = statement.where(
-        (Recipe.is_shared.is_(True)) | (
-            Recipe.owner_id == user.id if _workspace_owner(user) else False
-        )
-    ).order_by(Recipe.category.asc(), Recipe.title.asc())
+    if _workspace_owner(user):
+        statement = statement.where(or_(Recipe.is_shared.is_(True), Recipe.owner_id == user.id))
+    else:
+        statement = statement.where(Recipe.is_shared.is_(True))
+    statement = statement.order_by(Recipe.category.asc(), Recipe.title.asc())
     rows = list(db.scalars(statement).all())
     term, category_key = search.strip().casefold(), category.strip().casefold()
     return [recipe for recipe in rows
