@@ -558,6 +558,45 @@ def run_browser_checks(base_url: str) -> None:
         if insights.count():
             assert "Английский" not in insights.inner_text(), "English must not appear in the Today upcoming plan"
 
+        # Exercise the owner-facing ACL editor: update, revoke, and reactivate
+        # the same participant without creating duplicate membership rows.
+        access_details = page.locator("#workspace-access-details")
+        access_details.evaluate("(node) => { node.open = true }")
+        access_row = page.locator("#workspace-access-members section").first
+        access_row.wait_for(state="visible", timeout=10000)
+        access_row.locator('input[name="can_finance"]').check()
+        access_row.get_by_role("button", name="Сохранить права").click()
+        page.locator("#dashboard-note").get_by_text("Права доступа обновлены.").wait_for()
+        updated_access = page.evaluate(
+            """() => fetch('/api/v2/workspaces', {credentials:'same-origin'})
+                .then(response => response.json())
+                .then(data => data.members.find(member => member.username === 'v2-browser-guest'))"""
+        )
+        assert updated_access and updated_access["can_finance"] is True
+
+        page.once("dialog", lambda dialog: dialog.accept())
+        access_row = page.locator("#workspace-access-members section").first
+        access_row.get_by_role("button", name="Отозвать доступ").click()
+        page.locator("#dashboard-note").get_by_text("Доступ отозван.").wait_for()
+        revoked_access = page.evaluate(
+            """() => fetch('/api/v2/workspaces', {credentials:'same-origin'})
+                .then(response => response.json())
+                .then(data => data.members.find(member => member.username === 'v2-browser-guest'))"""
+        )
+        assert revoked_access and revoked_access["is_active"] is False
+
+        access_row = page.locator("#workspace-access-members section").first
+        access_row.get_by_role("button", name="Сохранить и восстановить доступ").click()
+        page.locator("#dashboard-note").get_by_text("Права доступа обновлены.").wait_for()
+        restored_access = page.evaluate(
+            """() => fetch('/api/v2/workspaces', {credentials:'same-origin'})
+                .then(response => response.json())
+                .then(data => data.members.find(member => member.username === 'v2-browser-guest'))"""
+        )
+        assert restored_access and restored_access["is_active"] is True
+        assert restored_access["can_shopping"] is True and restored_access["can_home"] is True
+        assert restored_access["can_finance"] is True
+
         page.locator("#logout-button").click()
         page.locator("#login-panel").wait_for(state="visible", timeout=10000)
         assert page.locator("#dashboard-content").is_hidden()
