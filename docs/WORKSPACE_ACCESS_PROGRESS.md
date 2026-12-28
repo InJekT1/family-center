@@ -194,8 +194,10 @@ This update supersedes earlier notes above that said family-less guest access wa
 ### Stage 3 started
 
 - [x] Finance transactions now have create/read/update/soft-archive paths. Only the author or workspace administrator can update/archive a visible transaction; closed-period entries cannot be archived. The audit row remains in storage rather than being hard-deleted.
-- [x] Mandatory-payment definitions now support partial update and soft deactivation; payment runs and linked transactions remain as history.
-- [ ] Continue CRUD parity for finance categories/accounts and apply the same endpoint-level authorization pattern to the remaining modules.
+- [x] Finance categories now support create/read/update/soft-deactivate with a recorded creator for new rows; legacy rows retain unknown authorship rather than receiving an invented author.
+- [x] Finance accounts now support create/read/update/soft-deactivate. A non-zero balance or system fund prevents deactivation, and ledger history remains available for inactive accounts.
+- [x] Mandatory-payment definitions support create/read/partial-update/soft-deactivate; payment runs and linked transactions remain as history.
+- [ ] Continue CRUD parity and endpoint-level authorization across the remaining modules.
 - [ ] Finish the complete cross-module write/read audit, legacy private-row quarantine checks, and author/creator retention review.
 
 ### Verification status
@@ -211,3 +213,11 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 - [x] Home-item deletion now refuses to cascade through expense history created by another member. Vehicle deletion checks all dependent logs and maintenance rules, including private dependent rows, before allowing parent deletion.
 - [x] Static route inventory confirms module-scoped workspace dependencies on shopping, meals, recipes, finance, tasks, calendar, health, home, vehicles, chat, medication courses, and birthdays. Family management and notification preferences remain account/family-scoped endpoints rather than foreign-workspace data APIs.
 - [ ] Continue reviewing every write path for parent-child cascades, linked finance transactions, author labels, and revocation behavior. This is not yet a complete author-retention audit.
+
+
+### Stage 3 finance CRUD expansion
+
+- [x] Finance category authorship is stored for new records via migration `0052_finance_category_authorship`; historical categories remain `created_by = NULL` because their original author is not reliably recoverable.
+- [x] Added category update and soft-deactivation; only the creator or workspace administrator may change/deactivate a category. Existing transactions retain their original category text.
+- [x] Added account update and soft-deactivation; only the author or workspace administrator may change the account. Non-zero balances and system funds block deactivation, and inactive-account ledger history remains readable.
+- [ ] Continue the stage 3 pass for shopping receipts/checkout, meal-plan side effects, recipes, task/calendar series, health/home/vehicle/chat child records, and cross-module finance links.
