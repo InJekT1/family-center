@@ -176,6 +176,11 @@ class V2FinanceApiTests(unittest.TestCase):
         }, headers=self.headers())
         self.assertEqual(shared.status_code, 201)
         self.assertEqual(personal.status_code, 201)
+        invalid_patch = self.client.patch(
+            f"/api/v2/finance/transactions/{shared.json()['id']}",
+            json={"entry_type": "expense"}, headers=self.headers(),
+        )
+        self.assertEqual(invalid_patch.status_code, 422, invalid_patch.text)
         spouse = TestClient(self.app)
         try:
             spouse_csrf = self.login(spouse, "spouse")
