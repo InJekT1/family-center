@@ -440,11 +440,13 @@ def build_extended_router(session_dependency):
             raise HTTPException(status_code=404, detail="Автомобиль не найден")
         if not _can_manage_owned_workspace_record(user, vehicle):
             raise HTTPException(status_code=403, detail="Удалить автомобиль может его автор или владелец пространства")
+        # Inspect all dependent rows, including private rows that the actor
+        # cannot see, because deleting the parent must not cascade through them.
         logs = db.scalars(select(VehicleLog).where(
-            *_vehicle_scope(VehicleLog, user), VehicleLog.vehicle_id == vehicle.id
+            VehicleLog.vehicle_id == vehicle.id
         )).all()
         rules = db.scalars(select(VehicleMaintenanceRule).where(
-            *_vehicle_scope(VehicleMaintenanceRule, user), VehicleMaintenanceRule.vehicle_id == vehicle.id
+            VehicleMaintenanceRule.vehicle_id == vehicle.id
         )).all()
         if (
             any(log.owner_id != user.id for log in logs)
