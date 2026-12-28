@@ -46,6 +46,10 @@ class FinanceTransaction(Base):
     family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     period_id: Mapped[int | None] = mapped_column(ForeignKey("finance_periods_v2.id", ondelete="RESTRICT"), nullable=True, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
+    is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, index=True)
     entry_type: Mapped[str] = mapped_column(String(12), nullable=False)
     category: Mapped[str] = mapped_column(String(80), nullable=False)
     amount: Mapped[float] = mapped_column(Float, nullable=False)
@@ -63,6 +67,9 @@ class FinanceAccount(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     balance: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     target_amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
@@ -109,6 +116,9 @@ class FinanceAccountEntry(Base):
     family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
     account_id: Mapped[int] = mapped_column(ForeignKey("finance_accounts_v2.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    workspace_owner_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True
+    )
     action: Mapped[str] = mapped_column(String(12), nullable=False)
     amount: Mapped[float] = mapped_column(Float, nullable=False)
     balance_after: Mapped[float] = mapped_column(Float, nullable=False)
