@@ -138,6 +138,34 @@ class V2FinanceApiTests(unittest.TestCase):
             personal.close()
 
 
+    def test_vehicle_funds_can_be_topped_up_and_fuel_balance_rolled_over(self):
+        income = self.client.post("/api/v2/finance/transactions", json={
+            "entry_type": "income", "category": "Доход", "amount": 1000,
+            "comment": "Для автомобильных фондов", "is_shared": True,
+        }, headers=self.headers())
+        self.assertEqual(income.status_code, 201, income.text)
+
+        overview = self.client.get("/api/v2/vehicles/funds")
+        self.assertEqual(overview.status_code, 200, overview.text)
+        self.assertEqual(overview.json()["general_budget_balance"], 1000)
+        balances = {item["name"]: item["balance"] for item in overview.json()["items"]}
+        self.assertEqual(balances, {"Бензин": 0, "ТО и ремонт": 0})
+
+        topup = self.client.post("/api/v2/vehicles/funds/topup", json={
+            "fund_name": "Бензин", "amount": 250,
+        }, headers=self.headers())
+        self.assertEqual(topup.status_code, 200, topup.text)
+        overview = self.client.get("/api/v2/vehicles/funds")
+        self.assertEqual(overview.json()["general_budget_balance"], 750)
+        self.assertEqual({item["name"]: item["balance"] for item in overview.json()["items"]}["Бензин"], 250)
+
+        rollover = self.client.post("/api/v2/vehicles/funds/rollover-fuel", json={}, headers=self.headers())
+        self.assertEqual(rollover.status_code, 200, rollover.text)
+        overview = self.client.get("/api/v2/vehicles/funds")
+        balances = {item["name"]: item["balance"] for item in overview.json()["items"]}
+        self.assertEqual(balances, {"Бензин": 0, "ТО и ремонт": 250})
+        self.assertEqual(overview.json()["general_budget_balance"], 750)
+
     def test_multiple_income_dates_determine_cycle_close_day(self):
         response = self.client.put("/api/v2/finance/cycle", json={"income_dates": [
             {"user_id": 1, "day_of_month": 10, "title": "Основная зарплата"},
