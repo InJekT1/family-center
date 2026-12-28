@@ -44,8 +44,8 @@ Status legend:
 - [x] Finance: guest personal transactions are excluded from owner-workspace views; private transaction creation is rejected there; accounts and mandatory payments use shared-or-owned visibility rules. Workspace owners can manage guest-created shared transactions.
 - [x] Home inventory: guest personal items are excluded; guest-created items in the owner's workspace must be shared.
 - [x] Health records, growth measurements, and medication courses: guest views are restricted to shared records; private creation in the owner's workspace is rejected.
-- [~] Auto: vehicle records are scoped to the selected family workspace; the module remains an explicit exception granted through `can_auto`. Mutation policy still needs a full endpoint audit.
-- [ ] Historical author display remains available after membership revocation.
+- [~] Auto: vehicle records are scoped to the selected family workspace; the module remains an explicit exception granted through `can_auto`. Vehicle and log deletion now enforce author-or-workspace-owner rights, with guest/owner regression coverage; the remaining endpoints still need a full audit.
+- [~] Historical author display remains available after membership revocation: task and shopping records now have a regression proving that the former guest's author ID/name and shared rows remain visible to the owner; audit remaining shared modules.
 - [ ] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked.
 - [ ] Enforce author-or-workspace-owner deletion rules consistently across every shared module.
 
@@ -55,7 +55,7 @@ Status legend:
 - [x] Account transfers debit/credit balances atomically and create transfer + paired ledger entries.
 - [x] Transfer entries are not represented as income/expense transactions, avoiding double counting in monthly totals.
 - [~] Add stronger invariant tests for rollback, concurrent transfers, and account-ledger reconciliation across all transfer pathways.
-- [ ] Verify shopping checkout payer, budget deduction, and receipt linkage without double counting.
+- [x] Shopping checkout payer, receipt linkage, budget expense, and fund debit are covered together; insufficient funds now block the atomic SQL debit and roll back receipt, expense, and item linkage.
 
 ## 5. Mobile safety and daily-use UX
 
