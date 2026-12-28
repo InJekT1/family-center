@@ -37,6 +37,11 @@ def _scope_clause(model, user: User):
     return personal
 
 
+def shopping_scope_clause(model, user: User):
+    """Public shared scope helper used by meal and recipe integrations."""
+    return _scope_clause(model, user)
+
+
 def _receipt_scope_clause(user: User):
     return _scope_clause(ShoppingReceipt, user)
 
