@@ -11,7 +11,10 @@ from .recurrence import next_occurrence
 from .schemas import EventCreate, EventUpdate
 
 def _can_manage_event(user: User, event: CalendarEvent) -> bool:
-    return event.created_by == user.id or bool(getattr(user, "workspace_is_owner", True))
+    # A family member is not the workspace owner merely because they are
+    # viewing their own account context. Only the author or family admin may
+    # mutate another member's shared event.
+    return event.created_by == user.id or user.is_admin
 
 
 
