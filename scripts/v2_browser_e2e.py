@@ -49,7 +49,7 @@ def prepare_database(database_url: str) -> None:
     from app.v2.core.database import Base, build_engine
     from app.v2.core.passwords import hash_password
     from app.v2.main import create_app
-    from app.v2.modules.family.models import Family
+    from app.v2.modules.family.models import Family, WorkspaceAccess
     from app.v2.modules.identity.models import User
 
     engine = build_engine(database_url)
@@ -58,15 +58,28 @@ def prepare_database(database_url: str) -> None:
         family = Family(name="Browser Test Family", invite_code="v2-browser-ci-family")
         db.add(family)
         db.flush()
-        db.add(
-            User(
-                username=USERNAME,
-                display_name="Browser Test",
-                hashed_password=hash_password(PASSWORD),
-                family_id=family.id,
-                is_admin=True,
-            )
+        owner = User(
+            username=USERNAME,
+            display_name="Browser Test",
+            hashed_password=hash_password(PASSWORD),
+            family_id=family.id,
+            is_admin=True,
         )
+        guest = User(
+            username="v2-browser-guest",
+            display_name="Browser Guest",
+            hashed_password=hash_password(PASSWORD),
+        )
+        db.add_all([owner, guest])
+        db.flush()
+        db.add(WorkspaceAccess(
+            owner_id=owner.id,
+            member_id=guest.id,
+            can_shopping=True,
+            can_home=True,
+            is_active=True,
+            invited_by=owner.id,
+        ))
         db.commit()
     engine.dispose()
     # Keep the app factory import explicit: this catches import-time wiring errors.
@@ -545,6 +558,36 @@ def run_browser_checks(base_url: str) -> None:
             "() => fetch('/api/v2/auth/me', {credentials: 'same-origin'}).then(response => response.status)"
         )
         assert auth_status == 401, f"Logout did not revoke the browser session: {auth_status}"
+
+        # A real invited member must see only modules granted by the selected workspace ACL.
+        page.locator("#login-username").fill("v2-browser-guest")
+        page.locator("#login-password").fill(PASSWORD)
+        page.locator("#login-submit").click()
+        page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
+        workspace_switch = page.locator("#workspace-switch")
+        workspace_switch.wait_for(state="visible", timeout=10000)
+        workspace_switch.select_option(label="Browser Test Family")
+        page.locator("#shopping-card").wait_for(state="visible", timeout=10000)
+        page.locator("#storage-card").wait_for(state="visible", timeout=10000)
+        for denied_id in (
+            "finance-card", "tasks-card", "calendar-card", "vehicle-card",
+            "health-card", "medication-card", "family-chat-card",
+            "workspace-access-details",
+        ):
+            assert page.locator("#" + denied_id).is_hidden(), (
+                f"Guest without permission can see #{denied_id}"
+            )
+        assert page.locator('[data-section-target="finance"]').is_hidden()
+        assert page.locator('[data-section-target="family"]').is_visible()
+        # Switching tabs and reloading must not resurrect a denied section.
+        page.locator('[data-section-target="shopping"]').click()
+        page.locator('[data-shopping-tab="archive"]').click()
+        page.reload(wait_until="domcontentloaded")
+        page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
+        assert page.locator("#workspace-switch").input_value() != ""
+        assert page.locator("#finance-card").is_hidden()
+        assert page.locator("#tasks-card").is_hidden()
+        assert page.locator("#shopping-card").is_visible()
         assert not page_errors, f"Uncaught browser errors: {page_errors}"
         browser.close()
 
