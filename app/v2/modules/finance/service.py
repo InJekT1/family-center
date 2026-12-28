@@ -37,7 +37,7 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
     if user.family_id:
         family_scope = FinanceTransaction.family_id == user.family_id
         if getattr(user, "workspace_is_guest", False):
-            family_scope = and_(family_scope, FinanceTransaction.is_personal.is_(False))
+            family_scope = and_(family_scope, FinanceTransaction.is_shared.is_(True))
         query = query.filter(or_(family_scope, personal_scope))
     else:
         query = query.filter(personal_scope)
