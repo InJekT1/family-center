@@ -582,6 +582,7 @@ def spend_shopping_fund(db: Session, user: User, account_id: int, amount: float,
                 FinanceAccount.id == account_id, scope,
                 FinanceAccount.owner_id == account.owner_id,
                 FinanceAccount.is_active.is_(True),
+                FinanceAccount.balance >= round(amount, 2),
             ).values(balance=func.round(FinanceAccount.balance - round(amount, 2), 2))
             .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
         ).scalar_one_or_none()
