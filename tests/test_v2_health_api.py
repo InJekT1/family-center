@@ -73,6 +73,23 @@ class V2HealthApiTests(unittest.TestCase):
         )
         self.assertEqual(forbidden.status_code, 403)
 
+    def test_standalone_user_can_create_list_edit_and_delete_private_health_record(self):
+        headers = {"x-csrf-token": self._csrf(self.outsider)}
+        created = self.outsider.post("/api/v2/health/records", json={
+            "member_name": "Личное", "record_type": "note", "title": "Личная запись",
+        }, headers=headers)
+        self.assertEqual(created.status_code, 201, created.text)
+        record_id = created.json()["id"]
+        self.assertEqual([x["title"] for x in self.outsider.get("/api/v2/health/records").json()["items"]],
+                         ["Личная запись"])
+        self.assertEqual(self.owner.get("/api/v2/health/records").json()["items"], [])
+        changed = self.outsider.patch(f"/api/v2/health/records/{record_id}", json={
+            "member_name": "Личное", "record_type": "note", "title": "Обновлённая запись",
+        }, headers=headers)
+        self.assertEqual(changed.status_code, 200, changed.text)
+        deleted = self.outsider.delete(f"/api/v2/health/records/{record_id}", headers=headers)
+        self.assertEqual(deleted.status_code, 204)
+
     def test_health_records_can_be_filtered_by_member_type_and_status(self):
         headers = {"x-csrf-token": self._csrf(self.owner)}
         for member, kind, title, state in (
