@@ -149,6 +149,7 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             })
             shared_rows = calendar_repository.list_events(db, None, owner_id=3, include_private=False)
             self.assertEqual([row.title for row in shared_rows], ["Общее событие гостя"])
+            self.assertEqual(len(calendar_repository.list_series(db, None, shared_rows[0].id, 3, False)), 1)
             event = next(row for row in owner_rows if row.title == "Общее событие гостя")
             self.assertIsNotNone(calendar_repository.get_event(db, None, event.id, 3))
             self.assertIsNone(calendar_repository.get_event(db, None, event.id, 4))
