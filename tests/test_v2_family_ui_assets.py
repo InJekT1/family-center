@@ -75,7 +75,7 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('button.hidden = tab === "list" || tab === "menu" ? !canShopping : !(canShopping || canRecipes)', today)
         self.assertIn('workspaceListCache = result', today)
         self.assertIn('applyWorkspacePermissions();', today)
-        self.assertIn('node instanceof HTMLDialogElement && node.open', today)
+        self.assertIn('node.tagName === "DIALOG" && node.open', today)
         for dialog_id in ("shopping-trash-dialog", "shopping-stores-dialog",
                           "shopping-receipt-dialog", "shopping-item-dialog",
                           "shopping-fund-topup-dialog", "shopping-checkout-dialog",
