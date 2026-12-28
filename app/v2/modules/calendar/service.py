@@ -18,6 +18,12 @@ def _allowed_ids(event: CalendarEvent) -> set[int]:
 def can_view_event(event: CalendarEvent, user: User) -> bool:
     if user.family_id is None:
         return event.family_id is None and event.created_by == user.id
+    if not getattr(user, "workspace_is_owner", True):
+        allowed = _allowed_ids(event)
+        return bool(
+            event.family_id == user.family_id and event.is_shared
+            and (not allowed or user.id in allowed)
+        )
     return bool(user.family_id == event.family_id and (
         event.created_by == user.id or user.is_admin or
         (user.id in _allowed_ids(event) if _allowed_ids(event) else event.is_shared)
@@ -66,11 +72,14 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
         events = [event for event in events if not event["is_completed"]]
     tasks = serialize_tasks(
         task_repository.list_calendar_tasks(
-            db, user.family_id, user.id, from_at, to_at, include_completed, include_undated
+            db, user.family_id, user.id, from_at, to_at, include_completed, include_undated,
+            bool(getattr(user, "workspace_is_owner", True)),
         ), db
     )
     progress = task_repository.get_subtask_progress(
-        db, user.family_id, user.id, [task["id"] for task in tasks if task["parent_task_id"] is None]
+        db, user.family_id, user.id,
+        [task["id"] for task in tasks if task["parent_task_id"] is None],
+        bool(getattr(user, "workspace_is_owner", True)),
     )
     for task in tasks:
         if task["parent_task_id"] is None:
