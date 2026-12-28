@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ...modules.family.models import WorkspaceAccess
 from ...modules.family.service import get_family_overview
+from ...modules.finance import service as finance_service
 from ...core.workspaces import resolve_workspace_actor
 from ...modules.identity.models import User
 from ...modules.tasks.service import list_family_tasks, serialize_task
@@ -54,6 +55,36 @@ def build_dashboard_router(session_dependency):
         # Meal plans can be scheduled up to a year ahead (the recipe date picker uses the same horizon).
         dated_meals = list_dated_slots(db, user, today, today + timedelta(days=366)) if permissions.get("can_shopping") else []
         recipes = list_recipes(db, user) if permissions.get("can_recipes") else []
+        finance_summary = None
+        if permissions.get("can_finance"):
+            if user.family_id is not None:
+                current_period = finance_service.get_or_create_current_period(
+                    db, user.family_id, today=today,
+                    timezone_name=settings.timezone_name,
+                )
+                finance_transactions = finance_service.list_transactions(
+                    db, user, current_period.id,
+                )
+                shared_transactions = [item for item in finance_transactions if not item.is_personal]
+                personal_transactions = [
+                    item for item in finance_transactions
+                    if item.is_personal and item.user_id == user.id
+                ]
+                finance_summary = {
+                    "period": finance_service.serialize_period(current_period),
+                    "income": round(sum(item.amount for item in shared_transactions if item.entry_type == "income"), 2),
+                    "expense": round(sum(item.amount for item in shared_transactions if item.entry_type == "expense"), 2),
+                    "balance": round(sum(item.amount if item.entry_type == "income" else -item.amount for item in shared_transactions), 2),
+                    "personal_income": round(sum(item.amount for item in personal_transactions if item.entry_type == "income"), 2),
+                    "personal_expense": round(sum(item.amount for item in personal_transactions if item.entry_type == "expense"), 2),
+                }
+            else:
+                finance_transactions = finance_service.list_transactions(db, user)
+                finance_summary = {
+                    "period": None, "income": 0, "expense": 0, "balance": 0,
+                    "personal_income": round(sum(item.amount for item in finance_transactions if item.entry_type == "income"), 2),
+                    "personal_expense": round(sum(item.amount for item in finance_transactions if item.entry_type == "expense"), 2),
+                }
         family = get_family_overview(db, user) if permissions.get("can_home") else None
         # Family members and explicitly invited workspace guests form one
         # visible workspace roster. Count unique IDs so an invited family
@@ -115,7 +146,7 @@ def build_dashboard_router(session_dependency):
                 "completed": len(completed_tasks),
                 "items": serialized_tasks,
             },
-            "finance": None,
+            "finance": finance_summary,
             "shopping": {
                 "active_count": shopping_active_count,
                 "items": [serialize_item(item) for item in shopping_items],
