@@ -24,7 +24,7 @@ def account_visibility_scope(user: User):
     has_allow_list = compact != ""
     allow_listed = and_(
         has_allow_list,
-        func.instr("," + compact + ",", f",{user.id},") > 0,
+        ("," + compact + ",").contains(f",{user.id},"),
     )
     shared_without_allow_list = and_(
         ~has_allow_list,
