@@ -789,16 +789,48 @@
         const stepsView = document.getElementById("recipe-detail-instructions");
         stepsView.replaceChildren();
         const recipeSteps = String(recipe.instructions || "").replace(/\\n/g, "\n").split(/\r?\n/).map((step) => step.trim()).filter(Boolean);
+        const progressKey = "fc-v2-recipe-step-progress:" + String(snapshot.current_user_id || "guest");
+        const progressSignature = recipeSteps.join("\\n");
+        let progressStore = {};
+        try {
+          const parsed = JSON.parse(window.localStorage.getItem(progressKey) || "{}");
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) progressStore = parsed;
+        } catch (_) {}
+        const savedProgress = progressStore[String(recipe.id)];
+        const completedSteps = savedProgress && savedProgress.signature === progressSignature
+          && Array.isArray(savedProgress.completed)
+          ? new Set(savedProgress.completed.filter((index) => Number.isInteger(index) && index >= 0 && index < recipeSteps.length))
+          : new Set();
+        const persistStepProgress = () => {
+          progressStore[String(recipe.id)] = {
+            signature: progressSignature,
+            completed: [...completedSteps].sort((a, b) => a - b)
+          };
+          const entries = Object.entries(progressStore).slice(-100);
+          try { window.localStorage.setItem(progressKey, JSON.stringify(Object.fromEntries(entries))); } catch (_) {}
+        };
         if (!recipeSteps.length) { const empty = document.createElement("p"); empty.className = "fc-form-hint"; empty.textContent = "Приготовление не добавлено."; stepsView.append(empty); }
         recipeSteps.forEach((step, index) => {
           const card = document.createElement("button"); card.type = "button"; card.className = "fc-recipe-step-card";
-          card.setAttribute("aria-pressed", "false");
+          const done = completedSteps.has(index);
+          card.classList.toggle("is-done", done);
+          card.setAttribute("aria-pressed", String(done));
+          card.setAttribute("aria-label", "Шаг " + (index + 1) + (done ? ", выполнен" : ", не выполнен"));
           const heading = document.createElement("strong"); heading.textContent = "Шаг " + (index + 1);
           const content = document.createElement("span"); content.textContent = step;
           const check = document.createElement("span"); check.className = "fc-recipe-step-check"; check.textContent = "✓";
+          check.hidden = !done;
           card.append(heading, content, check);
-          card.addEventListener("click", () => { const done = card.classList.toggle("is-done"); card.setAttribute("aria-pressed", String(done)); check.hidden = !done; });
-          check.hidden = true; stepsView.append(card);
+          card.addEventListener("click", () => {
+            const nextDone = !completedSteps.has(index);
+            if (nextDone) completedSteps.add(index); else completedSteps.delete(index);
+            card.classList.toggle("is-done", nextDone);
+            card.setAttribute("aria-pressed", String(nextDone));
+            card.setAttribute("aria-label", "Шаг " + (index + 1) + (nextDone ? ", выполнен" : ", не выполнен"));
+            check.hidden = !nextDone;
+            persistStepProgress();
+          });
+          stepsView.append(card);
         });
         const editButton = document.getElementById("recipe-detail-edit");
         editButton.hidden = recipe.owner_id !== snapshot.current_user_id;
