@@ -98,7 +98,7 @@ class V2RecipesMealsApiTests(unittest.TestCase):
             created = solo.post("/api/v2/recipes", json={
                 "category": "Завтраки", "title": "Омлет",
                 "ingredients": "Молоко, яйца, сыр",
-                "instructions": "Смешать и приготовить", "is_shared": True,
+                "instructions": "Смешать и приготовить", "is_shared": False,
             }, headers=headers)
             self.assertEqual(created.status_code, 201, created.text)
             recipe = created.json()
