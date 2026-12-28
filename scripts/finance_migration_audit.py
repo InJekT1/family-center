@@ -106,7 +106,7 @@ def audit_materialized_finance(engine: Engine, report: dict[str, Any]) -> dict[s
                         bucket["amount_sum"] = round(float(bucket["amount_sum"]) + amount, 2)
                         if not math.isclose(amount, float(projection["amount"]), rel_tol=1e-9, abs_tol=1e-6):
                             issues.append(f"family {family_id}: transaction amount mismatch for source #{source_id}")
-                        for field in ("entry_type", "category", "user_id", "comment", "is_personal", "is_salary_contribution"):
+                        for field in ("entry_type", "category", "user_id", "comment", "is_personal", "is_salary_contribution", "author_name", "is_archived"):
                             if actual[field] != projection[field]:
                                 issues.append(f"family {family_id}: transaction {field} mismatch for source #{source_id}")
                         period = tables["finance_periods_v2"]

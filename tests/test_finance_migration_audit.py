@@ -33,6 +33,10 @@ class FinanceMigrationAuditTests(unittest.TestCase):
             entry = connection.execute(FinanceAccountEntry.__table__.select()).mappings().one()
             self.assertIsNotNone(entry["created_at"])
         self.assertFalse(result["database_mutated"])
+        with self.engine.connect() as connection:
+            tx = connection.execute(FinanceTransaction.__table__.select()).mappings().one()
+            self.assertEqual(tx["author_name"], "")
+            self.assertFalse(tx["is_archived"])
 
     def test_audit_detects_changed_transaction_amount_and_account_balance(self):
         with self.engine.begin() as connection:

@@ -23,7 +23,8 @@ def source_fixture():
             "id": 3, "family_id": 1, "user_id": 10, "type": "expense",
             "category": "Food", "amount": 12.5, "comment": "Synthetic",
             "is_personal": False, "is_salary_contribution": False,
-            "is_archived": False, "created_at": "2026-01-10 12:34:56",
+            "author_name": "Legacy Author", "is_archived": True,
+            "created_at": "2026-01-10 12:34:56",
             "period_label": "2026-01",
         }],
         "piggy_banks": [{
@@ -75,6 +76,10 @@ class FinanceMigrationMaterializerTests(unittest.TestCase):
     def test_materializes_all_supported_finance_rows_and_periods(self):
         result = materialize_finance_report(self.engine, self.report)
         self.assertEqual(result["status"], "complete")
+        with self.engine.connect() as connection:
+            tx = connection.execute(FinanceTransaction.__table__.select()).mappings().one()
+            self.assertEqual(tx["author_name"], "Legacy Author")
+            self.assertTrue(tx["is_archived"])
         self.assertEqual(result["inserted_counts"], {
             "categories": 1, "transactions": 1, "piggy_banks": 1,
             "mandatory_payments": 1,

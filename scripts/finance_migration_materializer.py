@@ -237,6 +237,8 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                         "amount": float(projection["amount"]), "comment": projection["comment"],
                         "is_personal": projection["is_personal"],
                         "is_salary_contribution": projection["is_salary_contribution"],
+                        "author_name": projection["author_name"],
+                        "is_archived": projection["is_archived"],
                         "occurred_at": expected_occurred_at,
                     })
                     existing_tx = connection.execute(
@@ -274,6 +276,8 @@ def materialize_finance_report(engine: Engine, report: dict[str, Any]) -> dict[s
                     amount=projection["amount"], comment=projection["comment"],
                     is_personal=projection["is_personal"],
                     is_salary_contribution=projection["is_salary_contribution"],
+                    author_name=projection["author_name"],
+                    is_archived=projection["is_archived"],
                     occurred_at=occurred_at,
                 ).returning(table.c.id)).scalar_one()
                 add_mapping(manifest_by_key[key], table.name, destination_id)
