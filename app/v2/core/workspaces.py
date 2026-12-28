@@ -152,6 +152,7 @@ def require_workspace_user(module_name: str, session_dependency):
             user.workspace_is_guest = False
             user.workspace_is_owner = user.family_id is None or db.scalar(select(WorkspaceAccess.id).where(
                 WorkspaceAccess.owner_id == user.id,
+                WorkspaceAccess.is_active.is_(True),
             ).limit(1)) is not None
             user.workspace_owner_id = user.id
             return user
