@@ -48,7 +48,7 @@ Status legend:
 - [x] Chat: invited guests can create direct/group rooms with active workspace members, exchange messages, and lose access immediately on revocation while the owner's chat history remains intact.
 - [x] Auto: vehicle, log, and maintenance mutations use author-or-workspace-owner rules; deleting a vehicle with linked budget expenses also requires `can_finance`, including after a guest's finance permission is revoked. Guest/owner regression tests cover maintenance, vehicle/log deletion, and finance-history protection.
 - [~] Historical author display remains available after membership revocation: task and shopping records preserve former guest author ID/name and shared rows; dashboard task and shopping cards display `Добавил: …` for multi-member workspaces. Extend equivalent display and retention checks to other shared modules.
-- [ ] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked.
+- [x] Define a non-destructive rehoming policy for legacy private records that a guest created inside an owner's family workspace before private guest creation was blocked. The policy preserves creator/workspace provenance, forbids automatic reassignment/deletion, and requires a reviewed dry-run, approvals, audit trail, and reversible transaction before any future remediation. Module-by-module quarantine verification remains open.
 - [x] Shared-record edit/delete paths in tasks, calendar, recipes, shopping, finance, home, health, and auto use author/workspace-owner guards; health measurement and vehicle maintenance exceptions were corrected and covered. Chat has no record-delete endpoint.
 
 ## 4. Finance correctness
