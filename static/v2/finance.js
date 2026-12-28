@@ -306,8 +306,9 @@
     financeApiRequest = apiRequest;
     financeRefreshDashboard = showDashboard;
     const summary = finance?.summary || finance || {};
-    financeAnalyticsVersion = (summary.transactions || []).map((item) =>
-      [item.id, item.entry_type, item.category, item.amount, item.comment, item.occurred_at, item.is_archived].join(":")
+    financeAnalyticsVersion = String(summary.period?.id || "") + ":" + (summary.transactions || []).map((item) =>
+      [item.id, item.entry_type, item.category, item.amount, item.comment, item.occurred_at,
+        item.is_archived, item.is_personal, item.is_shared, item.is_salary_contribution, item.user_id].join(":")
     ).join("|");
     document.getElementById("finance-income").textContent = money(summary.income);
     document.getElementById("finance-expense").textContent = money(summary.expense);
