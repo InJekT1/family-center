@@ -526,6 +526,8 @@ def checkout_active_items(
     }
     if len(scope_keys) != 1:
         raise ValueError("Нельзя закрыть одним чеком товары из разных пространств")
+    if len({item.is_shared for item in active}) != 1:
+        raise ValueError("Разделите личные и общие товары на разные чеки")
     receipt_family_id = active[0].family_id
     receipt_owner_id = (
         active[0].workspace_owner_id or _workspace_owner_id(user)
