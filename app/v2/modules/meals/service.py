@@ -230,8 +230,10 @@ def _add_ingredients_to_shopping(
             skipped.append(ingredient)
             continue
         db.add(ShoppingItem(
-            family_id=user.family_id, created_by=user.id, title=ingredient,
+            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+            created_by=user.id, title=ingredient,
             quantity="", store_name=store_name, notes=notes,
+            is_shared=bool(getattr(user, "workspace_is_guest", False)),
         ))
         created.append(ingredient)
         existing_keys.add(key)
