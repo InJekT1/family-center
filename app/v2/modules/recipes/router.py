@@ -47,8 +47,11 @@ def build_recipes_router(session_dependency):
     @router.delete("/categories/{category_name}", status_code=status.HTTP_204_NO_CONTENT)
     def remove_recipe_category(category_name: str, _csrf=Depends(require_csrf),
                                user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        if not service.delete_recipe_category(db, user, category_name):
-            raise HTTPException(status_code=404, detail="Категория не найдена")
+        try:
+            if not service.delete_recipe_category(db, user, category_name):
+                raise HTTPException(status_code=404, detail="Категория не найдена")
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @router.post("", status_code=status.HTTP_201_CREATED)
