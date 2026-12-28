@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from ...core.workspaces import has_workspace_permission, personal_workspace_scope, require_workspace_user, workspace_owner_id
@@ -13,7 +13,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from ..family.models import WorkspaceAccess
-from ..finance.models import FinanceTransaction
+from ..finance.models import FinanceTransaction, FinanceAccount, FinanceAccountEntry
 from ..finance.schemas import FinanceTransactionCreate, FinanceAccountTransferCreate
 from ..finance.common import _can_manage_shared_finance
 from ..finance import service as finance_service
@@ -120,6 +120,30 @@ def build_extended_router(session_dependency):
     def _get_vehicle(db, user, vehicle_id):
         return db.scalar(select(VehicleProfile).where(
             VehicleProfile.id == vehicle_id, *_vehicle_scope(VehicleProfile, user)
+        ))
+
+    def _refund_vehicle_log_fund(db, user, log):
+        if not log.is_budgeted or log.amount <= 0 or log.fund_source == "general":
+            return
+        fund_name = "Бензин" if log.fund_source == "fuel" else "ТО и ремонт"
+        account = next((item for item in finance_service.list_accounts(db, user)
+                        if item.name == fund_name and (not user.family_id or item.is_shared)), None)
+        if account is None:
+            raise HTTPException(status_code=409, detail="Не найден автомобильный фонд для возврата средств")
+        balance_after = db.execute(
+            update(FinanceAccount)
+            .where(FinanceAccount.id == account.id, FinanceAccount.is_active.is_(True))
+            .values(balance=func.round(FinanceAccount.balance + round(log.amount, 2), 2))
+            .returning(FinanceAccount.balance)
+            .execution_options(synchronize_session=False)
+        ).scalar_one_or_none()
+        if balance_after is None:
+            raise HTTPException(status_code=409, detail="Не удалось вернуть сумму в автомобильный фонд")
+        db.add(FinanceAccountEntry(
+            family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+            account_id=account.id, user_id=user.id, action="add",
+            amount=round(log.amount, 2), balance_after=balance_after,
+            comment=("Возврат из журнала автомобиля: " + (log.title or ""))[:300],
         ))
 
     @router.get("/api/v2/vehicles")
@@ -255,6 +279,7 @@ def build_extended_router(session_dependency):
                 detail="Для удаления автомобиля со связанными расходами нужны права на финансы",
             )
         for log in logs:
+            _refund_vehicle_log_fund(db, user, log)
             if log.finance_transaction_id:
                 transaction = db.get(FinanceTransaction, log.finance_transaction_id)
                 if transaction is not None and transaction.family_id == user.family_id and (
@@ -283,6 +308,7 @@ def build_extended_router(session_dependency):
         if item.finance_transaction_id and not has_workspace_permission(user, "finance"):
             raise HTTPException(status_code=403, detail="Для удаления связанного расхода нужны права на финансы")
         if item.finance_transaction_id:
+            _refund_vehicle_log_fund(db, user, item)
             transaction = db.get(FinanceTransaction, item.finance_transaction_id)
             if transaction is not None and transaction.family_id == user.family_id and (
                 (user.family_id is None and transaction.workspace_owner_id == workspace_owner_id(user))
@@ -580,6 +606,7 @@ def build_extended_router(session_dependency):
             workspace_owner_id=vehicle.workspace_owner_id or workspace_owner_id(user), is_shared=vehicle.is_shared,
             log_type="service", title=item.item_name, mileage=payload.mileage,
             amount=payload.amount, event_date=payload.serviced_on.isoformat(), notes=payload.notes.strip(),
+            fund_source=payload.fund_source,
         )
         db.add(log_entry)
         if payload.add_to_budget:
