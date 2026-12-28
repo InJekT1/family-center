@@ -10,14 +10,16 @@ from .models import Task, TaskAssignee
 def list_tasks(db: Session, family_id: int, user_id: int, include_completed: bool = True,
                include_archived: bool = False, due_from: datetime | None = None,
                due_to: datetime | None = None, assignee_id: int | None = None,
-               due_state: str = "all", now: datetime | None = None, q: str = "") -> list[Task]:
+               due_state: str = "all", now: datetime | None = None, q: str = "",
+               include_private: bool = True) -> list[Task]:
     if family_id is None:
         query = select(Task).where(Task.family_id.is_(None), Task.created_by == user_id)
     else:
-        query = select(Task).where(
-            Task.family_id == family_id,
-            or_(Task.is_shared.is_(True), Task.created_by == user_id),
-        )
+        query = select(Task).where(Task.family_id == family_id)
+        if include_private:
+            query = query.where(or_(Task.is_shared.is_(True), Task.created_by == user_id))
+        else:
+            query = query.where(Task.is_shared.is_(True))
     if not include_completed:
         query = query.where(Task.is_completed.is_(False))
     if not include_archived:
@@ -45,16 +47,17 @@ def list_tasks(db: Session, family_id: int, user_id: int, include_completed: boo
 
 def list_calendar_tasks(db: Session, family_id: int, user_id: int,
                         from_at: datetime | None = None, to_at: datetime | None = None,
-                        include_completed: bool = True, include_undated: bool = False) -> list[Task]:
+                        include_completed: bool = True, include_undated: bool = False,
+                        include_private: bool = True) -> list[Task]:
     if family_id is None:
         query = select(Task).where(Task.family_id.is_(None), Task.created_by == user_id,
                                    Task.is_archived.is_(False))
     else:
-        query = select(Task).where(
-            Task.family_id == family_id,
-            or_(Task.is_shared.is_(True), Task.created_by == user_id),
-            Task.is_archived.is_(False),
-        )
+        query = select(Task).where(Task.family_id == family_id, Task.is_archived.is_(False))
+        if include_private:
+            query = query.where(or_(Task.is_shared.is_(True), Task.created_by == user_id))
+        else:
+            query = query.where(Task.is_shared.is_(True))
     if not include_undated:
         query = query.where(Task.due_at.is_not(None))
     if from_at is not None:
@@ -66,23 +69,28 @@ def list_calendar_tasks(db: Session, family_id: int, user_id: int,
     return list(db.scalars(query.order_by(Task.due_at.asc(), Task.id.asc())).all())
 
 
-def get_task(db: Session, family_id: int | None, task_id: int, owner_id: int | None = None) -> Task | None:
+def get_task(db: Session, family_id: int | None, task_id: int, owner_id: int | None = None,
+             include_private: bool = True) -> Task | None:
     query = select(Task).where(Task.id == task_id, Task.family_id == family_id)
     if family_id is None:
         query = query.where(Task.created_by == owner_id)
+    elif not include_private:
+        query = query.where(Task.is_shared.is_(True))
     return db.scalar(query)
 
 
 def get_children(db: Session, family_id: int | None, parent_task_id: int,
-                 owner_id: int | None = None) -> list[Task]:
+                 owner_id: int | None = None, include_private: bool = True) -> list[Task]:
     query = select(Task).where(Task.family_id == family_id, Task.parent_task_id == parent_task_id)
     if family_id is None:
         query = query.where(Task.created_by == owner_id)
+    elif not include_private:
+        query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query.order_by(Task.id.asc())).all())
 
 
 def get_subtask_progress(db: Session, family_id: int, user_id: int,
-                         parent_ids: list[int]) -> dict[int, tuple[int, int]]:
+                         parent_ids: list[int], include_private: bool = True) -> dict[int, tuple[int, int]]:
     if not parent_ids:
         return {}
     query = select(Task.parent_task_id, Task.is_completed).where(
@@ -91,8 +99,11 @@ def get_subtask_progress(db: Session, family_id: int, user_id: int,
     if family_id is None:
         query = query.where(Task.family_id.is_(None), Task.created_by == user_id)
     else:
-        query = query.where(Task.family_id == family_id,
-                            or_(Task.is_shared.is_(True), Task.created_by == user_id))
+        query = query.where(Task.family_id == family_id)
+        if include_private:
+            query = query.where(or_(Task.is_shared.is_(True), Task.created_by == user_id))
+        else:
+            query = query.where(Task.is_shared.is_(True))
     rows = db.execute(query).all()
     progress: dict[int, list[int]] = {}
     for parent_id, completed in rows:
@@ -103,21 +114,25 @@ def get_subtask_progress(db: Session, family_id: int, user_id: int,
 
 
 def get_tasks_by_ids(db: Session, family_id: int | None, task_ids: list[int],
-                     owner_id: int | None = None) -> list[Task]:
+                     owner_id: int | None = None, include_private: bool = True) -> list[Task]:
     query = select(Task).where(Task.family_id == family_id, Task.id.in_(task_ids))
     if family_id is None:
         query = query.where(Task.created_by == owner_id)
+    elif not include_private:
+        query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query).all())
 
 
 def list_series(db: Session, family_id: int | None, root_id: int,
-                owner_id: int | None = None) -> list[Task]:
+                owner_id: int | None = None, include_private: bool = True) -> list[Task]:
     query = select(Task).where(
         Task.family_id == family_id,
         or_(Task.id == root_id, Task.recurrence_root_id == root_id),
     )
     if family_id is None:
         query = query.where(Task.created_by == owner_id)
+    elif not include_private:
+        query = query.where(Task.is_shared.is_(True))
     return list(db.scalars(query.order_by(Task.due_at.asc(), Task.id.asc())).all())
 
 
