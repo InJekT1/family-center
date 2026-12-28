@@ -616,9 +616,8 @@
           form.elements.item_ids.value = JSON.stringify(checked.map((item) => item.id));
           form.elements.store_name.value = quickShoppingForm?.elements.store_name.value || checked[0]?.store_name || "";
           form.elements.receipt_total.value = "";
-          const hasFamilyBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name);
-          form.elements.add_to_budget.disabled = true;
-          form.elements.add_to_budget.checked = hasFamilyBudget;
+          // Budget recording is available in personal and shared workspaces alike.
+          form.elements.add_to_budget.disabled = false;
           if (typeof dialog.showModal === "function") dialog.showModal();
         });
         purchaseAllButton.dataset.initialized = "true";
@@ -1095,7 +1094,11 @@
       development: true
     };
     document.querySelectorAll("[data-section-target]").forEach(button => {
-      const canOpen = Boolean(navAllowed[button.dataset.sectionTarget]);
+      const section = button.dataset.sectionTarget;
+      const sectionCards = [...document.querySelectorAll('[data-section="' + section + '"]')];
+      const allCardsDenied = sectionCards.length > 0 &&
+        sectionCards.every(card => card.dataset.workspaceAccessHidden === "true");
+      const canOpen = Boolean(navAllowed[section]) && !allCardsDenied;
       button.hidden = !canOpen;
       button.disabled = !canOpen;
     });
