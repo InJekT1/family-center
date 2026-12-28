@@ -88,9 +88,13 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         self.assertIn('workspaceListCache = result', today)
         self.assertIn('applyWorkspacePermissions();', today)
         workspace_change = today[today.index('workspaceSwitch?.addEventListener("change"'):]
+        immediate_acl_position = workspace_change.find('applyWorkspacePermissions();')
+        refresh_position = workspace_change.find('await showDashboard();')
+        self.assertGreaterEqual(immediate_acl_position, 0, "Workspace switch must apply ACL.")
+        self.assertGreaterEqual(refresh_position, 0, "Workspace switch must refresh the dashboard.")
         self.assertLess(
-            workspace_change.find('applyWorkspacePermissions();'),
-            workspace_change.find('await showDashboard();'),
+            immediate_acl_position,
+            refresh_position,
             "Cached ACL must be applied before the asynchronous dashboard refresh.",
         )
         self.assertIn('node.tagName === "DIALOG" && node.open', today)
