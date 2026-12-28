@@ -752,6 +752,8 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         deleted = self.client.delete("/api/v2/recipes/categories/Супы%20семьи", headers=self.headers())
         self.assertEqual(deleted.status_code, 204)
         self.assertNotIn("Супы семьи", self.client.get("/api/v2/recipes/categories").json()["categories"])
+        saved_recipe = self.client.get("/api/v2/recipes").json()["recipes"]
+        self.assertEqual(next(item for item in saved_recipe if item["id"] == recipe["id"])["category"], "Другое")
 
     def test_recipe_categories_are_isolated_between_families_and_personal_users(self):
         created = self.client.post(
