@@ -169,13 +169,23 @@ DEFAULT_RECIPE_CATEGORIES = (
 )
 
 
-def list_recipe_categories(db: Session, user: User) -> list[str]:
-    scope = RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
+def _recipe_category_scope(user: User):
+    return RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
         RecipeCategory.family_id.is_(None), RecipeCategory.owner_id == user.id
     )
+
+
+def list_recipe_categories(db: Session, user: User) -> list[str]:
+    scope = _recipe_category_scope(user)
     saved = list(db.scalars(select(RecipeCategory).where(scope).order_by(RecipeCategory.name)).all())
-    names = [item.name for item in saved]
-    return list(dict.fromkeys([*DEFAULT_RECIPE_CATEGORIES, *names]))
+    if not saved:
+        # Seed the editable defaults once for each family or standalone account.
+        saved = [RecipeCategory(family_id=user.family_id, owner_id=user.id, name=name)
+                 for name in DEFAULT_RECIPE_CATEGORIES]
+        db.add_all(saved)
+        db.commit()
+        saved.sort(key=lambda item: item.name)
+    return [item.name for item in saved]
 
 
 def create_recipe_category(db: Session, user: User, name: str) -> RecipeCategory:
@@ -192,9 +202,7 @@ def create_recipe_category(db: Session, user: User, name: str) -> RecipeCategory
 
 def rename_recipe_category(db: Session, user: User, old_name: str, new_name: str) -> bool:
     normalized = " ".join(new_name.split())
-    scope = RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
-        RecipeCategory.family_id.is_(None), RecipeCategory.owner_id == user.id
-    )
+    scope = _recipe_category_scope(user)
     item = db.scalar(select(RecipeCategory).where(scope, RecipeCategory.name == old_name))
     if item is None:
         return False
@@ -213,12 +221,13 @@ def rename_recipe_category(db: Session, user: User, old_name: str, new_name: str
 
 
 def delete_recipe_category(db: Session, user: User, name: str) -> bool:
-    scope = RecipeCategory.family_id == user.family_id if user.family_id is not None else and_(
-        RecipeCategory.family_id.is_(None), RecipeCategory.owner_id == user.id
-    )
-    item = db.scalar(select(RecipeCategory).where(scope, RecipeCategory.name == name))
+    scope = _recipe_category_scope(user)
+    categories = list(db.scalars(select(RecipeCategory).where(scope)).all())
+    item = next((category for category in categories if category.name == name), None)
     if item is None:
         return False
+    if len(categories) <= 1:
+        raise ValueError("Нельзя удалить последнюю категорию")
     db.delete(item)
     db.commit()
     return True
