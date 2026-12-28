@@ -176,7 +176,7 @@ def list_agenda(db: Session, user: User, from_at: datetime | None = None,
 def create_event(db: Session, user: User, payload: EventCreate) -> CalendarEvent:
     if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие события")
-    if user.family_id is None and payload.is_shared:
+    if user.family_id is None and not getattr(user, "workspace_is_guest", False) and payload.is_shared:
         raise ValueError("В личном пространстве нельзя создавать общие события")
     _validate_members(db, user.family_id, payload.allowed_user_ids)
     event = CalendarEvent(
