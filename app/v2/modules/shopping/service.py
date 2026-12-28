@@ -18,31 +18,31 @@ def _can_manage_shared_shopping(user: User) -> bool:
     return bool(getattr(user, "workspace_is_owner", False) or user.is_admin)
 
 
-def shopping_scope_clause(model, user: User):
-    personal = and_(model.family_id.is_(None), model.created_by == user.id)
+def _workspace_owner_id(user: User) -> int:
+    return int(getattr(user, "workspace_owner_id", user.id) or user.id)
+
+
+def _scope_clause(model, user: User, creator_column):
+    owner_id = _workspace_owner_id(user)
+    owner_scope = model.workspace_owner_id == owner_id
+    if getattr(user, "workspace_is_guest", False):
+        owner_scope = and_(owner_scope, model.is_shared.is_(True))
+    personal = and_(model.family_id.is_(None), owner_scope)
     if user.family_id is not None:
-        if not getattr(user, "workspace_is_guest", False):
-            return or_(model.family_id == user.family_id, personal)
-        return model.family_id == user.family_id
+        return or_(model.family_id == user.family_id, personal)
     return personal
+
+
+def shopping_scope_clause(model, user: User):
+    return _scope_clause(model, user, ShoppingItem.created_by)
 
 
 def _receipt_scope_clause(user: User):
-    personal = and_(ShoppingReceipt.family_id.is_(None), ShoppingReceipt.created_by == user.id)
-    if user.family_id is not None:
-        if not getattr(user, "workspace_is_guest", False):
-            return or_(ShoppingReceipt.family_id == user.family_id, personal)
-        return ShoppingReceipt.family_id == user.family_id
-    return personal
+    return _scope_clause(ShoppingReceipt, user, ShoppingReceipt.created_by)
 
 
 def store_scope_clause(user: User):
-    personal = and_(ShoppingStore.family_id.is_(None), ShoppingStore.owner_id == user.id)
-    if user.family_id is not None:
-        if not getattr(user, "workspace_is_guest", False):
-            return or_(ShoppingStore.family_id == user.family_id, personal)
-        return ShoppingStore.family_id == user.family_id
-    return personal
+    return _scope_clause(ShoppingStore, user, ShoppingStore.owner_id)
 
 
 PRODUCT_CATALOG = [
@@ -83,7 +83,7 @@ def _ensure_store(db: Session, user: User, name: str) -> None:
         return
     rows = db.scalars(select(ShoppingStore).where(store_scope_clause(user))).all()
     if not any(row.name.casefold() == clean.casefold() for row in rows):
-        db.add(ShoppingStore(family_id=user.family_id, owner_id=user.id, name=clean))
+        db.add(ShoppingStore(family_id=user.family_id, owner_id=user.id, workspace_owner_id=_workspace_owner_id(user), name=clean))
 
 
 def create_store(db: Session, user: User, name: str) -> dict:
@@ -242,6 +242,7 @@ def create_item(db: Session, user: User, payload: ShoppingItemCreate) -> Shoppin
     item = ShoppingItem(
         family_id=user.family_id,
         created_by=user.id,
+        workspace_owner_id=_workspace_owner_id(user),
         title=payload.title,
         quantity=payload.quantity,
         store_name=payload.store_name,
