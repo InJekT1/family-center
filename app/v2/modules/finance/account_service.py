@@ -6,7 +6,7 @@ from ..identity.models import User
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinanceIncomeSchedule, FinanceMandatoryPayment, FinanceTransaction
 from .schemas import FinanceAccountTransferCreate
-from .constants import SHOPPING_FUND_NAMES
+from .constants import SHOPPING_FUND_NAMES, VEHICLE_FUND_NAMES
 from .period_rules import month_day as _month_day
 from .common import get_or_create_current_period, get_or_create_user_period, _account_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope
 from .account_access import account_visibility_scope as _account_visibility_scope
@@ -31,7 +31,7 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
     accounts = list_accounts(db, user)
     by_name = {account.name: account for account in accounts if (not user.family_id or account.is_shared)}
     changed = False
-    for name in (*SHOPPING_FUND_NAMES, "Общий бюджет"):
+    for name in (*SHOPPING_FUND_NAMES, *VEHICLE_FUND_NAMES, "Общий бюджет"):
         if name not in by_name:
             account = FinanceAccount(
                 family_id=user.family_id, owner_id=user.id,
@@ -76,7 +76,6 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
         payout = period.end_date
     days_left = max(1, (payout - today).days)
 
-    budget_balance = 0.0
     if user.family_id:
         period = get_or_create_current_period(db, user.family_id, today, timezone_name)
         transactions = db.query(FinanceTransaction).filter(
@@ -85,12 +84,20 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
             FinanceTransaction.is_personal.is_(False),
             FinanceTransaction.is_archived.is_(False),
         ).all()
-        budget_balance = sum(
-            item.amount if item.entry_type == "income" else -item.amount
-            for item in transactions
-        )
-    fund_total = sum(by_name[name].balance for name in SHOPPING_FUND_NAMES)
-    general_balance = round(budget_balance - fund_total, 2) if user.family_id else 0.0
+    else:
+        period = get_or_create_user_period(db, user, today, timezone_name)
+        transactions = db.query(FinanceTransaction).filter(
+            FinanceTransaction.family_id.is_(None),
+            FinanceTransaction.workspace_owner_id == owner_id,
+            FinanceTransaction.period_id == period.id,
+            FinanceTransaction.is_archived.is_(False),
+        ).all()
+    budget_balance = sum(
+        item.amount if item.entry_type == "income" else -item.amount
+        for item in transactions
+    )
+    fund_total = sum(by_name[name].balance for name in (*SHOPPING_FUND_NAMES, *VEHICLE_FUND_NAMES))
+    general_balance = round(budget_balance - fund_total, 2)
     if round(by_name["Общий бюджет"].balance, 2) != general_balance:
         by_name["Общий бюджет"].balance = general_balance
         db.commit()
@@ -117,37 +124,15 @@ def transfer_general_budget_to_fund(
         raise ValueError("Сумма должна быть положительной")
     overview = ensure_shopping_funds(db, user, timezone_name)
     destination = next((item for item in list_accounts(db, user)
-                        if item.id == account_id and item.name in SHOPPING_FUND_NAMES and (not user.family_id or item.is_shared)), None)
+                        if item.id == account_id and item.name in (*SHOPPING_FUND_NAMES, *VEHICLE_FUND_NAMES)
+                        and (not user.family_id or item.is_shared)), None)
     if destination is None:
         return None
     amount = round(amount, 2)
-    if user.family_id is None:
-        try:
-            personal_after = db.execute(
-                update(FinanceAccount).where(
-                    FinanceAccount.id == destination.id,
-                    FinanceAccount.family_id.is_(None),
-                    FinanceAccount.owner_id == destination.owner_id,
-                    FinanceAccount.is_active.is_(True),
-                    _account_visibility_scope(user),
-                ).values(balance=func.round(FinanceAccount.balance + amount, 2))
-                .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
-            ).scalar_one_or_none()
-            if personal_after is None:
-                return None
-            db.add(FinanceAccountEntry(
-                family_id=None, workspace_owner_id=workspace_owner_id(user), account_id=destination.id, user_id=user.id,
-                action="add", amount=amount, balance_after=personal_after,
-                comment="Пополнение личного фонда",
-            ))
-            db.commit()
-            return {"account_id": destination.id, "name": destination.name,
-                    "balance": round(personal_after, 2), "general_budget_balance": 0.0}
-        except Exception:
-            db.rollback()
-            raise
+    if amount > round(float(overview["general_budget_balance"]), 2):
+        raise ValueError("Недостаточно средств в общем бюджете")
     source = next((item for item in list_accounts(db, user)
-                   if item.name == "Общий бюджет" and item.is_shared), None)
+                   if item.name == "Общий бюджет" and (not user.family_id or item.is_shared)), None)
     if source is None:
         return None
     transfer = transfer_between_accounts(
@@ -176,7 +161,7 @@ def transfer_general_budget_to_fund(
 def spend_shopping_fund(db: Session, user: User, account_id: int, amount: float, comment: str = ""):
     if amount <= 0 or amount >= float("inf"):
         raise ValueError("Сумма списания должна быть положительной")
-    account = next((item for item in list_accounts(db, user) if item.id == account_id and item.name in SHOPPING_FUND_NAMES), None)
+    account = next((item for item in list_accounts(db, user) if item.id == account_id and item.name in (*SHOPPING_FUND_NAMES, *VEHICLE_FUND_NAMES)), None)
     if account is None:
         return None
     if user.family_id:
