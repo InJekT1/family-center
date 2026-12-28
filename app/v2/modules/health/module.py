@@ -1,4 +1,4 @@
-from ...core.workspaces import require_workspace_user, workspace_owner_id
+from ...core.workspaces import personal_workspace_scope, require_workspace_user, workspace_owner_id
 from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -155,8 +155,9 @@ def list_health_records(db: Session, user: User, record_type: str = "",
                         date_from: str = "", date_to: str = "") -> list[dict]:
     # Standalone accounts use NULL family_id and are scoped strictly by owner.
     # Family/workspace views see shared records plus their own private records.
+    personal = personal_workspace_scope(HealthRecord, user, shared_only=_is_workspace_guest(user))
     if user.family_id is None:
-        scope = HealthRecord.owner_id == user.id
+        scope = personal
     elif _is_workspace_guest(user):
         scope = (HealthRecord.family_id == user.family_id) & HealthRecord.is_shared.is_(True)
     else:
@@ -198,8 +199,9 @@ def _require_family(user: User) -> None:
 
 
 def _editable(db: Session, user: User, record_id: int) -> HealthRecord:
+    personal = personal_workspace_scope(HealthRecord, user, shared_only=_is_workspace_guest(user))
     scope = (
-        (HealthRecord.owner_id == user.id) if user.family_id is None
+        personal if user.family_id is None
         else ((HealthRecord.family_id == user.family_id) & (
             HealthRecord.is_shared.is_(True) if _is_workspace_guest(user)
             else or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)
@@ -266,8 +268,9 @@ def build_health_router(session_dependency):
                     raise HTTPException(status_code=422, detail="Дата должна быть в формате ГГГГ-ММ-ДД")
         if date_from and date_to and date_from > date_to:
             raise HTTPException(status_code=422, detail="Начальная дата не может быть позже конечной")
+        personal = personal_workspace_scope(ChildMeasurement, user, shared_only=_is_workspace_guest(user))
         if user.family_id is None:
-            scope = (ChildMeasurement.family_id.is_(None)) & (ChildMeasurement.owner_id == user.id)
+            scope = personal
         elif _is_workspace_guest(user):
             scope = (ChildMeasurement.family_id == user.family_id) & ChildMeasurement.is_shared.is_(True)
         else:
@@ -331,8 +334,8 @@ def build_health_router(session_dependency):
         _csrf: Annotated[None, Depends(require_csrf)],
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
-        scope = (ChildMeasurement.family_id.is_(None) & (ChildMeasurement.owner_id == user.id)
-                 if user.family_id is None else ChildMeasurement.family_id == user.family_id)
+        personal = personal_workspace_scope(ChildMeasurement, user, shared_only=_is_workspace_guest(user))
+        scope = (personal if user.family_id is None else ChildMeasurement.family_id == user.family_id)
         query = select(ChildMeasurement).where(ChildMeasurement.id == measurement_id, scope)
         if user.family_id is not None:
             query = query.where(
@@ -400,7 +403,8 @@ def build_health_router(session_dependency):
         if _is_workspace_guest(user) and not payload.is_shared:
             raise HTTPException(status_code=422, detail="В общем пространстве гостю доступны только общие медицинские записи")
         item = HealthRecord(
-            family_id=user.family_id, owner_id=user.id, member_name=payload.member_name,
+            family_id=user.family_id, owner_id=user.id, workspace_owner_id=workspace_owner_id(user),
+            member_name=payload.member_name,
             record_type=payload.record_type, title=payload.title, details=payload.details.strip(),
             event_date=payload.event_date, reminder_date=payload.reminder_date,
             status=payload.status, is_shared=payload.is_shared,
