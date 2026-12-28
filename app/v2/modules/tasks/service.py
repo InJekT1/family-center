@@ -13,6 +13,11 @@ def _workspace_owner_id(user: User) -> int | None:
     return getattr(user, "workspace_owner_id", user.id) if user.family_id is None else None
 
 
+def _repository_scope_user_id(user: User) -> int:
+    """Use actor identity in family scopes and workspace owner in personal scopes."""
+    return user.id if user.family_id is not None else _workspace_owner_id(user)
+
+
 def _include_private_tasks(user: User) -> bool:
     """Only workspace owners may see their own private rows in a shared family."""
     return not bool(getattr(user, "workspace_is_guest", False))
@@ -30,7 +35,7 @@ def list_family_tasks(db: Session, user: User, include_completed: bool = True,
                       due_to: datetime | None = None, assignee_id: int | None = None,
                       due_state: str = "all", now: datetime | None = None, q: str = "") -> list[Task]:
     return repository.list_tasks(
-        db, user.family_id, _workspace_owner_id(user), include_completed, include_archived, due_from, due_to,
+        db, user.family_id, _repository_scope_user_id(user), include_completed, include_archived, due_from, due_to,
         assignee_id, due_state, now, q, _include_private_tasks(user),
     )
 
@@ -63,7 +68,7 @@ def _validate_parent(db: Session, user: User, parent_task_id: int | None,
         return None
     if current_task_id == parent_task_id:
         raise ValueError("Задача не может быть родителем самой себя")
-    parent = repository.get_task(db, user.family_id, parent_task_id, _workspace_owner_id(user), _include_private_tasks(user))
+    parent = repository.get_task(db, user.family_id, parent_task_id, _repository_scope_user_id(user), _include_private_tasks(user))
     if parent is None:
         raise ValueError("Родительская задача не найдена в вашей семье")
     if parent.parent_task_id is not None:
