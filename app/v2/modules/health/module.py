@@ -158,12 +158,15 @@ def list_health_records(db: Session, user: User, record_type: str = "",
     personal = personal_workspace_scope(HealthRecord, user, shared_only=_is_workspace_guest(user))
     if user.family_id is None:
         scope = personal
-    elif _is_workspace_guest(user):
-        scope = (HealthRecord.family_id == user.family_id) & HealthRecord.is_shared.is_(True)
     else:
-        scope = (HealthRecord.family_id == user.family_id) & (
-            or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)
+        family_scope = (
+            (HealthRecord.family_id == user.family_id) & HealthRecord.is_shared.is_(True)
+            if _is_workspace_guest(user)
+            else (HealthRecord.family_id == user.family_id) & (
+                or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)
+            )
         )
+        scope = or_(family_scope, personal)
     query = select(HealthRecord).where(scope).order_by(
         HealthRecord.reminder_date.asc(), HealthRecord.event_date.asc(), HealthRecord.id.desc()
     )
@@ -202,10 +205,13 @@ def _editable(db: Session, user: User, record_id: int) -> HealthRecord:
     personal = personal_workspace_scope(HealthRecord, user, shared_only=_is_workspace_guest(user))
     scope = (
         personal if user.family_id is None
-        else ((HealthRecord.family_id == user.family_id) & (
-            HealthRecord.is_shared.is_(True) if _is_workspace_guest(user)
-            else or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)
-        ))
+        else or_(
+            (HealthRecord.family_id == user.family_id) & (
+                HealthRecord.is_shared.is_(True) if _is_workspace_guest(user)
+                else or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)
+            ),
+            personal,
+        )
     )
     item = db.scalar(select(HealthRecord).where(HealthRecord.id == record_id, scope))
     if item is None:
@@ -271,12 +277,15 @@ def build_health_router(session_dependency):
         personal = personal_workspace_scope(ChildMeasurement, user, shared_only=_is_workspace_guest(user))
         if user.family_id is None:
             scope = personal
-        elif _is_workspace_guest(user):
-            scope = (ChildMeasurement.family_id == user.family_id) & ChildMeasurement.is_shared.is_(True)
         else:
-            scope = (ChildMeasurement.family_id == user.family_id) & (
-                or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id)
+            family_scope = (
+                (ChildMeasurement.family_id == user.family_id) & ChildMeasurement.is_shared.is_(True)
+                if _is_workspace_guest(user)
+                else (ChildMeasurement.family_id == user.family_id) & (
+                    or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id)
+                )
             )
+            scope = or_(family_scope, personal)
         query = select(ChildMeasurement).where(scope).order_by(
             ChildMeasurement.measured_on.desc(), ChildMeasurement.id.desc()
         )
@@ -333,7 +342,7 @@ def build_health_router(session_dependency):
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
     ):
         personal = personal_workspace_scope(ChildMeasurement, user, shared_only=_is_workspace_guest(user))
-        scope = (personal if user.family_id is None else ChildMeasurement.family_id == user.family_id)
+        scope = (personal if user.family_id is None else or_(ChildMeasurement.family_id == user.family_id, personal))
         query = select(ChildMeasurement).where(ChildMeasurement.id == measurement_id, scope)
         if user.family_id is not None:
             query = query.where(
