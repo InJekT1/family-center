@@ -71,7 +71,7 @@ def _validate_members(db: Session, user: User, user_ids: list[int]) -> None:
         return
     owner_id = int(getattr(user, "workspace_owner_id", user.id) or user.id)
     allowed_ids = {owner_id}
-    if user.family_id is not None:
+    if user.family_id is not None and not getattr(user, "workspace_is_guest", False):
         allowed_ids.update(repository.family_member_ids(db, user.family_id, user_ids))
     allowed_ids.update(db.scalars(select(WorkspaceAccess.member_id).where(
         WorkspaceAccess.owner_id == owner_id,
