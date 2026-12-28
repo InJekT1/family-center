@@ -116,6 +116,9 @@ def require_module_access(module_name: str, session_dependency):
             raise HTTPException(status_code=404, detail="Пространство не найдено")
         if not getattr(access, permission_field):
             raise HTTPException(status_code=403, detail="Нет доступа к этому разделу")
+        owner = db.get(User, selected_owner_id)
+        if owner is None or (owner.family_id is not None and not owner.is_admin):
+            raise HTTPException(status_code=404, detail="Пространство не найдено")
 
         return WorkspaceContext(
             owner_id=selected_owner_id,
@@ -223,7 +226,7 @@ def resolve_workspace_actor(session_dependency):
         if access is None:
             raise HTTPException(status_code=404, detail="Пространство не найдено")
         owner = db.get(User, selected_owner_id)
-        if owner is None:
+        if owner is None or (owner.family_id is not None and not owner.is_admin):
             raise HTTPException(status_code=404, detail="Пространство не найдено")
         context = WorkspaceContext(
             owner_id=selected_owner_id, member_id=user.id, is_owner=False,
