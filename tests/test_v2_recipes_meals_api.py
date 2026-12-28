@@ -611,6 +611,16 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertEqual(invalid_range.status_code, 422)
 
 
+    def test_recipe_cooking_steps_persist_per_user_and_reset_when_instructions_change(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.assertIn('fc-v2-recipe-step-progress:', script)
+        self.assertIn('snapshot.current_user_id', script)
+        self.assertIn('signature: progressSignature', script)
+        self.assertIn('savedProgress.signature === progressSignature', script)
+        self.assertIn('window.localStorage.setItem(progressKey', script)
+        self.assertIn('card.setAttribute("aria-pressed", String(nextDone))', script)
+
     def test_weekly_menu_copy_confirmation_uses_created_count(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
