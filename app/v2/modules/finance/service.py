@@ -1356,7 +1356,6 @@ def list_mandatory_runs(db: Session, user: User, period_id: int | None = None):
         FinanceMandatoryPayment.id == FinanceMandatoryPaymentRun.mandatory_payment_id,
     ).filter(
         _mandatory_scope(user),
-        FinanceMandatoryPayment.is_active.is_(True),
         or_(
             FinanceMandatoryPaymentRun.family_id == FinanceMandatoryPayment.family_id,
             and_(
