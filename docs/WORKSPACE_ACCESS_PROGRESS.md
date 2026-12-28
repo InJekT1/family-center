@@ -65,6 +65,8 @@ Status legend:
 - [~] Destructive actions have confirmation in several flows; complete module-wide audit and bulk-delete safeguards remain pending.
 - [x] Shopping/task author labels are rendered on dashboard cards in multi-member workspaces when the API provides an author name.
 - [ ] Shopping WebSocket updates without full page rerender or loss of scroll/focus.
+- [~] V2 vehicle module has multi-vehicle profiles, paginated/filterable logs, maintenance rules/completion and monthly cost summaries in API/UI; still needs legacy-data import reconciliation and a full owner/guest mobile E2E pass.
+- [~] V2 chat has room creation/listing, message send/history pagination/search in API/UI; realtime delivery, push notifications, reconnect behavior and full mobile E2E remain outstanding.
 - [~] iPhone safe-area CSS and mobile dialog sizing are implemented; verify keyboard behavior, scrolling, and Safari interactions on a real device.
 - [ ] Keep mobile dashboard compact and avoid rendering every module as a large home-screen card.
 
@@ -94,8 +96,8 @@ Status legend:
 
 ## Next implementation batch
 
-1. Design and implement explicit workspace-owner columns for family-less shared spaces, with staged data migration and per-module scoping; do not make those spaces selectable until safe.
+1. Keep family-less shared spaces blocked until all module schemas/repositories enforce explicit workspace-owner scope; finish the task/calendar owner-scope implementation and migration rehearsal before lifting the guard.
 2. Complete the endpoint-by-endpoint authorization/deletion audit, historical author labels, and legacy private-row rehoming.
-3. Complete shopping checkout ↔ budget ↔ receipt reconciliation, including no-double-count invariants.
-4. Add shared shopping/task author labels and WebSocket partial updates; manually verify existing Wake Lock/modal safeguards on iPhone Safari.
-5. Add auth renewal and finance ledger edge-case regression tests, then run full CI and fix every failure.
+3. Complete shopping checkout ↔ budget ↔ receipt reconciliation, including no-double-count invariants, plus concurrent-transfer/account-adjustment coverage.
+4. Add shopping WebSocket partial updates and chat realtime/reconnect behavior; manually verify Wake Lock, keyboard, dialogs and scroll/focus on iPhone Safari.
+5. Build and reconcile the legacy-to-V2 import with dry-run/rollback, then run full personal/family and owner/guest E2E suites.
