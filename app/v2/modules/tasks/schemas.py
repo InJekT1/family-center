@@ -12,7 +12,7 @@ class TaskCreate(BaseModel):
     due_at: datetime | None = None
     repeat_interval: str = "once"
     custom_next_at: datetime | None = None
-    is_shared: bool = True
+    is_shared: bool = False
     parent_task_id: int | None = Field(default=None, gt=0)
     assigned_user_ids: list[int] = Field(default_factory=list, max_length=50)
 
