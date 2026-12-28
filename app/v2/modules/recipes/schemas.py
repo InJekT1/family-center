@@ -8,7 +8,7 @@ class RecipeCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     ingredients: str = Field(min_length=1, max_length=12000)
     instructions: str = Field(default="", max_length=20000)
-    is_shared: bool = True
+    is_shared: bool = False
 
     @field_validator("category", "title", "ingredients", "instructions")
     @classmethod
