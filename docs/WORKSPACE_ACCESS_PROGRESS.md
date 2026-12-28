@@ -221,3 +221,13 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 - [x] Added category update and soft-deactivation; only the creator or workspace administrator may change/deactivate a category. Existing transactions retain their original category text.
 - [x] Added account update and soft-deactivation; only the author or workspace administrator may change the account. Non-zero balances and system funds block deactivation, and inactive-account ledger history remains readable.
 - [ ] Continue the stage 3 pass for shopping receipts/checkout, meal-plan side effects, recipes, task/calendar series, health/home/vehicle/chat child records, and cross-module finance links.
+
+
+### Shopping and cross-module finance integration
+
+- [x] Shopping scope helpers now consistently resolve item, store, and receipt scopes; receipt and store helpers are explicitly defined alongside the shared workspace scope.
+- [x] Checkout refuses to combine shopping items from different workspace scopes in one receipt. Receipt ownership, store creation, and any linked finance transaction follow the source items' scope; selected funds must belong to that same scope.
+- [x] Linked family-budget transactions created by checkout now carry the correct explicit sharing state and author snapshot, so invited members can see only a transaction derived from shared items.
+- [x] Shopping item and receipt API responses expose `is_shared`; guest edits may update a shared item without accidentally trying to change its sharing state.
+- [x] Bulk receipt-history deletion is restricted to receipts authored by the requesting member and leaves linked finance transactions intact.
+- [ ] Continue auditing cross-module actions that create shopping entries from meals/recipes and actions that create finance transactions from other modules.
