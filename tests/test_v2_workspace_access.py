@@ -278,6 +278,69 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         finally:
             guest.close()
 
+    def test_dashboard_snapshot_only_includes_authorized_workspace_modules(self):
+        from sqlalchemy.orm import Session
+        from app.v2.modules.identity.models import User
+        from app.v2.modules.recipes.models import Recipe
+
+        with Session(self.engine) as db:
+            owner = db.get(User, 101)
+            db.add(Recipe(
+                family_id=owner.family_id, owner_id=owner.id, category="Другое",
+                title="Общий рецепт для панели", ingredients="Мука",
+                instructions="", is_shared=True,
+            ))
+            db.commit()
+
+        headers = {"x-csrf-token": self.csrf}
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_recipes": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            snapshot = guest.get(
+                "/api/v2/dashboard/snapshot",
+                headers={"X-Workspace-Owner-ID": "101"},
+            )
+            self.assertEqual(snapshot.status_code, 200, snapshot.text)
+            data = snapshot.json()
+            self.assertEqual(
+                {item["title"] for item in data["meals"]["recipes"]},
+                {"Общий рецепт для панели"},
+            )
+            self.assertEqual(data["tasks"]["items"], [])
+            self.assertEqual(data["shopping"]["items"], [])
+            self.assertEqual(data["shopping"]["stores"], [])
+            self.assertEqual(data["health"]["items"], [])
+            self.assertEqual(data["home"]["items"], [])
+            self.assertIsNone(data["family"])
+        finally:
+            guest.close()
+
+    def test_workspace_list_hides_foreign_personal_spaces_until_data_scope_supports_them(self):
+        from sqlalchemy.orm import Session
+        from app.v2.modules.identity.models import User
+        from app.v2.modules.family.models import WorkspaceAccess
+
+        with Session(self.engine) as db:
+            db.add(User(
+                id=103, username="standalone-owner", display_name="Отдельный владелец",
+                hashed_password=hash_password("workspace test password"),
+                family_id=None,
+            ))
+            db.add(WorkspaceAccess(
+                owner_id=103, member_id=102, invited_by=103,
+                can_recipes=True, is_active=True,
+            ))
+            db.commit()
+
+        workspaces = self.client.get("/api/v2/workspaces")
+        self.assertEqual(workspaces.status_code, 200, workspaces.text)
+        self.assertNotIn(103, {item["owner_id"] for item in workspaces.json()["available"]})
+
     def test_user_cannot_grant_access_to_self_or_unknown_user(self):
         headers = {"x-csrf-token": self.csrf}
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
