@@ -38,6 +38,7 @@ def _new_meal_owner(user: User) -> dict:
         "family_id": user.family_id,
         "user_id": None if user.family_id is not None else user.id,
         "workspace_owner_id": workspace_owner_id(user),
+        "is_shared": bool(getattr(user, "workspace_is_guest", False)),
     }
 
 
