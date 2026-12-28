@@ -5,7 +5,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest
+from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest, RecipeCategoryCreate, RecipeCategoryUpdate
 
 
 def build_recipes_router(session_dependency):
@@ -20,6 +20,36 @@ def build_recipes_router(session_dependency):
     ):
         return {"recipes": [service.serialize_recipe(item)
                             for item in service.list_recipes(db, user, q, category)]}
+
+    @router.get("/categories")
+    def get_recipe_categories(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        return {"categories": service.list_recipe_categories(db, user)}
+
+    @router.post("/categories", status_code=status.HTTP_201_CREATED)
+    def post_recipe_category(payload: RecipeCategoryCreate, _csrf=Depends(require_csrf),
+                             user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            item = service.create_recipe_category(db, user, payload.name)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"id": item.id, "name": item.name}
+
+    @router.patch("/categories/{category_name}")
+    def patch_recipe_category(category_name: str, payload: RecipeCategoryUpdate, _csrf=Depends(require_csrf),
+                              user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        try:
+            if not service.rename_recipe_category(db, user, category_name, payload.name):
+                raise HTTPException(status_code=404, detail="Категория не найдена")
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"categories": service.list_recipe_categories(db, user)}
+
+    @router.delete("/categories/{category_name}", status_code=status.HTTP_204_NO_CONTENT)
+    def remove_recipe_category(category_name: str, _csrf=Depends(require_csrf),
+                               user: User = Depends(current_user), db: Session = Depends(session_dependency)):
+        if not service.delete_recipe_category(db, user, category_name):
+            raise HTTPException(status_code=404, detail="Категория не найдена")
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @router.post("", status_code=status.HTTP_201_CREATED)
     def post_recipe(payload: RecipeCreate, _csrf=Depends(require_csrf),
