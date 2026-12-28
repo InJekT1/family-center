@@ -151,10 +151,13 @@
   };
   const setSection = (section) => {
     if (!sectionTargets.has(section)) return;
+    const targetButton = document.querySelector('[data-section-target="' + section + '"]');
+    if (section !== "today" && targetButton?.hidden) section = "today";
     activeSection = section;
     try { window.localStorage.setItem("fc-v2-section", section); } catch (_) {}
     document.querySelectorAll("[data-section]").forEach((panel) => {
-      const isActive = panel.dataset.section === section;
+      const hasWorkspaceAccess = panel.dataset.workspaceAccessHidden !== "true";
+      const isActive = panel.dataset.section === section && hasWorkspaceAccess;
       panel.hidden = !isActive;
       if (isActive) panel.style.removeProperty("display");
       else panel.style.setProperty("display", "none", "important");
@@ -991,10 +994,12 @@
 
   let settingsController = null;
   let workspaceOptionsLoaded = false;
+  let workspaceListCache = null;
   const workspaceSwitch = document.getElementById("workspace-switch");
   const loadWorkspaceOptions = async (force = false) => {
     if (!workspaceSwitch || (workspaceOptionsLoaded && !force)) return;
     const result = await apiRequest("/api/v2/workspaces");
+    workspaceListCache = result;
     const options = [{ owner_id: null, label: "Личное пространство" }, ...(result.available || [])];
     const validOwners = new Set(options.filter((item) => item.workspace_ready !== false).map((item) => item.owner_id === null ? "" : String(item.owner_id)));
     if (selectedWorkspaceOwnerId && !validOwners.has(String(selectedWorkspaceOwnerId))) {
@@ -1016,6 +1021,80 @@
     if (workspaceLabel) workspaceLabel.hidden = options.length < 2;
     workspaceOptionsLoaded = true;
   };
+
+  const applyWorkspacePermissions = () => {
+    const selected = selectedWorkspaceOwnerId
+      ? (workspaceListCache?.available || []).find(item => Number(item.owner_id) === Number(selectedWorkspaceOwnerId))
+      : null;
+    const permissions = selected?.permissions || (selectedWorkspaceOwnerId ? {} : {
+      can_shopping: true, can_recipes: true, can_finance: true, can_tasks: true,
+      can_auto: true, can_home: true, can_health: true, can_chat: true
+    });
+    const allowed = (key) => Boolean(permissions[key]);
+    const canManage = !selectedWorkspaceOwnerId && Boolean(workspaceListCache?.can_manage);
+    const setNodeAccess = (id, canAccess) => {
+      const node = document.getElementById(id);
+      if (!node) return;
+      node.dataset.workspaceAccessHidden = canAccess ? "false" : "true";
+      node.hidden = !canAccess;
+      if (canAccess) node.style.removeProperty("display");
+      else node.style.setProperty("display", "none", "important");
+    };
+    const canShopping = allowed("can_shopping");
+    const canRecipes = allowed("can_recipes");
+    setNodeAccess("tasks-card", allowed("can_tasks"));
+    setNodeAccess("calendar-card", allowed("can_tasks"));
+    setNodeAccess("birthdays-card", allowed("can_home"));
+    setNodeAccess("finance-card", allowed("can_finance"));
+    setNodeAccess("shopping-workspace", canShopping || canRecipes);
+    setNodeAccess("health-card", allowed("can_health"));
+    setNodeAccess("medication-card", allowed("can_health"));
+    setNodeAccess("storage-card", allowed("can_home"));
+    setNodeAccess("vehicle-card", allowed("can_auto"));
+    setNodeAccess("family-chat-card", allowed("can_chat"));
+    setNodeAccess("family-status-card", !selectedWorkspaceOwnerId);
+    setNodeAccess("workspace-access-details", canManage);
+
+    setNodeAccess("shopping-funds", canShopping);
+    setNodeAccess("shopping-entry", canShopping);
+    setNodeAccess("shopping-card", canShopping);
+    setNodeAccess("shopping-history-archive", canShopping);
+    setNodeAccess("shopping-recipes-archive", canRecipes);
+    setNodeAccess("recipe-editor-dialog", canRecipes);
+    setNodeAccess("recipe-create-open", canRecipes);
+    setNodeAccess("meal-recipe-select", canRecipes);
+    setNodeAccess("meal-slot-recipe", canRecipes);
+    [
+      "meal-day-switch", "meal-week-summary", "meal-week-progress", "meal-week-list",
+      "weekly-menu-ingredients-open", "dated-meal-tools", "dated-meals-archive",
+      "quick-meal-form", "meal-slot-dialog"
+    ].forEach(id => setNodeAccess(id, canShopping));
+
+    shoppingTabs.forEach(button => {
+      const tab = button.dataset.shoppingTab;
+      button.hidden = tab === "list" || tab === "menu" ? !canShopping : !(canShopping || canRecipes);
+    });
+    const currentTab = shoppingWorkspace?.dataset.shoppingTab || "list";
+    setShoppingTab(canShopping ? currentTab : (canRecipes ? "archive" : "list"));
+
+    const navAllowed = {
+      today: true,
+      family: !selectedWorkspaceOwnerId || allowed("can_tasks") || allowed("can_home") || allowed("can_auto") || allowed("can_chat"),
+      shopping: canShopping || canRecipes,
+      finance: allowed("can_finance"),
+      development: true
+    };
+    document.querySelectorAll("[data-section-target]").forEach(button => {
+      const canOpen = Boolean(navAllowed[button.dataset.sectionTarget]);
+      button.hidden = !canOpen;
+      button.disabled = !canOpen;
+    });
+    if (!navAllowed[activeSection]) {
+      activeSection = "today";
+      try { window.localStorage.setItem("fc-v2-section", activeSection); } catch (_) {}
+    }
+  };
+
   workspaceSwitch?.addEventListener("change", async () => {
     const next = Number(workspaceSwitch.value);
     selectedWorkspaceOwnerId = Number.isInteger(next) && next > 0 ? next : null;
@@ -1037,7 +1116,8 @@
   });
 
   const showDashboard = async () => {
-    await loadWorkspaceOptions();
+    await loadWorkspaceOptions(true);
+    applyWorkspacePermissions();
     const workspaceHeader = selectedWorkspaceOwnerId
       ? { "X-Workspace-Owner-ID": String(selectedWorkspaceOwnerId) } : {};
     const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin", headers: workspaceHeader });
