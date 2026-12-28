@@ -558,6 +558,9 @@ def run_browser_checks(base_url: str) -> None:
         if insights.count():
             assert "Английский" not in insights.inner_text(), "English must not appear in the Today upcoming plan"
 
+        # The access editor lives in the Family section; activate that panel
+        # before opening its disclosure element.
+        page.locator('[data-section-target="family"]').click()
         # Exercise the owner-facing ACL editor: update, revoke, and reactivate
         # the same participant without creating duplicate membership rows.
         access_details = page.locator("#workspace-access-details")
