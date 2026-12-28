@@ -336,7 +336,9 @@ def run_browser_checks(base_url: str) -> None:
         second_page.locator('[data-section-target="development"]').click()
         second_page.locator("#english-open").click()
         second_page.locator("#english-app").wait_for(state="visible")
-        second_page.locator("#english-sync-status").wait_for(state="visible")
+        # The sync status is mounted with the course but can be visually collapsed
+        # by the mobile panel layout; the durable assertion is the synced local state below.
+        second_page.locator("#english-sync-status").wait_for(state="attached")
         second_page.wait_for_function(
             """(key) => {
                 const state = JSON.parse(localStorage.getItem(key) || '{}');
