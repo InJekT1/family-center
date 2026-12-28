@@ -363,12 +363,18 @@
         });
       }
       const statusCard = $("family-status-list")?.closest(".fc-card");
-      if (statusCard) statusCard.hidden = !canViewFamilyStatus;
+      if (statusCard) {
+        statusCard.dataset.workspaceAccessHidden = canViewFamilyStatus ? "false" : "true";
+        statusCard.hidden = !canViewFamilyStatus;
+      }
     } catch (error) {
       workspaceIsGuest = true;
       canViewFamilyStatus = false;
       const statusCard = $("family-status-list")?.closest(".fc-card");
-      if (statusCard) statusCard.hidden = true;
+      if (statusCard) {
+        statusCard.dataset.workspaceAccessHidden = "true";
+        statusCard.hidden = true;
+      }
       note(error.message);
     }
     const jobs=[
