@@ -8,7 +8,7 @@ from ..recipes.service import _ingredient_parts, get_recipe
 from ..shopping.models import ShoppingItem
 from ..shopping.service import shopping_scope_clause
 from .models import DatedMealPlan, WeeklyMealPlan
-from .schemas import MEAL_TYPES, MealSlotUpdate
+from .schemas import DATED_MEAL_TYPES, MEAL_TYPES, MealSlotUpdate
 
 
 
@@ -117,7 +117,7 @@ def list_dated_slots(
 def set_dated_slot(
     db: Session, user: User, plan_date: date, meal_type: str, payload: MealSlotUpdate
 ) -> dict:
-    if meal_type not in MEAL_TYPES:
+    if meal_type not in DATED_MEAL_TYPES:
         raise ValueError("Некорректный приём пищи")
     recipe = _validated_recipe(db, user, payload.recipe_id)
     row = db.scalar(select(DatedMealPlan).where(
