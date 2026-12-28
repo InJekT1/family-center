@@ -15,7 +15,17 @@ def build_finance_router(session_dependency):
     @router.get("/summary")
     def summary(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if not user.family_id:
-            raise HTTPException(status_code=403, detail="Пользователь не состоит в семье")
+            transactions = service.list_transactions(db, user)
+            return {
+                "period": None,
+                "income": 0,
+                "expense": 0,
+                "balance": 0,
+                "personal_income": round(sum(x.amount for x in transactions if x.entry_type == "income"), 2),
+                "personal_expense": round(sum(x.amount for x in transactions if x.entry_type == "expense"), 2),
+                "transactions": [serialize_transaction(x) for x in transactions],
+                "categories": [],
+            }
         period = service.get_or_create_current_period(db, user.family_id, timezone_name=request.app.state.settings.timezone_name)
         transactions = service.list_transactions(db, user, period.id)
         shared = [item for item in transactions if not item.is_personal]
