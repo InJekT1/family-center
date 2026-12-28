@@ -214,7 +214,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
 
         car = self.owner.post("/api/v2/vehicles", json={
             "name": "Member workspace car", "make_model": "Model",
-            "current_mileage": 1000, "oil_interval": 10000, "last_oil_mileage": 0,
+            "current_mileage": 1000, "oil_interval": 10000, "last_oil_mileage": 0, "is_shared": True,
         }, headers=self._headers(self.owner))
         self.assertEqual(car.status_code, 201, car.text)
         workspace_headers = {
@@ -298,7 +298,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(denied.status_code, 403, denied.text)
         self.assertEqual(self.owner.get("/api/v2/finance/summary").json()["expense"], 125.50)
         self.assertEqual(
-            len(self.member.get(f"/api/v2/vehicles/{car.json()['id']}/logs").json()["items"]),
+            len(self.owner.get(f"/api/v2/vehicles/{car.json()['id']}/logs").json()["items"]),
             1,
         )
 
