@@ -53,8 +53,12 @@ def build_dashboard_router(session_dependency):
         dated_meals = list_dated_slots(db, user, today, today + timedelta(days=366)) if permissions.get("can_shopping") else []
         recipes = list_recipes(db, user) if permissions.get("can_recipes") else []
         family = get_family_overview(db, user) if permissions.get("can_home") else None
+        workspace_member_count = (
+            db.query(User.id).filter(User.family_id == user.family_id).count()
+            if user.family_id is not None else 1
+        )
         serialized_events = [serialize_event(event) for event in events]
-        serialized_tasks = [serialize_task(task) for task in open_tasks[:8]]
+        serialized_tasks = [serialize_task(task, db) for task in open_tasks[:8]]
         birthday_items = list_birthdays(db, user, today) if permissions.get("can_home") else []
         health_items = list_health_records(db, user) if permissions.get("can_health") else []
         health_reminders = list_upcoming_reminders(db, user, today) if permissions.get("can_health") else []
@@ -118,6 +122,7 @@ def build_dashboard_router(session_dependency):
             "home": {"items": home_items[:30]},
             "home_reminders": home_reminders[:8],
             "family": family,
+            "workspace_member_count": workspace_member_count,
             "empty_state": not bool(
                 open_tasks or events or shopping_items or weekly_meals or dated_meals
                 or recipes or birthday_items or health_items or health_reminders
