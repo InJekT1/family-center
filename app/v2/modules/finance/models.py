@@ -23,7 +23,8 @@ class FinanceCategory(Base):
 class FinancePeriod(Base):
     __tablename__ = "finance_periods_v2"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=False, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
     status: Mapped[str] = mapped_column(String(12), nullable=False, default="open")
@@ -31,7 +32,12 @@ class FinancePeriod(Base):
     closed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     reopened_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     close_snapshot_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    __table_args__ = (UniqueConstraint("family_id", "start_date", "end_date", name="uq_finance_period_v2_dates"),)
+    __table_args__ = (
+        Index("uq_finance_period_v2_family_dates", "family_id", "start_date", "end_date", unique=True,
+              sqlite_where=(family_id.is_not(None)), postgresql_where=(family_id.is_not(None))),
+        Index("uq_finance_period_v2_workspace_dates", "workspace_owner_id", "start_date", "end_date", unique=True,
+              sqlite_where=(family_id.is_(None)), postgresql_where=(family_id.is_(None))),
+    )
 
 
 class FinanceLegacyPeriodSnapshot(Base):
