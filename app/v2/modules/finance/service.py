@@ -9,6 +9,7 @@ from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceA
 from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate
 
 from .period_rules import month_day as _month_day, period_bounds, configured_close_day
+from .constants import SHOPPING_FUND_NAMES
 from .account_access import account_visibility_scope as _account_visibility_scope
 
 
