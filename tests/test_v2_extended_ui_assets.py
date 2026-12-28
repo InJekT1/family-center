@@ -38,6 +38,46 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         self.assertIn('/logs/summary?date_from=', self.script)
         self.assertIn('result.budgeted_amount', self.script)
 
+    def test_vehicle_funds_and_calculators_are_integrated(self):
+        for element_id in ("vehicle-funds", "vehicle-general-balance", "vehicle-rollover-fuel",
+                           "vehicle-panel-journal", "vehicle-panel-monthly", "vehicle-panel-trip",
+                           "vehicle-month-save-topup", "vehicle-trip-stops"):
+            self.assertIn(f'id="{element_id}"', self.template)
+        router = (self.root / "app/v2/modules/extended/router.py").read_text(encoding="utf-8")
+        models = (self.root / "app/v2/modules/extended/models.py").read_text(encoding="utf-8")
+        finance = (self.root / "app/v2/modules/finance/account_service.py").read_text(encoding="utf-8")
+        self.assertIn('@router.get("/api/v2/vehicles/funds")', router)
+        self.assertIn('@router.post("/api/v2/vehicles/funds/topup")', router)
+        self.assertIn('@router.post("/api/v2/vehicles/funds/rollover-fuel")', router)
+        self.assertIn('VEHICLE_FUND_NAMES = ("Бензин", "ТО и ремонт")', (self.root / "app/v2/modules/finance/constants.py").read_text(encoding="utf-8"))
+        self.assertIn('fund_name:"Бензин"', self.script)
+        self.assertIn('fund_source', self.script)
+        self.assertIn('transfer_between_accounts', router)
+        self.assertIn('VEHICLE_FUND_NAMES', finance)
+        for field in ("tank_volume", "avg_consumption", "fuel_price", "work_days_per_month",
+                      "commute_one_way_km", "weekend_km_per_month"):
+            self.assertIn(field, models)
+            self.assertIn(f'name="{field}"', self.template)
+        self.assertIn('days*commute*2+weekend', self.script)
+        self.assertIn('base*1.1', self.script)
+        self.assertIn('tank*.15', self.script)
+        self.assertIn('tank*.85', self.script)
+
+    def test_vehicle_initial_state_is_compact_and_vehicle_actions_have_no_native_dialogs(self):
+        vehicle_region = self.script[
+            self.script.index("function renderVehicle(data)"):
+            self.script.index("function renderVehicleLogs()")
+        ]
+        self.assertNotIn("window.prompt", vehicle_region)
+        self.assertNotIn("window.confirm", vehicle_region)
+        self.assertIn('id="vehicle-workspace" hidden', self.template)
+        self.assertIn('id="vehicle-filters-details"', self.template)
+        self.assertIn('id="vehicle-edit-details"', self.template)
+        self.assertIn('data-vehicle-tab="journal"', self.template)
+        self.assertIn('data-vehicle-tab="monthly"', self.template)
+        self.assertIn('data-vehicle-tab="trip"', self.template)
+        self.assertIn('bindTwoStepDelete(remove', vehicle_region)
+
     def test_family_statuses_can_be_published_and_seen(self):
         self.assertIn('id="family-status-form"', self.template)
         self.assertIn('id="family-status-list"', self.template)
