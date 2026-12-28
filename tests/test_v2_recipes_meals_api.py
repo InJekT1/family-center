@@ -838,5 +838,40 @@ class V2RecipesMealsApiTests(unittest.TestCase):
             another_solo.close()
 
 
+    def test_new_recipes_are_private_by_default_for_family_and_standalone_users(self):
+        family_created = self.client.post("/api/v2/recipes", json={
+            "category": "Завтраки", "title": "Личный семейный рецепт",
+            "ingredients": "Яйцо, молоко",
+        }, headers=self.headers())
+        self.assertEqual(family_created.status_code, 201, family_created.text)
+        self.assertFalse(family_created.json()["is_shared"])
+
+        spouse = TestClient(self.app)
+        solo = TestClient(self.app)
+        outsider = TestClient(self.app)
+        try:
+            spouse_csrf = self.login(spouse, "spouse")
+            solo_csrf = self.login(solo, "solo-cook")
+            outsider_csrf = self.login(outsider, "outsider")
+
+            self.assertEqual(spouse.get("/api/v2/recipes").json()["recipes"], [])
+            self.assertEqual(outsider.get("/api/v2/recipes").json()["recipes"], [])
+
+            personal_created = solo.post("/api/v2/recipes", json={
+                "category": "Завтраки", "title": "Омлет без флага",
+                "ingredients": "Яйца",
+            }, headers={"x-csrf-token": solo_csrf})
+            self.assertEqual(personal_created.status_code, 201, personal_created.text)
+            self.assertFalse(personal_created.json()["is_shared"])
+            self.assertEqual(
+                [item["id"] for item in solo.get("/api/v2/recipes").json()["recipes"]],
+                [personal_created.json()["id"]],
+            )
+        finally:
+            spouse.close()
+            solo.close()
+            outsider.close()
+
+
 if __name__ == "__main__":
     unittest.main()
