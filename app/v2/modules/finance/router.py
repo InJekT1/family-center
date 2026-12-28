@@ -38,7 +38,7 @@ def build_finance_router(session_dependency):
             "personal_income": round(sum(x.amount for x in personal if x.entry_type == "income"), 2),
             "personal_expense": round(sum(x.amount for x in personal if x.entry_type == "expense"), 2),
             "transactions": [serialize_transaction(x) for x in transactions if not x.is_personal or x.user_id == user.id],
-            "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name} for x in service.list_categories(db, user.family_id)],
+            "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name} for x in service.list_categories(db, user)],
         }
 
     @router.get("/forecast")
