@@ -15,21 +15,27 @@ from .schemas import ShoppingItemCreate, ShoppingItemUpdate
 def shopping_scope_clause(model, user: User):
     personal = and_(model.family_id.is_(None), model.created_by == user.id)
     if user.family_id is not None:
-        return or_(model.family_id == user.family_id, personal)
+        if getattr(user, "workspace_is_owner", True):
+            return or_(model.family_id == user.family_id, personal)
+        return model.family_id == user.family_id
     return personal
 
 
 def _receipt_scope_clause(user: User):
     personal = and_(ShoppingReceipt.family_id.is_(None), ShoppingReceipt.created_by == user.id)
     if user.family_id is not None:
-        return or_(ShoppingReceipt.family_id == user.family_id, personal)
+        if getattr(user, "workspace_is_owner", True):
+            return or_(ShoppingReceipt.family_id == user.family_id, personal)
+        return ShoppingReceipt.family_id == user.family_id
     return personal
 
 
 def store_scope_clause(user: User):
     personal = and_(ShoppingStore.family_id.is_(None), ShoppingStore.owner_id == user.id)
     if user.family_id is not None:
-        return or_(ShoppingStore.family_id == user.family_id, personal)
+        if getattr(user, "workspace_is_owner", True):
+            return or_(ShoppingStore.family_id == user.family_id, personal)
+        return ShoppingStore.family_id == user.family_id
     return personal
 
 
