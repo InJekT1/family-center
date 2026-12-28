@@ -124,6 +124,8 @@ def require_workspace_user(module_name: str, session_dependency):
             # A user who has invited members is the authority for shared rows
             # in their workspace; ordinary family members retain family-admin
             # semantics for records created by other people.
+            user.workspace_is_guest = False
+            user.workspace_is_guest = False
             user.workspace_is_owner = db.scalar(select(WorkspaceAccess.id).where(
                 WorkspaceAccess.owner_id == user.id,
                 WorkspaceAccess.is_active.is_(True),
@@ -145,8 +147,8 @@ def require_workspace_user(module_name: str, session_dependency):
         return SimpleNamespace(
             id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
             username=user.username, display_name=user.display_name, role=user.role,
-            workspace_permissions=permissions, workspace_is_owner=False,
-            workspace_owner_id=context.owner_id,
+            workspace_permissions=permissions, workspace_is_guest=True,
+            workspace_is_owner=False, workspace_owner_id=context.owner_id,
         )
 
     return dependency
@@ -208,7 +210,8 @@ def resolve_workspace_actor(session_dependency):
         actor = SimpleNamespace(
             id=user.id, family_id=owner.family_id, is_admin=user.is_admin,
             username=user.username, display_name=user.display_name, role=user.role,
-            workspace_is_owner=False, workspace_owner_id=selected_owner_id,
+            workspace_is_guest=True, workspace_is_owner=False,
+            workspace_owner_id=selected_owner_id,
         )
         permissions = {
             field: bool(getattr(access, field))
