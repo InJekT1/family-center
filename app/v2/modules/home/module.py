@@ -1,3 +1,4 @@
+from ...core.workspaces import require_workspace_user
 from datetime import date, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo
@@ -280,7 +281,7 @@ def _save(db: Session, item: HomeItem, user: User) -> dict:
 
 def build_home_router(session_dependency):
     router = APIRouter(prefix="/api/v2/home/items", tags=["home"])
-    current_user = build_current_user_dependency(session_dependency)
+    current_user = require_workspace_user("home", session_dependency)
 
     @router.get("")
     def get_items(
