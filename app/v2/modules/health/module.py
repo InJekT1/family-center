@@ -186,7 +186,8 @@ def _require_family(user: User) -> None:
 def _editable(db: Session, user: User, record_id: int) -> HealthRecord:
     scope = (
         (HealthRecord.owner_id == user.id) if user.family_id is None
-        else (HealthRecord.family_id == user.family_id)
+        else ((HealthRecord.family_id == user.family_id) &
+              (or_(HealthRecord.is_shared.is_(True), HealthRecord.owner_id == user.id)))
     )
     item = db.scalar(select(HealthRecord).where(HealthRecord.id == record_id, scope))
     if item is None:
@@ -314,6 +315,7 @@ def build_health_router(session_dependency):
                  if user.family_id is None else ChildMeasurement.family_id == user.family_id)
         item = db.scalar(select(ChildMeasurement).where(
             ChildMeasurement.id == measurement_id, scope,
+            *((or_(ChildMeasurement.is_shared.is_(True), ChildMeasurement.owner_id == user.id),) if user.family_id is not None else ()),
         ))
         if item is None:
             raise HTTPException(status_code=404, detail="Измерение не найдено")
