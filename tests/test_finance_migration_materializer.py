@@ -17,7 +17,10 @@ from scripts.finance_migration_materializer import materialize_finance_report
 def source_fixture():
     return {
         "families": [{"id": 1, "name": "Synthetic staging family", "budget_close_day": 9}],
-        "users": [{"id": 10, "family_id": 1, "salary_day": 25}],
+        "users": [
+            {"id": 10, "family_id": 1, "salary_day": 25},
+            {"id": 11, "family_id": 1, "salary_day": 10},
+        ],
         "categories": [{"id": 2, "family_id": 1, "t_type": "expense", "name": "Food"}],
         "transactions": [{
             "id": 3, "family_id": 1, "user_id": 10, "type": "expense",
