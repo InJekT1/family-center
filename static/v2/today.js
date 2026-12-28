@@ -54,10 +54,13 @@
   const shoppingCard = document.getElementById("shopping-card");
   const mealsCard = document.getElementById("meals-card");
   const shoppingTabs = [...document.querySelectorAll("[data-shopping-tab]")].filter((node) => node.tagName === "BUTTON");
-  let selectedWeekDay = (new Date().getDay() + 6) % 7;
+  const savedMealDay = Number(localStorage.getItem("fc-v2-meal-day"));
+  let selectedWeekDay = Number.isInteger(savedMealDay) && savedMealDay >= 0 && savedMealDay <= 6
+    ? savedMealDay : (new Date().getDay() + 6) % 7;
   const mealDayButtons = [...document.querySelectorAll("[data-meal-day]")];
   mealDayButtons.forEach((button) => button.addEventListener("click", async () => {
     selectedWeekDay = Number(button.dataset.mealDay);
+    localStorage.setItem("fc-v2-meal-day", String(selectedWeekDay));
     mealDayButtons.forEach((node) => node.setAttribute("aria-pressed", String(node === button)));
     await showDashboard();
   }));
@@ -637,14 +640,28 @@
     weekList.replaceChildren();
     const weekItems = mealData.week || [];
     const filledSlots = weekItems.filter((item) => Boolean(item.recipe_title || item.custom_title)).length;
+    const selectedDayFilled = weekItems.filter((item) => item.day_index === selectedWeekDay && Boolean(item.recipe_title || item.custom_title)).length;
     const mealSummary = document.getElementById("meal-week-summary");
-    if (mealSummary) mealSummary.textContent = dayNames[selectedWeekDay] + " · заполнено " + filledSlots + " из 21 приёма пищи за неделю";
+    if (mealSummary) mealSummary.textContent = dayNames[selectedWeekDay] + " · заполнено " + selectedDayFilled + " из 3 приёмов пищи";
     const mealProgress = document.getElementById("meal-week-progress");
-    if (mealProgress) mealProgress.textContent = "Готовность меню: " + Math.round(filledSlots / 21 * 100) + "%";
+    if (mealProgress) mealProgress.textContent = "Меню недели: " + filledSlots + " из 21 · " + Math.round(filledSlots / 21 * 100) + "%";
     mealDayButtons.forEach((button) => {
-      const active = Number(button.dataset.mealDay) === selectedWeekDay;
+      const dayIndex = Number(button.dataset.mealDay);
+      const active = dayIndex === selectedWeekDay;
+      const dayFilled = weekItems.filter((item) => item.day_index === dayIndex && Boolean(item.recipe_title || item.custom_title)).length;
+      button.dataset.mealsFilled = String(dayFilled);
       button.setAttribute("aria-pressed", String(active));
+      button.setAttribute("aria-label", dayNames[dayIndex] + ", " + dayFilled + " из 3 приёмов пищи заполнено");
+      button.title = dayNames[dayIndex] + " · " + dayFilled + "/3";
     });
+    const weeklyIngredientsButton = document.getElementById("weekly-menu-ingredients-open");
+    const weeklyIngredientCount = (mealData.ingredients || []).length;
+    if (weeklyIngredientsButton) {
+      weeklyIngredientsButton.disabled = weeklyIngredientCount === 0;
+      weeklyIngredientsButton.textContent = weeklyIngredientCount
+        ? "В покупки · " + weeklyIngredientCount + " ингредиентов"
+        : "Отправить ингредиенты недели в список покупок";
+    }
     const recipeMap = new Map((mealData.recipes || []).map((recipe) => [String(recipe.id), recipe]));
     ["breakfast", "lunch", "dinner"].forEach((mealType) => {
       const slot = weekItems.find((item) => item.day_index === selectedWeekDay && item.meal_type === mealType);
