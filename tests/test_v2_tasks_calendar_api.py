@@ -1,4 +1,5 @@
 import unittest
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -13,6 +14,7 @@ from app.v2.modules.tasks.models import Task
 from app.v2.modules.calendar.models import CalendarEvent
 from app.v2.modules.tasks import repository as task_repository
 from app.v2.modules.calendar import repository as calendar_repository
+from app.v2.modules.calendar.service import can_view_event
 
 
 class V2TaskCalendarApiTests(unittest.TestCase):
@@ -141,6 +143,28 @@ class V2TaskCalendarApiTests(unittest.TestCase):
             self.assertEqual(task_repository.list_series(
                 db, self.family_id, shared.id, 1, True
             ), [shared])
+
+    def test_calendar_creator_and_workspace_owner_can_see_shared_restricted_events(self):
+        event = CalendarEvent(
+            family_id=self.family_id, created_by=4, title="Событие с ограниченным списком",
+            starts_at=__import__("datetime").datetime(2027, 1, 15, 10),
+            is_shared=True, allowed_users="2",
+        )
+        guest_creator = SimpleNamespace(
+            id=4, family_id=self.family_id, is_admin=False,
+            workspace_is_guest=True, workspace_is_owner=False,
+        )
+        workspace_owner = SimpleNamespace(
+            id=1, family_id=self.family_id, is_admin=False,
+            workspace_is_guest=False, workspace_is_owner=True,
+        )
+        unrelated_member = SimpleNamespace(
+            id=3, family_id=self.family_id, is_admin=False,
+            workspace_is_guest=False, workspace_is_owner=False,
+        )
+        self.assertTrue(can_view_event(event, guest_creator))
+        self.assertTrue(can_view_event(event, workspace_owner))
+        self.assertFalse(can_view_event(event, unrelated_member))
 
     def test_family_calendar_series_repository_hides_private_occurrences_for_guest(self):
         from datetime import datetime

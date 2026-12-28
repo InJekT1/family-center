@@ -48,11 +48,16 @@ def can_view_event(event: CalendarEvent, user: User) -> bool:
         allowed = _allowed_ids(event)
         return bool(
             event.family_id == user.family_id and event.is_shared
-            and (not allowed or user.id in allowed)
+            and (
+                event.created_by == user.id
+                or not allowed
+                or user.id in allowed
+            )
         )
     return bool(user.family_id == event.family_id and (
-        event.created_by == user.id or user.is_admin or
-        (user.id in _allowed_ids(event) if _allowed_ids(event) else event.is_shared)
+        event.created_by == user.id or user.is_admin
+        or getattr(user, "workspace_is_owner", False)
+        or (user.id in _allowed_ids(event) if _allowed_ids(event) else event.is_shared)
     ))
 
 
