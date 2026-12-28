@@ -109,7 +109,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         self.client.close()
         self.engine.dispose()
 
-    def test_inviting_to_standalone_workspace_is_explicitly_rejected_until_owner_scope_migration(self):
+    def test_standalone_workspace_owner_can_invite_and_guest_can_select_workspace(self):
         personal_owner = self.client.__class__(self.app)
         try:
             csrf = self._login(personal_owner, "standalone-owner")
@@ -118,8 +118,16 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             }, json={
                 "username": "workspace-guest", "can_shopping": True,
             })
-            self.assertEqual(response.status_code, 409, response.text)
-            self.assertIn("личному пространству без семьи", response.json()["detail"])
+            self.assertEqual(response.status_code, 201, response.text)
+            self.assertTrue(response.json()["can_shopping"])
+            guest = self.client.__class__(self.app)
+            try:
+                self._login(guest, "workspace-guest")
+                available = guest.get("/api/v2/workspaces")
+                self.assertEqual(available.status_code, 200, available.text)
+                self.assertIn(103, {item["owner_id"] for item in available.json()["available"]})
+            finally:
+                guest.close()
         finally:
             personal_owner.close()
 
@@ -529,7 +537,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         finally:
             guest.close()
 
-    def test_workspace_list_hides_foreign_personal_spaces_until_data_scope_supports_them(self):
+    def test_workspace_list_includes_invited_standalone_personal_spaces(self):
         from sqlalchemy.orm import Session
         from app.v2.core.passwords import hash_password
         from app.v2.modules.identity.models import User
@@ -546,9 +554,9 @@ class WorkspaceAccessApiTests(unittest.TestCase):
 
         workspaces = self.client.get("/api/v2/workspaces")
         self.assertEqual(workspaces.status_code, 200, workspaces.text)
-        self.assertNotIn(103, {item["owner_id"] for item in workspaces.json()["available"]})
+        self.assertIn(103, {item["owner_id"] for item in workspaces.json()["available"]})
 
-    def test_familyless_workspace_acl_is_blocked_at_each_module_boundary(self):
+    def test_standalone_workspace_acl_is_enforced_at_each_module_boundary(self):
         from sqlalchemy.orm import Session
         from app.v2.modules.family.models import WorkspaceAccess
 
@@ -580,7 +588,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             ):
                 with self.subTest(path=path):
                     response = guest.get(path, headers=selected)
-                    self.assertEqual(response.status_code, 409, response.text)
+                    self.assertEqual(response.status_code, 200, response.text)
         finally:
             guest.close()
 
