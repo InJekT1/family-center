@@ -18,6 +18,11 @@ def _meal_scope_clause(model, user: User):
         model, user, shared_only=bool(getattr(user, "workspace_is_guest", False))
     )
     if user.family_id is not None:
+        if getattr(user, "workspace_is_guest", False):
+            return or_(
+                and_(model.family_id == user.family_id, model.is_shared.is_(True)),
+                personal,
+            )
         return or_(model.family_id == user.family_id, personal)
     return personal
 
@@ -25,6 +30,12 @@ def _meal_scope_clause(model, user: User):
 def _meal_write_scope(model, user: User):
     owner_id = workspace_owner_id(user)
     if user.family_id is not None:
+        if getattr(user, "workspace_is_guest", False):
+            return and_(
+                model.family_id == user.family_id,
+                model.user_id == user.id,
+                model.is_shared.is_(True),
+            )
         return model.family_id == user.family_id
     return and_(
         model.family_id.is_(None),
@@ -36,7 +47,7 @@ def _meal_write_scope(model, user: User):
 def _new_meal_owner(user: User) -> dict:
     return {
         "family_id": user.family_id,
-        "user_id": None if user.family_id is not None else user.id,
+        "user_id": user.id,
         "workspace_owner_id": workspace_owner_id(user),
         "is_shared": bool(getattr(user, "workspace_is_guest", False)),
     }
