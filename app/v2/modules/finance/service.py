@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import update, func, or_
 from sqlalchemy.orm import Session
 from ..identity.models import User
+from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceMandatoryPaymentRun, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
 from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceAccountCreate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate
 
@@ -28,17 +29,18 @@ def get_or_create_current_period(db: Session, family_id: int, today: date | None
 
 
 def list_transactions(db: Session, user: User, period_id: int | None = None):
-    query = db.query(FinanceTransaction)
-    query = query.filter(FinanceTransaction.is_archived.is_(False))
+    query = db.query(FinanceTransaction).filter(FinanceTransaction.is_archived.is_(False))
+    personal_scope = personal_workspace_scope(
+        FinanceTransaction, user,
+        shared_only=bool(getattr(user, "workspace_is_guest", False)),
+    )
     if user.family_id:
-        query = query.filter(FinanceTransaction.family_id == user.family_id)
+        family_scope = FinanceTransaction.family_id == user.family_id
         if getattr(user, "workspace_is_guest", False):
-            query = query.filter(FinanceTransaction.is_personal.is_(False))
+            family_scope = and_(family_scope, FinanceTransaction.is_personal.is_(False))
+        query = query.filter(or_(family_scope, personal_scope))
     else:
-        query = query.filter(
-            FinanceTransaction.family_id.is_(None),
-            FinanceTransaction.user_id == user.id,
-        )
+        query = query.filter(personal_scope)
     if period_id is not None:
         query = query.filter(FinanceTransaction.period_id == period_id)
     return query.order_by(FinanceTransaction.occurred_at.desc(), FinanceTransaction.id.desc()).all()
@@ -46,7 +48,7 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
 
 def create_transaction(db: Session, user: User, payload: FinanceTransactionCreate,
                        timezone_name: str = "Europe/Moscow"):
-    if getattr(user, "workspace_is_guest", False) and payload.is_personal:
+    if getattr(user, "workspace_is_guest", False) and (payload.is_personal or not payload.is_shared):
         raise ValueError("В общем пространстве гостю доступны только общие финансовые операции")
     local_now = datetime.now(ZoneInfo(timezone_name))
     occurred_on = payload.occurred_on
@@ -71,6 +73,7 @@ def create_transaction(db: Session, user: User, payload: FinanceTransactionCreat
     )
     item = FinanceTransaction(
         family_id=user.family_id, period_id=period.id if period is not None else None, user_id=user.id,
+        workspace_owner_id=workspace_owner_id(user), is_shared=payload.is_shared,
         entry_type=payload.entry_type, category=payload.category.strip(),
         amount=round(payload.amount, 2), comment=payload.comment.strip(),
         is_personal=True if user.family_id is None else payload.is_personal,
@@ -90,15 +93,17 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         FinanceTransaction.id == transaction_id,
         FinanceTransaction.is_archived.is_(False),
     )
+    personal_scope = personal_workspace_scope(
+        FinanceTransaction, user,
+        shared_only=bool(getattr(user, "workspace_is_guest", False)),
+    )
     if user.family_id:
-        query = query.filter(FinanceTransaction.family_id == user.family_id)
+        family_scope = FinanceTransaction.family_id == user.family_id
         if getattr(user, "workspace_is_guest", False):
-            query = query.filter(FinanceTransaction.is_personal.is_(False))
+            family_scope = and_(family_scope, FinanceTransaction.is_personal.is_(False))
+        query = query.filter(or_(family_scope, personal_scope))
     else:
-        query = query.filter(
-            FinanceTransaction.family_id.is_(None),
-            FinanceTransaction.user_id == user.id,
-        )
+        query = query.filter(personal_scope)
     item = query.first()
     if item is None:
         return None
@@ -125,14 +130,15 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         "amount": changes.get("amount", item.amount),
         "comment": changes.get("comment", item.comment),
         "is_personal": changes.get("is_personal", item.is_personal),
+        "is_shared": changes.get("is_shared", item.is_shared),
         "is_salary_contribution": changes.get("is_salary_contribution", item.is_salary_contribution),
     }
     validated = FinanceTransactionCreate.model_validate(combined)
-    if getattr(user, "workspace_is_guest", False) and validated.is_personal:
+    if getattr(user, "workspace_is_guest", False) and (validated.is_personal or not validated.is_shared):
         raise PermissionError("В общем пространстве гостю доступны только общие финансовые операции")
     if (validated.is_personal or user.family_id is None) and item.user_id != user.id:
         raise PermissionError("Личную операцию может изменять только её автор")
-    for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_salary_contribution"):
+    for field in ("entry_type", "category", "amount", "comment", "is_personal", "is_shared", "is_salary_contribution"):
         value = getattr(validated, field)
         if field == "is_personal" and user.family_id is None:
             value = True
@@ -168,8 +174,12 @@ def list_categories(db: Session, family_id: int):
 def create_account(db: Session, user: User, payload: FinanceAccountCreate):
     if getattr(user, "workspace_is_guest", False) and not payload.is_shared:
         raise ValueError("В общем пространстве гостю можно создавать только общие счета")
-    item = FinanceAccount(family_id=user.family_id, owner_id=user.id, name=payload.name.strip(),
-                          target_amount=payload.target_amount, is_shared=bool(user.family_id and payload.is_shared))
+    item = FinanceAccount(
+        family_id=user.family_id, owner_id=user.id,
+        workspace_owner_id=workspace_owner_id(user),
+        name=payload.name.strip(), target_amount=payload.target_amount,
+        is_shared=bool(payload.is_shared),
+    )
     db.add(item)
     db.commit()
     db.refresh(item)
