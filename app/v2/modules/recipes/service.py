@@ -174,7 +174,9 @@ def add_recipe_ingredients_to_shopping(
             continue
         item = ShoppingItem(
             family_id=user.family_id,
+            workspace_owner_id=_workspace_owner_id(user),
             created_by=user.id,
+            is_shared=bool(getattr(user, "workspace_is_guest", False)),
             title=ingredient,
             quantity="",
             store_name=payload.store_name,
