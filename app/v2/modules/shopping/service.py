@@ -340,7 +340,8 @@ def repeat_purchased_items(db: Session, user: User, item_ids: list[int]) -> list
     return copies
 
 
-def serialize_item(item: ShoppingItem) -> dict:
+def serialize_item(item: ShoppingItem, db: Session | None = None) -> dict:
+    author = db.get(User, item.created_by) if db is not None and item.family_id is not None else None
     return {
         "id": item.id,
         "title": item.title,
@@ -350,6 +351,8 @@ def serialize_item(item: ShoppingItem) -> dict:
         "is_purchased": item.is_purchased,
         "purchased_at": item.purchased_at.isoformat() if item.purchased_at else None,
         "created_at": item.created_at.isoformat(),
+        "created_by": item.created_by,
+        "created_by_name": author.display_name if author is not None else None,
     }
 
 
