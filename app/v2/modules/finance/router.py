@@ -214,7 +214,10 @@ def build_finance_router(session_dependency):
     @router.post("/accounts", status_code=status.HTTP_201_CREATED)
     def post_account(payload: FinanceAccountCreate, _csrf=Depends(require_csrf),
                      user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        item = service.create_account(db, user, payload)
+        try:
+            item = service.create_account(db, user, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"id": item.id, "name": item.name, "balance": item.balance,
                 "target_amount": item.target_amount, "is_shared": item.is_shared}
 
@@ -267,7 +270,10 @@ def build_finance_router(session_dependency):
     @router.post("/mandatory", status_code=status.HTTP_201_CREATED)
     def post_mandatory(payload: FinanceMandatoryCreate, _csrf=Depends(require_csrf),
                        user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        item = service.create_mandatory(db, user, payload)
+        try:
+            item = service.create_mandatory(db, user, payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         return {"id": item.id, "title": item.title, "expected_amount": item.expected_amount,
                 "due_day": item.due_day, "category": item.category, "is_shared": item.is_shared}
 
