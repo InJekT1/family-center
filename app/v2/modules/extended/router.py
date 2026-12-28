@@ -446,13 +446,13 @@ def build_extended_router(session_dependency):
         rules = db.scalars(select(VehicleMaintenanceRule).where(
             *_vehicle_scope(VehicleMaintenanceRule, user), VehicleMaintenanceRule.vehicle_id == vehicle.id
         )).all()
-        if getattr(user, "workspace_is_guest", False) and (
+        if (
             any(log.owner_id != user.id for log in logs)
             or any(rule.owner_id != user.id for rule in rules)
         ):
             raise HTTPException(
                 status_code=409,
-                detail="Автомобиль содержит записи других участников. Удалить его может владелец пространства.",
+                detail="Автомобиль содержит историю других участников. Удалите или перенесите эти записи отдельно перед удалением автомобиля.",
             )
         if any(log.finance_transaction_id for log in logs) and not has_workspace_permission(user, "finance"):
             raise HTTPException(
