@@ -1821,3 +1821,10 @@ html[data-fc-family-workspace] body { overflow: hidden; }
 .fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-details{margin:3px 0}
 .fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-journal-actions #vehicle-filters-details{margin:3px 0}
 .fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-journal-actions #vehicle-filters-details>summary{min-height:32px;padding:6px 9px;font-size:11px}
+
+/* Final alignment: avoid collisions between the mileage chip and settings icon. */
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-mileage-quick{grid-column:1/-1;grid-row:2;justify-self:start}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-overview-actions{grid-column:2;grid-row:1;align-self:center}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-grid label:nth-child(5){grid-column:1/-1}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result .fc-vehicle-month-combined{grid-column:1/-1}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result .is-total{grid-column:1/-1}
