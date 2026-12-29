@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .core.config import Settings
-from .core.database import build_engine, build_session_factory, get_db
+from .core.database import Base, build_engine, build_session_factory, ensure_vehicle_schema, get_db
 from .modules.dashboard.router import build_dashboard_router
 from .modules.identity.auth import build_auth_router
 from .modules.tasks.router import build_tasks_router
@@ -80,9 +80,11 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     application.state.asset_version = _static_asset_version()
     if session_factory is None:
         engine = build_engine(runtime_settings.database_url)
-        # Push subscriptions are the one V2 table provisioned at startup: the
-        # scheduler and subscribe endpoint require it on existing deployments.
-        PushSubscriptionV2.__table__.create(bind=engine, checkfirst=True)
+        # Router imports above register the V2 ORM models in Base.metadata.
+        # Provision missing tables on existing installations, then apply the
+        # additive vehicle columns to both newly created and older tables.
+        Base.metadata.create_all(bind=engine)
+        ensure_vehicle_schema(engine)
         session_factory = build_session_factory(engine)
     application.state.session_factory = session_factory
 
