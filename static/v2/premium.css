@@ -1684,9 +1684,13 @@ html[data-fc-family-workspace] body { overflow: hidden; }
 
 /* Prevent Safari iOS focus zoom: keep form controls at a readable 16px on phone widths. */
 @media (max-width: 720px) {
-  .fc-card input, .fc-card select, .fc-card textarea,
-  .fc-shopping-dialog input, .fc-shopping-dialog select, .fc-shopping-dialog textarea,
-  .fc-today-quick-add input, .fc-today-quick-add select, .fc-today-quick-add textarea {
+  .fc-card input,
+  .fc-card select,
+  .fc-card textarea,
+  .fc-shopping-dialog input,
+  .fc-shopping-dialog select,
+  .fc-shopping-dialog textarea,
+  .fc-today-quick-add input {
     font-size: 16px !important;
   }
 }
