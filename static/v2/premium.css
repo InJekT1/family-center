@@ -1694,3 +1694,22 @@ html[data-fc-family-workspace] body { overflow: hidden; }
     font-size: 16px !important;
   }
 }
+
+/* Vehicle compact premium refinement and rollover dialog. */
+#vehicle-card .fc-vehicle-identity{display:grid;gap:5px;min-width:0}
+#vehicle-card .fc-vehicle-identity>strong{font-size:18px;letter-spacing:-.025em}
+#vehicle-card .fc-vehicle-mileage{font-size:clamp(28px,7vw,36px);font-weight:750;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--fc-text)}
+#vehicle-card .fc-vehicle-mileage-button{width:max-content}
+#vehicle-card .fc-vehicle-oil-progress{display:grid;gap:8px;width:100%;margin-top:5px}
+#vehicle-card .fc-vehicle-oil-track{height:6px;overflow:hidden;border-radius:999px;background:var(--fc-border)}
+#vehicle-card .fc-vehicle-oil-track span{display:block;height:100%;border-radius:inherit;background:var(--fc-accent);transition:width .2s ease}
+#vehicle-card .fc-vehicle-edit summary{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface);color:var(--fc-text);font-size:18px;list-style:none}
+#vehicle-card .fc-vehicle-edit summary::-webkit-details-marker{display:none}
+#vehicle-card .fc-vehicle-delete{margin-top:8px;color:var(--fc-red)}
+.fc-vehicle-choice-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.52);backdrop-filter:blur(8px)}
+.fc-vehicle-choice-dialog{width:min(440px,100%);padding:20px;border:1px solid var(--fc-border);border-radius:var(--fc-radius-card);background:var(--fc-surface);color:var(--fc-text);box-shadow:var(--fc-shadow)}
+.fc-vehicle-choice-dialog>strong{font-size:16px}
+.fc-vehicle-choice-dialog>p{margin:12px 0 18px;color:var(--fc-muted);font-size:14px;line-height:1.55}
+.fc-vehicle-choice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fc-vehicle-choice-actions button{min-width:0;min-height:44px;white-space:normal}
+@media(max-width:420px){.fc-vehicle-choice-actions{grid-template-columns:1fr}}
