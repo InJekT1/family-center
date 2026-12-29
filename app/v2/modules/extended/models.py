@@ -60,6 +60,7 @@ class VehicleLog(Base):
     amount: Mapped[float] = mapped_column(Float, nullable=False, default=0)
     event_date: Mapped[str] = mapped_column(String(10), nullable=False)
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    liters: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class VehicleMaintenanceRule(Base):
