@@ -2,6 +2,8 @@
   const root = document.documentElement;
   const toggle = document.getElementById("theme-toggle");
   const loginPanel = document.getElementById("login-panel");
+  const authLoading = document.getElementById("fc-auth-loading");
+  const authLoadingMessage = document.getElementById("fc-auth-loading-message");
   const dashboard = document.getElementById("dashboard-content");
   const loginForm = document.getElementById("login-form");
   const loginMessage = document.getElementById("login-message");
@@ -283,12 +285,17 @@
   document.querySelectorAll("[data-section-target]").forEach((button) => {
     button.addEventListener("click", () => setSection(button.dataset.sectionTarget));
   });
-  const setView = (authenticated) => {
+  const setView = (authenticated, clearAuthFlag = !authenticated) => {
     loginPanel.hidden = authenticated;
+    if (authLoading) authLoading.hidden = true;
     dashboard.hidden = !authenticated;
     logoutButton.hidden = !authenticated;
     const bottomNav = document.querySelector(".fc-bottom-nav");
     if (bottomNav) bottomNav.hidden = !authenticated;
+    try {
+      if (authenticated) window.localStorage.setItem("fc-v2-was-authenticated", "1");
+      else if (clearAuthFlag) window.localStorage.removeItem("fc-v2-was-authenticated");
+    } catch (_) {}
     if (authenticated) {
       // Start a new authenticated browser session on Today, but preserve navigation on reload.
       let initialized = false;
@@ -1585,14 +1592,31 @@
   });
 
   (async () => {
+    let wasAuthenticated = false;
+    try { wasAuthenticated = window.localStorage.getItem("fc-v2-was-authenticated") === "1"; } catch (_) {}
     try {
-      await getCsrf();
-      const response = await fetch("/api/v2/auth/me", { credentials: "same-origin" });
-      if (response.ok) await showDashboard();
-      else setView(false);
+      // Obtain CSRF and verify the cookie session concurrently to reduce startup latency.
+      const [_, response] = await Promise.all([
+        getCsrf(),
+        fetch("/api/v2/auth/me", { credentials: "same-origin" })
+      ]);
+      if (response.ok) {
+        await showDashboard();
+      } else {
+        setView(false);
+      }
     } catch (error) {
-      setView(false);
-      loginMessage.textContent = error.message || "Не удалось подключиться.";
+      if (wasAuthenticated && authLoading) {
+        authLoading.hidden = false;
+        loginPanel.hidden = true;
+        dashboard.hidden = true;
+        const bottomNav = document.querySelector(".fc-bottom-nav");
+        if (bottomNav) bottomNav.hidden = true;
+        if (authLoadingMessage) authLoadingMessage.textContent = "Не удалось подключиться. Повторите открытие приложения. " + (error.message || "");
+      } else {
+        setView(false);
+        loginMessage.textContent = error.message || "Не удалось подключиться.";
+      }
     }
   })();
 
@@ -2818,7 +2842,7 @@
         method: "POST", credentials: "same-origin",
         headers: { "X-CSRF-Token": csrfToken }
       });
-      setView(false);
+      setView(false, true);
       loginMessage.textContent = "Вы вышли из аккаунта.";
     } catch (_) {
       loginMessage.textContent = "Не удалось завершить сеанс. Повторите попытку.";
