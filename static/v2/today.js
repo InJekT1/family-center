@@ -1471,14 +1471,19 @@
     }
   });
 
-  const showDashboard = async () => {
+  const showDashboard = async (preloadedSnapshot = null) => {
     await loadWorkspaceOptions(true);
     applyWorkspacePermissions();
     const workspaceHeader = selectedWorkspaceOwnerId
       ? { "X-Workspace-Owner-ID": String(selectedWorkspaceOwnerId) } : {};
-    const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin", headers: workspaceHeader });
-    if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
-    const snapshot = await response.json();
+    let snapshot;
+    if (preloadedSnapshot && preloadedSnapshot.workspaceOwnerId === selectedWorkspaceOwnerId) {
+      snapshot = preloadedSnapshot.data;
+    } else {
+      const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin", headers: workspaceHeader });
+      if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
+      snapshot = await response.json();
+    }
     const currentDate = snapshot.date || localDateString(new Date());
     if (!selectedCalendarDate) selectedCalendarDate = currentDate;
     const agendaStart = new Date(selectedCalendarDate + "T00:00:00");
@@ -1595,16 +1600,24 @@
     let wasAuthenticated = false;
     try { wasAuthenticated = window.localStorage.getItem("fc-v2-was-authenticated") === "1"; } catch (_) {}
     try {
-      // Obtain CSRF and verify the cookie session concurrently to reduce startup latency.
+      const initialWorkspaceOwnerId = selectedWorkspaceOwnerId;
+      const initialWorkspaceHeader = initialWorkspaceOwnerId
+        ? { "X-Workspace-Owner-ID": String(initialWorkspaceOwnerId) } : {};
+      // Fetch the dashboard snapshot in parallel with CSRF setup. The snapshot
+      // itself confirms authentication, so the extra /auth/me round-trip is removed.
       const [_, response] = await Promise.all([
         getCsrf(),
-        fetch("/api/v2/auth/me", { credentials: "same-origin" })
+        fetch("/api/v2/dashboard/snapshot", {
+          credentials: "same-origin", headers: initialWorkspaceHeader
+        })
       ]);
-      if (response.ok) {
-        await showDashboard();
-      } else {
+      if (response.status === 401) {
         setView(false);
+        return;
       }
+      if (!response.ok) throw new Error("Не удалось загрузить семейное пространство (HTTP " + response.status + ").");
+      const initialSnapshot = await response.json();
+      await showDashboard({ data: initialSnapshot, workspaceOwnerId: initialWorkspaceOwnerId });
     } catch (error) {
       if (wasAuthenticated && authLoading) {
         authLoading.hidden = false;
