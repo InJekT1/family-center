@@ -9,10 +9,19 @@ on:
       - main
     paths:
       - "app/v2/**"
+      - "app/v2/core/database.py"
+      - "app/v2/main.py"
+      - "app/v2/modules/dashboard/router.py"
+      - "app/v2/modules/extended/router.py"
       - "static/v2/**"
       - "templates/v2/**"
       - "tests/test_v2_today_vehicle_regressions.py"
       - "tests/test_v2_vehicle_schema.py"
+      - "tests/test_v2_extended_workflows.py"
+      - "tests/test_v2_vehicle_api_regressions.py"
+      - "tests/test_v2_bootstrap.py"
+      - "tests/test_v2_dashboard_filter_assets.py"
+      - "static/sw.js"
       - ".github/workflows/v2-today-vehicle-regressions.yml"
 
 permissions:
