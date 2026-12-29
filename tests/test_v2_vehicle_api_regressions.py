@@ -22,7 +22,7 @@ class VehiclePayloadSerializationTests(V2ExtendedWorkflowTests):
             "parts_note": "Check filters and belts",
             "osago_expires_on": "2027-10-15",
         }
-        created = self.owner.post("/api/v2/vehicles", json=payload)
+        created = self.owner.post("/api/v2/vehicles", json=payload, headers=self._headers(self.owner))
         self.assertEqual(created.status_code, 201, created.text)
         vehicle_id = created.json()["id"]
         self.assertEqual(created.json()["osago_expires_on"], "2027-10-15")
@@ -34,7 +34,7 @@ class VehiclePayloadSerializationTests(V2ExtendedWorkflowTests):
 
         payload["osago_expires_on"] = "2028-04-20"
         payload["parts_note"] = "Updated service notes"
-        updated = self.owner.put(f"/api/v2/vehicles/{vehicle_id}", json=payload)
+        updated = self.owner.put(f"/api/v2/vehicles/{vehicle_id}", json=payload, headers=self._headers(self.owner))
         self.assertEqual(updated.status_code, 200, updated.text)
         self.assertEqual(updated.json()["osago_expires_on"], "2028-04-20")
         self.assertEqual(updated.json()["parts_note"], "Updated service notes")
