@@ -216,6 +216,23 @@
       if (isActive) panel.style.removeProperty("display");
       else panel.style.setProperty("display", "none", "important");
     });
+    // Core Today cards must not inherit stale hidden/display state.
+    if (section === "today") {
+      ["today-priority-card", "today-fund-balances"].forEach((id) => {
+        const card = document.getElementById(id);
+        if (card) {
+          card.hidden = false;
+          card.style.removeProperty("display");
+          card.classList.remove("fc-user-hidden");
+        }
+      });
+      const quickAdd = document.querySelector(".fc-today-quick-add");
+      if (quickAdd) {
+        quickAdd.hidden = false;
+        quickAdd.style.removeProperty("display");
+        quickAdd.classList.remove("fc-user-hidden");
+      }
+    }
     // English launcher belongs exclusively to Services; keep it outside dashboard customization.
     const englishEntry = document.getElementById("english-card");
     if (englishEntry) {
@@ -299,9 +316,16 @@
       headers: { ...workspaceHeader, ...(options.headers || {}), ...(options.method && options.method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}) }
     });
     if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
+      let detail = "";
+      try {
+        const data = await response.json();
+        detail = typeof data.detail === "string" ? data.detail : data.detail ? JSON.stringify(data.detail) : "";
+      } catch (_) {
+        detail = await response.text().catch(() => "");
+      }
       const method = String(options.method || "GET").toUpperCase();
-      throw new Error(data.detail || (method === "GET" ? "Не удалось загрузить данные." : "Не удалось сохранить изменения."));
+      const fallback = method === "GET" ? "Не удалось загрузить данные." : "Не удалось сохранить изменения.";
+      throw new Error("HTTP " + response.status + (detail ? ": " + detail : ": " + fallback));
     }
     return response.status === 204 ? null : response.json();
   };
