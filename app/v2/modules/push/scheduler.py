@@ -41,6 +41,34 @@ def _workspace_users_for_record(db, user, model, record):
     return db.scalars(select(User).where(User.id.in_(recipients))).all()
 
 
+
+def _calendar_event_recipients(db, event):
+    try:
+        allowed_ids = {int(value) for value in (event.allowed_users or "").split(",") if value.strip().isdigit()}
+    except (TypeError, ValueError):
+        allowed_ids = set()
+    if event.family_id is not None:
+        members = db.scalars(select(User).where(User.family_id == event.family_id)).all()
+        return [
+            member.id for member in members
+            if member.id == event.created_by
+            or member.is_admin
+            or (member.id in allowed_ids if allowed_ids else bool(event.is_shared))
+        ]
+
+    owner_id = event.workspace_owner_id or event.created_by
+    candidates = {owner_id, event.created_by}
+    if event.is_shared and owner_id is not None:
+        grants = db.scalars(select(WorkspaceAccess).where(
+            WorkspaceAccess.owner_id == owner_id,
+            WorkspaceAccess.is_active.is_(True),
+            WorkspaceAccess.can_tasks.is_(True),
+        )).all()
+        candidates.update(grant.member_id for grant in grants
+                         if not allowed_ids or grant.member_id in allowed_ids)
+    return list(candidates)
+
+
 def _send_once(db, key, targets, title, body, url, category):
     if key in _sent_keys:
         return
@@ -66,7 +94,7 @@ def run_push_scheduler_tick(session_factory, timezone_name="Europe/Moscow"):
         events = db.scalars(select(CalendarEvent).where(CalendarEvent.is_completed.is_(False),
             CalendarEvent.starts_at >= minute, CalendarEvent.starts_at < window_end)).all()
         for event in events:
-            recipients = [u.id for u in _workspace_users_for_record(db, None, CalendarEvent, event)]
+            recipients = _calendar_event_recipients(db, event)
             _send_once(db, f"event:{event.id}:{minute.isoformat()}", recipients,
                        "📅 Событие календаря", event.title, "/?section=calendar", "calendar")
 
