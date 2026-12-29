@@ -785,5 +785,52 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertEqual(self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs").status_code, 404)
 
 
+    def test_vehicle_weekly_mileage_patch_and_maintenance_preferences(self):
+        vehicle = self.owner.post("/api/v2/vehicles", json={
+            "name": "Weekly mileage car", "current_mileage": 50000,
+            "last_oil_mileage": 48000, "oil_interval": 10000,
+            "oil_warn_km": 1500, "parts_note": "Масло 5W-30\\nФильтр 123",
+            "osago_expires_on": (date.today() + timedelta(days=7)).isoformat(),
+        }, headers=self._headers(self.owner))
+        self.assertEqual(vehicle.status_code, 201, vehicle.text)
+        vehicle_id = vehicle.json()["id"]
+        self.assertEqual(vehicle.json()["oil_warn_km"], 1500)
+        self.assertEqual(vehicle.json()["parts_note"], "Масло 5W-30\\nФильтр 123")
+        self.assertEqual(vehicle.json()["osago_expires_on"], (date.today() + timedelta(days=7)).isoformat())
+
+        invalid = self.owner.patch(f"/api/v2/vehicles/{vehicle_id}/mileage", json={
+            "current_mileage": 47999,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(invalid.status_code, 422)
+        updated = self.owner.patch(f"/api/v2/vehicles/{vehicle_id}/mileage", json={
+            "current_mileage": 50120,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(updated.json()["current_mileage"], 50120)
+
+        log = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
+            "log_type": "fuel", "title": "Заправка", "mileage": 50120,
+            "amount": 2000, "liters": 30.5, "event_date": date.today().isoformat(),
+        }, headers=self._headers(self.owner))
+        self.assertEqual(log.status_code, 201, log.text)
+        self.assertEqual(log.json()["liters"], 30.5)
+
+    def test_vehicle_month_summary_includes_cost_per_km(self):
+        vehicle = self.owner.post("/api/v2/vehicles", json={
+            "name": "Cost per km car", "current_mileage": 10000,
+            "last_oil_mileage": 9000,
+        }, headers=self._headers(self.owner))
+        self.assertEqual(vehicle.status_code, 201, vehicle.text)
+        vehicle_id = vehicle.json()["id"]
+        for mileage, amount in ((10000, 1200), (10100, 800)):
+            response = self.owner.post(f"/api/v2/vehicles/{vehicle_id}/logs", json={
+                "log_type": "fuel", "title": "Заправка", "mileage": mileage,
+                "amount": amount, "event_date": date.today().isoformat(),
+            }, headers=self._headers(self.owner))
+            self.assertEqual(response.status_code, 201, response.text)
+        summary = self.owner.get(f"/api/v2/vehicles/{vehicle_id}/logs/summary").json()
+        self.assertEqual(summary["mileage_delta_km"], 100)
+        self.assertEqual(summary["cost_per_km"], 20.0)
+
 if __name__ == "__main__":
     unittest.main()
