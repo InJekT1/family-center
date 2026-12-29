@@ -99,7 +99,7 @@
           event.preventDefault();const value=Number(amount.value);
           if(!Number.isFinite(value)||value<=0||Math.round(value*100)!==value*100){note("Введите сумму с точностью до копеек.");return;}
           save.disabled=true;
-          try{if(item.name==="Бензин")await smartVehicleFundTopup(value);else await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:item.name,amount:value})});await loadAll();note("Фонд «"+item.name+"» пополнен.");}
+          try{if(item.name==="Бензин")await smartVehicleFundTopup(value);else await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:item.name,amount:value})});await loadAll();await ctx.refresh?.();note("Фонд «"+item.name+"» пополнен.");}
           catch(error){note(error.message);save.disabled=false;}
         });
         box.append(name,balance,topup,editor);fundWrap.append(box);
@@ -116,7 +116,7 @@
         const description=document.createElement("span");description.textContent="Перенести "+money(fuel.balance)+" в фонд «ТО и ремонт»?";
         copy.append(heading,description);
         const move=document.createElement("button");move.type="button";move.className="fc-small-button";move.textContent="Перенести";
-        move.addEventListener("click",async()=>{move.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();note("Остаток бензина перенесён в «ТО и ремонт».");}catch(error){note(error.message);move.disabled=false;}});
+        move.addEventListener("click",async()=>{move.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();await ctx.refresh?.();note("Остаток бензина перенесён в «ТО и ремонт».");}catch(error){note(error.message);move.disabled=false;}});
         const dismiss=document.createElement("button");dismiss.type="button";dismiss.className="fc-vehicle-rollover-dismiss";dismiss.setAttribute("aria-label","Скрыть предложение");dismiss.textContent="×";
         dismiss.addEventListener("click",()=>{localStorage.setItem("fc-vehicle-rollover-dismissed-"+monthKey,"1");banner.remove();});
         banner.append(copy,move,dismiss);fundWrap.append(banner);
@@ -126,7 +126,7 @@
     if(fundWrap&&!fundWrap.dataset.initialized){
       rollover?.addEventListener("click",async()=>{
         rollover.disabled=true;
-        try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();note("Остаток фонда «Бензин» перенесён в «ТО и ремонт».");}
+        try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();await ctx.refresh?.();note("Остаток фонда «Бензин» перенесён в «ТО и ремонт».");}
         catch(error){note(error.message);rollover.disabled=false;}
       });
       fundWrap.dataset.initialized="true";
@@ -289,7 +289,7 @@
           values.avg_consumption=calc.consumption;values.fuel_price=calc.price;values.is_shared=Boolean(form.elements.is_shared?.checked);
           await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
           await smartVehicleFundTopup(Number(calc.total.toFixed(2)));
-          await loadAll();note("Параметры сохранены, фонд «Бензин» пополнен на "+money(calc.total)+".");
+          await loadAll();await ctx.refresh?.();note("Параметры сохранены, фонд «Бензин» пополнен на "+money(calc.total)+".");
         }catch(error){note(error.message);}
         finally{button.disabled=false;}
       });
