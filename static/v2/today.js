@@ -466,7 +466,7 @@
             .then((result) => {
               if (document.getElementById("task-assignee-filter").dataset.sequence === String(sequence)) renderTaskRows(result.items || []);
             })
-            .catch((error) => { document.getElementById("dashboard-note").textContent = error.message; });
+            .catch((error) => { /* Background refresh/filter failures stay out of dashboard notes. */ });
         } else {
           renderTaskRows(latestDashboardSnapshot?.tasks?.items || []);
         }
@@ -565,7 +565,7 @@
         .then((result) => {
           if (taskFilter.dataset.sequence === String(sequence)) renderTaskRows(result.items || []);
         })
-        .catch((error) => { document.getElementById("dashboard-note").textContent = error.message; });
+        .catch((error) => { /* Background refresh/filter failures stay out of dashboard notes. */ });
     } else {
       renderTaskRows(snapshot.tasks?.items || []);
     }
