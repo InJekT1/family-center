@@ -435,8 +435,10 @@
       { apiRequest, showDashboard }
     );
     window.FCV2Insights?.render(snapshot, { apiRequest, refresh: showDashboard });
-    document.getElementById("task-open-count").textContent = snapshot.tasks?.open ?? 0;
-    document.getElementById("task-done-count").textContent = snapshot.tasks?.completed ?? 0;
+    const taskOpenCount = document.getElementById("task-open-count");
+    if (taskOpenCount) taskOpenCount.textContent = snapshot.tasks?.open ?? 0;
+    const taskDoneCount = document.getElementById("task-done-count");
+    if (taskDoneCount) taskDoneCount.textContent = snapshot.tasks?.completed ?? 0;
 
     const tasksList = document.getElementById("tasks-list");
     const renderTaskRows = (items) => {
