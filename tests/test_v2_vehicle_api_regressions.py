@@ -3,6 +3,43 @@ import unittest
 from tests.test_v2_extended_workflows import V2ExtendedWorkflowTests
 
 
+class VehiclePayloadSerializationTests(V2ExtendedWorkflowTests):
+    def test_vehicle_create_and_update_persist_all_extended_fields_and_osago_date(self):
+        payload = {
+            "name": "Serialization test",
+            "make_model": "Kia Sportage",
+            "plate": "A123AA",
+            "current_mileage": 90000,
+            "oil_interval": 10000,
+            "last_oil_mileage": 85000,
+            "tank_volume": 58.0,
+            "avg_consumption": 9.2,
+            "fuel_price": 62.5,
+            "work_days_per_month": 21,
+            "commute_one_way_km": 13.5,
+            "weekend_km_per_month": 44.5,
+            "oil_warn_km": 750,
+            "parts_note": "Check filters and belts",
+            "osago_expires_on": "2027-10-15",
+        }
+        created = self.owner.post("/api/v2/vehicles", json=payload)
+        self.assertEqual(created.status_code, 201, created.text)
+        vehicle_id = created.json()["id"]
+        self.assertEqual(created.json()["osago_expires_on"], "2027-10-15")
+        self.assertEqual(created.json()["work_days_per_month"], 21)
+        self.assertEqual(created.json()["commute_one_way_km"], 13.5)
+        self.assertEqual(created.json()["weekend_km_per_month"], 44.5)
+        self.assertEqual(created.json()["oil_warn_km"], 750)
+        self.assertEqual(created.json()["parts_note"], "Check filters and belts")
+
+        payload["osago_expires_on"] = "2028-04-20"
+        payload["parts_note"] = "Updated service notes"
+        updated = self.owner.put(f"/api/v2/vehicles/{vehicle_id}", json=payload)
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(updated.json()["osago_expires_on"], "2028-04-20")
+        self.assertEqual(updated.json()["parts_note"], "Updated service notes")
+
+
 VEHICLE_TESTS = [
     "test_vehicle_oil_service_forecast_reports_remaining_and_overdue_mileage",
     "test_vehicle_profile_and_service_log_update_mileage",
@@ -26,4 +63,6 @@ VEHICLE_TESTS = [
 
 
 def load_tests(loader, tests, pattern):
-    return unittest.TestSuite(V2ExtendedWorkflowTests(name) for name in VEHICLE_TESTS)
+    suite = unittest.TestSuite(V2ExtendedWorkflowTests(name) for name in VEHICLE_TESTS)
+    suite.addTest(VehiclePayloadSerializationTests("test_vehicle_create_and_update_persist_all_extended_fields_and_osago_date"))
+    return suite
