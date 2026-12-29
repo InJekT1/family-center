@@ -250,7 +250,7 @@
     const remove=document.createElement("button");remove.type="button";remove.className="fc-small-button fc-vehicle-delete";remove.textContent="Удалить автомобиль";
     remove.addEventListener("click",async()=>{const confirmDelete=await vehicleChoiceModal("Удалить автомобиль «"+v.name+"» и его профиль? Записи журнала также будут удалены.","Удалить автомобиль","Оставить");if(!confirmDelete)return;remove.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});activeVehicleId=null;await loadAll();note("Автомобиль удалён.");}catch(error){note(error.message);remove.disabled=false;}});
     edit.append(remove);
-    actions.append(remove);overview.append(actions);summary.append(overview);
+    overview.append(actions);summary.append(overview);
     workspace.hidden=false;
     $("vehicle-cost-summary")?.removeAttribute("hidden");
 
