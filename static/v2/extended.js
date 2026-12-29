@@ -118,6 +118,18 @@
     form.querySelector('button[type="submit"]').textContent="Сохранить изменения";
     edit.append(form);slot.hidden=true;edit.addEventListener("toggle",()=>{if(edit.open)form.elements.name.focus();});
     actions.append(edit);
+    // Keep both calculators discoverable from the vehicle overview on mobile.
+    const openCalculator=(tabName,label)=>{
+      const button=document.createElement("button");button.type="button";button.className="fc-text-button";button.textContent=label;
+      button.addEventListener("click",()=>{
+        const target=workspace.querySelector('[data-vehicle-tab="'+tabName+'"]');
+        if(target)target.click();
+        workspace.scrollIntoView({behavior:"smooth",block:"start"});
+      });
+      actions.append(button);
+    };
+    openCalculator("monthly","Калькулятор месяца");
+    openCalculator("trip","Дальняя поездка");
     if(vehicles.length>1){
       const picker=document.createElement("select");picker.className="fc-vehicle-picker";picker.setAttribute("aria-label","Выбрать автомобиль");
       vehicles.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=item.name;picker.append(option);});
@@ -180,9 +192,17 @@
       });
       fundWrap.dataset.initialized="true";
     }
-    ctx.apiRequest("/api/v2/vehicles/funds").then(renderFunds).catch(error=>{
-      if(fundWrap)empty(fundWrap,"Фонды недоступны: "+error.message);
-      if(general)general.textContent="Общий бюджет: —";
+    ctx.apiRequest("/api/v2/vehicles/funds").then(funds=>{
+      // The dashboard payload already carries the same balances; use it as a
+      // resilient fallback if the dedicated funds endpoint returns an empty shape.
+      const fallback=dashboardSnapshot?.vehicle_funds;
+      const hasItems=Array.isArray(funds?.items)&&funds.items.length>0;
+      renderFunds(hasItems?funds:(fallback?.items?.length?fallback:funds));
+    }).catch(error=>{
+      const fallback=dashboardSnapshot?.vehicle_funds;
+      if(fallback?.items?.length)renderFunds(fallback);
+      else if(fundWrap)empty(fundWrap,"Фонды недоступны: "+error.message);
+      if(general&&!fallback?.items?.length)general.textContent="Общий бюджет: —";
     });
 
     // Monthly fuel calculator.
