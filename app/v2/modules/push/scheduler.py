@@ -143,8 +143,12 @@ def run_push_scheduler_tick(session_factory, timezone_name="Europe/Moscow"):
                 members = set(json.loads(room.member_ids_json or "[]"))
             except (TypeError, ValueError):
                 members = set()
-            if room.room_type == "family" and room.family_id:
-                members.update(u.id for u in db.scalars(select(User).where(User.family_id == room.family_id)).all())
+            if room.room_type == "family":
+                if room.is_shared and room.family_id:
+                    members.update(u.id for u in db.scalars(select(User).where(User.family_id == room.family_id)).all())
+                else:
+                    # Private family rooms are visible to their owner only.
+                    members = {room.owner_id}
             members.discard(message.sender_id)
             _send_once(db, f"chat:{message.id}", members,
                        "💬 Новое сообщение", message.body[:180], "/?section=chat", "chat")
