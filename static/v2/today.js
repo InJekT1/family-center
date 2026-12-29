@@ -158,7 +158,8 @@
     selectedWeekDay = Number(button.dataset.mealDay);
     localStorage.setItem("fc-v2-meal-day", String(selectedWeekDay));
     mealDayButtons.forEach((node) => node.setAttribute("aria-pressed", String(node === button)));
-    await showDashboard();
+    // Day selection is presentation state: reuse the already loaded snapshot.
+    if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
   }));
   const setShoppingTab = (tab) => {
     if (!shoppingWorkspace || !["list", "menu", "archive"].includes(tab)) return;
@@ -1004,8 +1005,14 @@
           if (shoppingSelectionMode) { if (checkbox.checked) selectedShoppingIds.add(item.id); else selectedShoppingIds.delete(item.id); updateShoppingSelectionControls(); return; }
           checkbox.disabled = true;
           try {
-            await apiRequest("/api/v2/shopping/items/" + item.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_purchased: checkbox.checked }) });
-            await showDashboard();
+            const updated = await apiRequest("/api/v2/shopping/items/" + item.id, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_purchased: checkbox.checked }) });
+            // Patch the cached item and rerender from memory; avoid a 12-section snapshot fetch.
+            const cached = latestDashboardSnapshot?.shopping?.items?.find((entry) => Number(entry.id) === Number(item.id));
+            if (cached) Object.assign(cached, updated);
+            if (latestDashboardSnapshot?.shopping) {
+              latestDashboardSnapshot.shopping.active_count = latestDashboardSnapshot.shopping.items.filter((entry) => !entry.is_purchased).length;
+              renderDashboard(latestDashboardSnapshot);
+            }
           } catch (error) { checkbox.checked = !checkbox.checked; document.getElementById("dashboard-note").textContent = error.message; checkbox.disabled = false; }
         });
         const copy = document.createElement("span"); copy.className = "fc-shopping-copy";
@@ -1867,7 +1874,7 @@
       }
       button.disabled = true;
       try {
-        await apiRequest("/api/v2/tasks", {
+        const createdTask = await apiRequest("/api/v2/tasks", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1883,7 +1890,16 @@
         });
         form.reset();
         syncRepeatFields();
-        await showDashboard();
+        // Keep task counters/list fresh from the POST response without refetching all modules.
+        if (latestDashboardSnapshot?.tasks) {
+          latestDashboardSnapshot.tasks.open = Number(latestDashboardSnapshot.tasks.open || 0) + 1;
+          latestDashboardSnapshot.tasks.items = [createdTask, ...(latestDashboardSnapshot.tasks.items || [])].slice(0, 8);
+          latestDashboardSnapshot.priority_items = [
+            ...(latestDashboardSnapshot.priority_items || []),
+            ...(createdTask.due_at ? [{ kind: "task", title: createdTask.title, detail: "Задача", starts_at: createdTask.due_at }] : [])
+          ];
+          renderDashboard(latestDashboardSnapshot);
+        }
       } catch (error) {
         document.getElementById("dashboard-note").textContent = error.message;
       } finally {
