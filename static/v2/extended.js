@@ -60,15 +60,20 @@
       ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","oil_warn_km","parts_note","osago_expires_on","is_shared"].forEach(key=>{
         const el=form.elements[key];if(el)el.closest("label")?.setAttribute("hidden","");
       });
-      slot.hidden=false;slot.append(form);workspace.hidden=true;
+      const settings=slot.querySelector("details.fc-vehicle-settings")||form.closest("details.fc-vehicle-settings");
+      if(settings){settings.hidden=false;settings.open=true;settings.append(form);}
+      slot.hidden=false;workspace.hidden=true;
       summary.replaceChildren();
       const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";
       cancel.addEventListener("click",()=>{vehicleCreating=false;activeVehicleId=vehiclePreviousId;vehiclePreviousId=null;loadAll();});
       if(vehicles.length)summary.append(cancel);
       form.scrollIntoView({behavior:"smooth",block:"center"});form.elements.name.focus();
     };
+    const settings=slot.querySelector("details.fc-vehicle-settings")||form.closest("details.fc-vehicle-settings");
     if(!v){
-      vehicleCreating=false;slot.hidden=false;slot.append(form);workspace.hidden=true;
+      vehicleCreating=false;
+      if(settings){settings.hidden=false;settings.open=true;settings.append(form);}
+      slot.hidden=false;workspace.hidden=true;
       setFormValues(null);form.querySelector('button[type="submit"]').textContent="Сохранить автомобиль";
       form.elements.plate.hidden=true;
       ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
@@ -83,6 +88,7 @@
       return;
     }
     vehicleCreating=false;
+    if(settings)settings.hidden=true;
     const overview=document.createElement("div");overview.className="fc-vehicle-overview";
     const identity=document.createElement("div");identity.className="fc-vehicle-identity";
     const title=document.createElement("strong");title.textContent=v.name;
@@ -631,7 +637,7 @@
         statusCard.dataset.workspaceAccessHidden = "true";
         statusCard.hidden = true;
       }
-      note(error.message);
+      // Background access refresh: keep the dashboard status reserved for user actions.
     }
     const jobs=[
       ["/api/v2/vehicles",async data=>{
@@ -648,7 +654,7 @@
       ["/api/v2/health/medication-courses",renderCourses]
     ];
     if (canViewFamilyStatus) jobs.push(["/api/v2/family/status", renderStatuses]);
-    await Promise.all(jobs.map(async([url,render])=>{try{render(await ctx.apiRequest(url));}catch(error){note(error.message);}}));
+    await Promise.all(jobs.map(async([url,render])=>{try{render(await ctx.apiRequest(url));}catch(error){/* Background list refresh; do not report this as a failed save. */}}));
     try{const prefs=await ctx.apiRequest("/api/v2/profile/notification-preferences");const form=$("notification-categories-form");
       Object.entries(prefs.categories||{}).forEach(([key,value])=>{if(form?.elements[key])form.elements[key].checked=Boolean(value);});
     }catch(error){if($("notification-categories-note"))$("notification-categories-note").textContent=error.message;}
