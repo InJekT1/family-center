@@ -29,6 +29,22 @@ class V2TodayVehicleRegressionTests(unittest.TestCase):
         self.assertLess(funds, empty_state)
         self.assertIn('activateTab("monthly")', script[empty_state:empty_state + 1800])
 
+    def test_today_section_visibility_and_core_script_order_are_consistent(self):
+        template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
+        premium = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
+        for asset in ("extended.js", "finance.js", "priorities.js", "today.js"):
+            self.assertIn(f"/assets/v2/{asset}?v={{{{ asset_version }}}}", template)
+        self.assertLess(template.index("priorities.js"), template.index("today.js"))
+        self.assertLess(template.index("finance.js"), template.index("today.js"))
+        self.assertLess(template.index("extended.js"), template.index("today.js"))
+        self.assertIn('html[data-fc-section="today"] .fc-grid > [data-section]:not([data-section="today"])', premium)
+        self.assertIn(".fc-card[hidden] { display: none !important; }", premium)
+
+    def test_service_worker_uses_network_first_for_static_assets(self):
+        worker = (ROOT / "static/sw.js").read_text(encoding="utf-8")
+        self.assertIn("fetch(event.request).catch(() => caches.match(event.request))", worker)
+        self.assertNotIn("caches.put(", worker)
+
     def test_v2_assets_are_fingerprinted_and_revalidated(self):
         template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
         app = (ROOT / "app/v2/main.py").read_text(encoding="utf-8")
