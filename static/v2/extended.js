@@ -47,8 +47,8 @@
       form.elements.current_mileage.dataset.oilSync="true";
     }
     const setFormValues=item=>{
-      ["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage","tank_volume","avg_consumption","fuel_price","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(key=>{
-        if(form.elements[key])form.elements[key].value=item?.[key]??({name:"",make_model:"",plate:"",current_mileage:0,oil_interval:10000,last_oil_mileage:0,tank_volume:55,avg_consumption:9.5,fuel_price:60,work_days_per_month:15,commute_one_way_km:0,weekend_km_per_month:0}[key]);
+      ["name","make_model","plate","current_mileage","oil_interval","last_oil_mileage","tank_volume","avg_consumption","fuel_price","work_days_per_month","commute_one_way_km","weekend_km_per_month","oil_warn_km","parts_note","osago_expires_on"].forEach(key=>{
+        if(form.elements[key])form.elements[key].value=item?.[key]??({name:"",make_model:"",plate:"",current_mileage:0,oil_interval:10000,last_oil_mileage:0,tank_volume:55,avg_consumption:9.5,fuel_price:60,work_days_per_month:15,commute_one_way_km:0,weekend_km_per_month:0,oil_warn_km:1000,parts_note:"",osago_expires_on:""}[key]);
       });
       if(form.elements.is_shared)form.elements.is_shared.checked=Boolean(item?.is_shared);
     };
@@ -57,7 +57,7 @@
       setFormValues(null);
       form.querySelector('button[type="submit"]').textContent="Сохранить автомобиль";
       form.elements.plate.hidden=true;
-      ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
+      ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","oil_warn_km","parts_note","osago_expires_on","is_shared"].forEach(key=>{
         const el=form.elements[key];if(el)el.closest("label")?.setAttribute("hidden","");
       });
       slot.hidden=false;slot.append(form);workspace.hidden=true;
@@ -92,7 +92,14 @@
     const overdue=Boolean(v.oil_overdue)||left<0,dueSoon=Boolean(v.oil_due_soon)||(!overdue&&left<=1000);
     const oil=document.createElement("span");oil.className="fc-vehicle-oil"+(overdue?" is-overdue":dueSoon?" is-warning":"");
     oil.textContent=overdue?"Замена масла просрочена на "+Math.abs(left).toLocaleString("ru-RU")+" км":dueSoon?"Скоро замена масла · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км":"До замены масла · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км";
-    identity.append(title,model,mileage,oil);overview.append(identity);
+    const mileageQuick=document.createElement("div");mileageQuick.className="fc-vehicle-mileage-quick";mileageQuick.append(mileage);
+    const mileageToggle=document.createElement("button");mileageToggle.type="button";mileageToggle.className="fc-text-button";mileageToggle.textContent="Обновить пробег";
+    const mileageEditor=document.createElement("form");mileageEditor.className="fc-inline-form fc-vehicle-mileage-editor";mileageEditor.hidden=true;
+    const mileageInput=makeField("Пробег, км","current_mileage","number",String(v.current_mileage),{min:Number(v.last_oil_mileage||0),max:2000000,step:1,required:true});
+    const mileageOk=document.createElement("button");mileageOk.type="submit";mileageOk.className="fc-small-button";mileageOk.textContent="ОК";mileageEditor.append(mileageInput,mileageOk);
+    mileageToggle.addEventListener("click",()=>{mileageEditor.hidden=!mileageEditor.hidden;if(!mileageEditor.hidden)mileageInput.querySelector("input").focus();});
+    mileageEditor.addEventListener("submit",async event=>{event.preventDefault();const next=Number(mileageInput.querySelector("input").value);if(!Number.isInteger(next)||next<Number(v.last_oil_mileage||0)||next>2000000){note("Пробег должен быть не меньше отметки замены масла.");return;}mileageOk.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/mileage",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({current_mileage:next})});await loadAll();note("Пробег обновлён.");}catch(error){note(error.message);mileageOk.disabled=false;}});
+    identity.append(title,model,mileageQuick,mileageToggle,mileageEditor,oil);overview.append(identity);
     const actions=document.createElement("div");actions.className="fc-vehicle-overview-actions";
     const edit=document.createElement("details");edit.className="fc-meal-tools fc-vehicle-edit";
     const editSummary=document.createElement("summary");editSummary.textContent="Редактировать авто";
@@ -261,9 +268,11 @@
     if(logForm){
       if(logForm.elements.event_date&&!logForm.elements.event_date.value)logForm.elements.event_date.value=new Date().toLocaleDateString("sv-SE");
       if(logForm.elements.mileage&&!logForm.elements.mileage.value)logForm.elements.mileage.value=String(v.current_mileage);
+      const litersField=$("vehicle-liters-field");if(litersField)litersField.hidden=logForm.elements.log_type.value!=="fuel";
       if(!logForm.dataset.typeBound){
         logForm.elements.log_type.addEventListener("change",()=>{
           logForm.elements.fund_source.value=logForm.elements.log_type.value==="fuel"?"fuel":["service","repair","insurance"].includes(logForm.elements.log_type.value)?"maintenance":"general";
+          const litersField=$("vehicle-liters-field");if(litersField)litersField.hidden=logForm.elements.log_type.value!=="fuel";
         });
         logForm.dataset.typeBound="true";
       }
@@ -300,7 +309,10 @@
           maintenanceEditor.replaceChildren();await loadAll();note(rule?"Регламент обновлён.":"Регламент добавлен.");
         }catch(error){note(error.message);save.disabled=false;}
       });
-      maintenanceEditor.append(editor);nameField.querySelector("input").focus();
+      const presets=document.createElement("div");presets.className="fc-vehicle-maintenance-presets";
+      const presetList=[{label:"Масло и фильтры (8 000 км / 12 мес)",name:"Масло и фильтры",km:8000,months:12},{label:"Смена резины (6 мес)",name:"Смена резины",km:null,months:6},{label:"Тормозные колодки (30 000 км)",name:"Тормозные колодки",km:30000,months:null}];
+      presetList.forEach(p=>{const button=document.createElement("button");button.type="button";button.className="fc-text-button";button.textContent=p.label;button.addEventListener("click",()=>{nameField.querySelector("input").value=p.name;kmField.querySelector("input").value=p.km??"";monthField.querySelector("input").value=p.months??"";});presets.append(button);});
+      maintenanceEditor.append(presets,editor);nameField.querySelector("input").focus();
     };
     if(addRule)addRule.onclick=()=>openMaintenanceEditor(null);
     if(maintenanceList){
@@ -308,6 +320,20 @@
       ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance").then(result=>{
         if(!maintenanceList.isConnected||Number(activeVehicleId)!==Number(v.id))return;
         maintenanceList.replaceChildren();
+        const activeDue=(result.items||[]).filter(rule=>rule.is_active&&rule.remaining_km!==null&&Number(rule.remaining_km)<=Number(v.oil_warn_km??1000));
+        const oilRemaining=Number(v.oil_remaining_km??(Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage)));
+        const dueCandidates=[...activeDue.map(rule=>Number(rule.remaining_km)),oilRemaining];
+        const dueKm=Math.min(...dueCandidates);
+        const priorBanner=$("vehicle-maintenance-warning");if(priorBanner)priorBanner.remove();
+        if(dueKm<=Number(v.oil_warn_km??1000)){
+          const banner=document.createElement("section");banner.id="vehicle-maintenance-warning";banner.className="fc-vehicle-maintenance-warning"+(dueKm<0?" is-overdue":"");
+          const headline=document.createElement("strong");headline.textContent="До ТО осталось "+(dueKm<0?"просрочено на "+Math.abs(dueKm).toLocaleString("ru-RU"):dueKm.toLocaleString("ru-RU"))+" км — пора купить расходники";
+          const noteText=document.createElement("p");noteText.textContent=String(v.parts_note||"").trim()||"Добавьте памятку по расходникам в настройках автомобиля.";
+          const shopping=document.createElement("button");shopping.type="button";shopping.className="fc-small-button";shopping.textContent="В список покупок";shopping.addEventListener("click",async()=>{const lines=String(v.parts_note||"").split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean);if(!lines.length){note("Сначала заполните памятку по расходникам.");return;}try{await navigator.clipboard.writeText(lines.join("\\n"));note("Список расходников скопирован — вставьте его в покупки.");}catch(error){note("Не удалось скопировать список. Разрешите доступ к буферу обмена.");}});
+          banner.append(headline,noteText,shopping);maintenanceList.before(banner);
+        }
+        const osagoPrior=$("vehicle-osago-warning");if(osagoPrior)osagoPrior.remove();
+        if(v.osago_expires_on){const days=Math.ceil((new Date(v.osago_expires_on+"T00:00:00")-new Date(new Date().toLocaleDateString("sv-SE")+"T00:00:00"))/86400000);if(days<=14){const badge=document.createElement("div");badge.id="vehicle-osago-warning";badge.className="fc-vehicle-osago-warning";badge.textContent=days<0?"ОСАГО просрочено на "+Math.abs(days)+" дн.":"ОСАГО: продлить через "+days+" дн.";identity.append(badge);}} 
         (result.items||[]).forEach(rule=>{
           const row=document.createElement("article");row.className="fc-vehicle-maintenance-row";
           const copy=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
@@ -379,7 +405,8 @@
         const serviceSpend=vehicleLogs.filter(item=>["service","repair"].includes(item.log_type)&&String(item.event_date||"")>=yearAgo.toLocaleDateString("sv-SE")).reduce((sum,item)=>sum+Number(item.amount||0),0);
         const serviceLabel=lastService?"Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км":"Последнее ТО: нет записей";
         const costPer=result.cost_per_100km==null?"стоимость на 100 км: недостаточно данных":"стоимость на 100 км: "+money(result.cost_per_100km)+" ("+Number(result.mileage_delta_km||0).toLocaleString("ru-RU")+" км)";
-        costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы: "+money(result.total_amount)+" · учтено в бюджете: "+money(result.budgeted_amount)+" · "+serviceLabel+" · ТО и ремонт за 12 месяцев: "+money(serviceSpend)+" · "+costPer+(byType?" · "+byType:"");
+        const costPerKm=result.cost_per_km==null?"стоимость 1 км: недостаточно данных":"стоимость 1 км: "+money(result.cost_per_km)+"/км";
+        costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы: "+money(result.total_amount)+" · учтено в бюджете: "+money(result.budgeted_amount)+" · "+serviceLabel+" · ТО и ремонт за 12 месяцев: "+money(serviceSpend)+" · "+costPer+" · "+costPerKm+(byType?" · "+byType:"");
       }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
   }
 
