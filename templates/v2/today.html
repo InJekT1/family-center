@@ -37,7 +37,13 @@
       </div>
     </header>
 
-    <section class="fc-login-card" id="login-panel" aria-labelledby="login-title">
+    <section class="fc-login-card" id="fc-auth-loading" role="status" aria-live="polite">
+      <div class="fc-eyebrow">Личное пространство</div>
+      <h1>Загружаем семейное пространство…</h1>
+      <p id="fc-auth-loading-message">Проверяем защищённый сеанс.</p>
+    </section>
+
+    <section class="fc-login-card" id="login-panel" aria-labelledby="login-title" hidden>
       <div class="fc-eyebrow">Личное пространство</div>
       <h1 id="login-title">Войти в Family Center</h1>
       <p>Ваши семейные данные доступны только после входа.</p>
@@ -1105,7 +1111,7 @@
     </div>
   </main>
 
-  <nav class="fc-bottom-nav" aria-label="Основная навигация">
+  <nav class="fc-bottom-nav" aria-label="Основная навигация" hidden>
     <button class="fc-nav-item" type="button" data-section-target="today" aria-current="page"><span aria-hidden="true">⌂</span><span>Сегодня</span></button>
     <button class="fc-nav-item" type="button" data-section-target="family"><span aria-hidden="true">♧</span><span>Семья и быт</span></button>
     <button class="fc-nav-item" type="button" data-section-target="shopping"><span aria-hidden="true">⌑</span><span>Покупки</span></button>
