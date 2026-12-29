@@ -357,7 +357,6 @@
 
     const homeItems = snapshot.home?.items || [];
     const homeReminderRows = document.querySelectorAll("#home-reminders .fc-home-reminder").length;
-    const todayIso = new Date().toLocaleDateString("sv-SE");
     const dateLimit = new Date(); dateLimit.setDate(dateLimit.getDate() + 30);
     const dateLimitIso = dateLimit.toLocaleDateString("sv-SE");
     const dataReminderCount = homeItems.filter(item =>
@@ -370,17 +369,18 @@
       setSummary("home", "Каталог пока пуст");
     }
 
-    const medicationCountNode = document.getElementById("medication-course-count");
-    const medicationCountMatch = medicationCountNode?.textContent?.match(/Курсов:\s*(\d+)/i);
-    const medicationCount = medicationCountMatch ? Number(medicationCountMatch[1]) :
-      document.querySelectorAll("#medication-course-list .fc-medication-course").length;
-    setSummary("medication", medicationCount
-      ? "Активных курсов: " + number(medicationCount)
+    const today = new Date().toLocaleDateString("sv-SE");
+    const medicationItems = snapshot.medication_courses?.items;
+    const activeMedicationCount = Array.isArray(medicationItems)
+      ? medicationItems.filter(course => Boolean(course.is_active) && (!course.end_date || course.end_date >= today)).length
+      : document.querySelectorAll("#medication-course-list .fc-medication-course").length;
+    setSummary("medication", activeMedicationCount
+      ? "Активных курсов: " + number(activeMedicationCount)
       : "Активных курсов пока нет");
 
-    const money = value => Number.isFinite(Number(value))
+    const money = value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value))
       ? Number(value).toLocaleString("ru-RU", {minimumFractionDigits:0, maximumFractionDigits:2}) + " ₽" : "—";
-    const shoppingFunds = snapshot.shopping_funds?.items || [];
+        const shoppingFunds = snapshot.shopping_funds?.items || [];
     const vehicleFunds = snapshot.vehicle_funds || {};
     const fundByName = name => shoppingFunds.find(item => item.name === name) ||
       (vehicleFunds.items || []).find(item => item.name === name);
@@ -1330,7 +1330,7 @@
     const agendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(agendaStart)) +
       "&to_at=" + encodeURIComponent(formatLocalDateTime(agendaEnd)) +
       "&include_undated=" + (calendarViewMode === "week" ? "true" : "false");
-    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, financeForecast, shoppingStores, shoppingFunds, vehicleFunds] = await Promise.all([
+    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, financeForecast, shoppingStores, shoppingFunds, vehicleFunds, medicationCourses] = await Promise.all([
       apiRequest("/api/v2/finance/summary").catch(() => ({})),
       apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory").catch(() => ({ items: [] })),
@@ -1341,11 +1341,13 @@
       apiRequest("/api/v2/finance/forecast").catch(() => ({})),
       apiRequest("/api/v2/shopping/items/stores/summary").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/accounts/shopping-funds").catch(() => ({ items: [] })),
-      apiRequest("/api/v2/vehicles/funds").catch(() => ({ items: [], general_budget_balance: null }))
+      apiRequest("/api/v2/vehicles/funds").catch(() => ({ items: [], general_budget_balance: null })),
+      apiRequest("/api/v2/health/medication-courses").catch(() => ({ items: [] }))
     ]);
     snapshot.shopping.stores = shoppingStores.items || [];
     snapshot.shopping_funds = shoppingFunds;
     snapshot.vehicle_funds = vehicleFunds;
+    snapshot.medication_courses = medicationCourses;
     snapshot.finance = { summary: financeSummary, accounts: financeAccounts,
       mandatory: financeMandatory, mandatoryRuns: financeRuns, cycle: financeCycle,
       mandatoryOverview: financeMandatoryOverview, forecast: financeForecast };
