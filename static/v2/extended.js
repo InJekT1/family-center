@@ -40,6 +40,68 @@
     summary.replaceChildren();
     const money=value=>Number(value||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+" ₽";
     const number=value=>Number(value||0).toLocaleString("ru-RU",{maximumFractionDigits:1});
+    // Keep the tab selection while refreshing balances or journal rows.
+    const tabs=Array.from(workspace.querySelectorAll("[data-vehicle-tab]"));
+    const panels={journal:$("vehicle-panel-journal"),monthly:$("vehicle-panel-monthly"),trip:$("vehicle-panel-trip")};
+    const activateTab=name=>{
+      vehicleActiveTab=name;
+      tabs.forEach(button=>{const active=button.dataset.vehicleTab===name;button.classList.toggle("is-active",active);button.setAttribute("aria-selected",String(active));});
+      Object.entries(panels).forEach(([key,panel])=>{if(panel)panel.hidden=key!==name;});
+    };
+    tabs.forEach(button=>{if(!button.dataset.bound){button.addEventListener("click",()=>activateTab(button.dataset.vehicleTab));button.dataset.bound="true";}});
+    activateTab(vehicleActiveTab);
+    // Fuel and maintenance funds are real finance accounts in the active workspace.
+    const fundWrap=$("vehicle-funds"),general=$("vehicle-general-balance"),rollover=$("vehicle-rollover-fuel");
+    const renderFunds=funds=>{
+      if(!fundWrap)return;
+      const items=funds.items||[];fundWrap.replaceChildren();
+      if(general)general.textContent="Общий бюджет: "+money(funds.general_budget_balance);
+      const fuel=items.find(item=>item.name==="Бензин"),maintenance=items.find(item=>item.name==="ТО и ремонт");
+      [fuel,maintenance].filter(Boolean).forEach(item=>{
+        const box=document.createElement("article");box.className="fc-vehicle-fund";
+        const name=document.createElement("span");name.textContent=item.name;
+        const balance=document.createElement("strong");balance.textContent=money(item.balance);
+        const topup=document.createElement("button");topup.type="button";topup.className="fc-small-button";topup.textContent="+ Пополнить";
+        const editor=document.createElement("form");editor.className="fc-vehicle-fund-topup";editor.hidden=true;
+        const amount=document.createElement("input");amount.type="number";amount.name="amount";amount.min="0.01";amount.step="0.01";amount.max="100000000";amount.placeholder="Сумма, ₽";amount.required=true;
+        const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Перевести";
+        const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";
+        cancel.addEventListener("click",()=>{editor.hidden=true;topup.hidden=false;});
+        editor.append(amount,save,cancel);
+        topup.addEventListener("click",()=>{editor.hidden=false;topup.hidden=true;amount.focus();});
+        editor.addEventListener("submit",async event=>{
+          event.preventDefault();const value=Number(amount.value);
+          if(!Number.isFinite(value)||value<=0||Math.round(value*100)!==value*100){note("Введите сумму с точностью до копеек.");return;}
+          save.disabled=true;
+          try{await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:item.name,amount:value})});await loadAll();note("Фонд «"+item.name+"» пополнен.");}
+          catch(error){note(error.message);save.disabled=false;}
+        });
+        box.append(name,balance,topup,editor);fundWrap.append(box);
+      });
+      if(rollover){rollover.hidden=!fuel||Number(fuel.balance)<=0;rollover.disabled=false;}
+      if(!items.length)empty(fundWrap,"Автомобильные фонды пока недоступны.");
+    };
+    if(fundWrap&&!fundWrap.dataset.initialized){
+      rollover?.addEventListener("click",async()=>{
+        rollover.disabled=true;
+        try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();note("Остаток фонда «Бензин» перенесён в «ТО и ремонт».");}
+        catch(error){note(error.message);rollover.disabled=false;}
+      });
+      fundWrap.dataset.initialized="true";
+    }
+    ctx.apiRequest("/api/v2/vehicles/funds").then(funds=>{
+      // The dashboard payload already carries the same balances; use it as a
+      // resilient fallback if the dedicated funds endpoint returns an empty shape.
+      const fallback=dashboardSnapshot?.vehicle_funds;
+      const hasItems=Array.isArray(funds?.items)&&funds.items.length>0;
+      renderFunds(hasItems?funds:(fallback?.items?.length?fallback:funds));
+    }).catch(error=>{
+      const fallback=dashboardSnapshot?.vehicle_funds;
+      if(fallback?.items?.length)renderFunds(fallback);
+      else if(fundWrap)empty(fundWrap,"Фонды недоступны: "+error.message);
+      if(general&&!fallback?.items?.length)general.textContent="Общий бюджет: —";
+    });
+
     if(form.elements.current_mileage&&!form.elements.current_mileage.dataset.oilSync){
       form.elements.current_mileage.addEventListener("input",()=>{
         if(vehicleCreating||!activeVehicleId)form.elements.last_oil_mileage.value=form.elements.current_mileage.value||"0";
@@ -146,68 +208,6 @@
     workspace.hidden=false;
     $("vehicle-cost-summary")?.removeAttribute("hidden");
 
-    // Keep the tab selection while refreshing balances or journal rows.
-    const tabs=Array.from(workspace.querySelectorAll("[data-vehicle-tab]"));
-    const panels={journal:$("vehicle-panel-journal"),monthly:$("vehicle-panel-monthly"),trip:$("vehicle-panel-trip")};
-    const activateTab=name=>{
-      vehicleActiveTab=name;
-      tabs.forEach(button=>{const active=button.dataset.vehicleTab===name;button.classList.toggle("is-active",active);button.setAttribute("aria-selected",String(active));});
-      Object.entries(panels).forEach(([key,panel])=>{if(panel)panel.hidden=key!==name;});
-    };
-    tabs.forEach(button=>{if(!button.dataset.bound){button.addEventListener("click",()=>activateTab(button.dataset.vehicleTab));button.dataset.bound="true";}});
-    activateTab(vehicleActiveTab);
-
-    // Fuel and maintenance funds are real finance accounts in the active workspace.
-    const fundWrap=$("vehicle-funds"),general=$("vehicle-general-balance"),rollover=$("vehicle-rollover-fuel");
-    const renderFunds=funds=>{
-      if(!fundWrap)return;
-      const items=funds.items||[];fundWrap.replaceChildren();
-      if(general)general.textContent="Общий бюджет: "+money(funds.general_budget_balance);
-      const fuel=items.find(item=>item.name==="Бензин"),maintenance=items.find(item=>item.name==="ТО и ремонт");
-      [fuel,maintenance].filter(Boolean).forEach(item=>{
-        const box=document.createElement("article");box.className="fc-vehicle-fund";
-        const name=document.createElement("span");name.textContent=item.name;
-        const balance=document.createElement("strong");balance.textContent=money(item.balance);
-        const topup=document.createElement("button");topup.type="button";topup.className="fc-small-button";topup.textContent="+ Пополнить";
-        const editor=document.createElement("form");editor.className="fc-vehicle-fund-topup";editor.hidden=true;
-        const amount=document.createElement("input");amount.type="number";amount.name="amount";amount.min="0.01";amount.step="0.01";amount.max="100000000";amount.placeholder="Сумма, ₽";amount.required=true;
-        const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Перевести";
-        const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";
-        cancel.addEventListener("click",()=>{editor.hidden=true;topup.hidden=false;});
-        editor.append(amount,save,cancel);
-        topup.addEventListener("click",()=>{editor.hidden=false;topup.hidden=true;amount.focus();});
-        editor.addEventListener("submit",async event=>{
-          event.preventDefault();const value=Number(amount.value);
-          if(!Number.isFinite(value)||value<=0||Math.round(value*100)!==value*100){note("Введите сумму с точностью до копеек.");return;}
-          save.disabled=true;
-          try{await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:item.name,amount:value})});await loadAll();note("Фонд «"+item.name+"» пополнен.");}
-          catch(error){note(error.message);save.disabled=false;}
-        });
-        box.append(name,balance,topup,editor);fundWrap.append(box);
-      });
-      if(rollover){rollover.hidden=!fuel||Number(fuel.balance)<=0;rollover.disabled=false;}
-      if(!items.length)empty(fundWrap,"Автомобильные фонды пока недоступны.");
-    };
-    if(fundWrap&&!fundWrap.dataset.initialized){
-      rollover?.addEventListener("click",async()=>{
-        rollover.disabled=true;
-        try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();note("Остаток фонда «Бензин» перенесён в «ТО и ремонт».");}
-        catch(error){note(error.message);rollover.disabled=false;}
-      });
-      fundWrap.dataset.initialized="true";
-    }
-    ctx.apiRequest("/api/v2/vehicles/funds").then(funds=>{
-      // The dashboard payload already carries the same balances; use it as a
-      // resilient fallback if the dedicated funds endpoint returns an empty shape.
-      const fallback=dashboardSnapshot?.vehicle_funds;
-      const hasItems=Array.isArray(funds?.items)&&funds.items.length>0;
-      renderFunds(hasItems?funds:(fallback?.items?.length?fallback:funds));
-    }).catch(error=>{
-      const fallback=dashboardSnapshot?.vehicle_funds;
-      if(fallback?.items?.length)renderFunds(fallback);
-      else if(fundWrap)empty(fundWrap,"Фонды недоступны: "+error.message);
-      if(general&&!fallback?.items?.length)general.textContent="Общий бюджет: —";
-    });
 
     // Monthly fuel calculator.
     const monthlyIds=["vehicle-month-days","vehicle-month-commute","vehicle-month-weekend","vehicle-month-consumption","vehicle-month-price"];
