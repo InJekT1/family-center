@@ -36,6 +36,9 @@ def build_engine(database_url: str):
 
 _VEHICLE_SCHEMA_COLUMNS = {
     "vehicle_profiles_v2": {
+        "workspace_owner_id": "INTEGER",
+        "is_shared": "BOOLEAN NOT NULL DEFAULT 0",
+        "tank_volume": "FLOAT NOT NULL DEFAULT 55.0",
         "work_days_per_month": "INTEGER NOT NULL DEFAULT 15",
         "commute_one_way_km": "FLOAT NOT NULL DEFAULT 0.0",
         "weekend_km_per_month": "FLOAT NOT NULL DEFAULT 0.0",
@@ -44,6 +47,11 @@ _VEHICLE_SCHEMA_COLUMNS = {
         "osago_expires_on": "VARCHAR(10)",
     },
     "vehicle_logs_v2": {
+        "finance_transaction_id": "INTEGER",
+        "is_budgeted": "BOOLEAN NOT NULL DEFAULT 0",
+        "fund_source": "VARCHAR(16) NOT NULL DEFAULT 'general'",
+        "workspace_owner_id": "INTEGER",
+        "is_shared": "BOOLEAN NOT NULL DEFAULT 0",
         "liters": "FLOAT",
     },
 }
