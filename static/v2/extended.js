@@ -200,7 +200,7 @@
     const oilTrack=document.createElement("div");oilTrack.className="fc-vehicle-oil-track";
     const oilFill=document.createElement("span");oilFill.style.width=Math.max(0,Math.min(100,(Number(v.oil_interval||1)-Math.max(0,left))/Number(v.oil_interval||1)*100))+"%";oilTrack.append(oilFill);
     oilProgress.append(oil,oilTrack);
-    const mileageToggle=document.createElement("button");mileageToggle.type="button";mileageToggle.className="fc-small-button fc-vehicle-mileage-button";mileageToggle.textContent="✎";mileageToggle.setAttribute("aria-label","Изменить текущий пробег");mileageToggle.title="Изменить пробег";
+    const mileageToggle=document.createElement("button");mileageToggle.type="button";mileageToggle.className="fc-small-button fc-vehicle-mileage-button";mileageToggle.textContent="✎";mileageToggle.setAttribute("aria-label","Изменить текущий пробег");mileageToggle.title="Обновить пробег";
     const mileageEditor=document.createElement("form");mileageEditor.className="fc-inline-form fc-vehicle-mileage-editor";mileageEditor.hidden=true;
     const mileageInput=makeField("Пробег, км","current_mileage","number",String(v.current_mileage),{min:Number(v.last_oil_mileage||0),max:2000000,step:1,required:true});
     const mileageOk=document.createElement("button");mileageOk.type="submit";mileageOk.className="fc-small-button";mileageOk.textContent="ОК";mileageEditor.append(mileageInput,mileageOk);
