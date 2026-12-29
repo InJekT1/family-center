@@ -68,6 +68,31 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
                 car = db.get(VehicleProfile, 1)
                 self.assertEqual(car.name, "Legacy car")
                 self.assertEqual(car.avg_consumption, 9.5)
+
+                # Exercise the actual ORM INSERT paths used by vehicle creation
+                # and the fuel/service journal after the additive migration.
+                new_car = VehicleProfile(
+                    owner_id=1, name="New car", make_model="Test model",
+                    current_mileage=200000, last_oil_mileage=199000,
+                )
+                db.add(new_car)
+                db.commit()
+                db.refresh(new_car)
+                self.assertEqual(new_car.tank_volume, 55.0)
+                self.assertEqual(new_car.avg_consumption, 9.5)
+
+                log = VehicleLog(
+                    vehicle_id=new_car.id, owner_id=1, log_type="fuel",
+                    title="Заправка", mileage=200100, amount=2500.0,
+                    event_date="2026-12-29", liters=40.0,
+                    is_budgeted=True, fund_source="fuel",
+                )
+                db.add(log)
+                db.commit()
+                db.refresh(log)
+                self.assertEqual(log.liters, 40.0)
+                self.assertTrue(log.is_budgeted)
+                self.assertEqual(log.fund_source, "fuel")
         finally:
             engine.dispose()
 
