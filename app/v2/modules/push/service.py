@@ -1,8 +1,12 @@
 """V2 Web Push sender with VAPID and stale endpoint cleanup."""
+import base64
 import json
 import logging
+import os
 from datetime import datetime
 
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization
 from pywebpush import WebPushException, webpush
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,9 +14,35 @@ from sqlalchemy.orm import Session
 from ...identity.models import User
 from ..extended.models import NotificationPreference
 from .models import PushSubscriptionV2
-from app.push_service import get_vapid_keys
 
 logger = logging.getLogger(__name__)
+KEYS_PATH = os.getenv("FC_VAPID_KEYS_PATH", "/data/vapid_keys_v2.json" if os.path.isdir("/data") else "./vapid_keys_v2.json")
+
+
+def get_vapid_keys() -> dict:
+    if os.path.isfile(KEYS_PATH):
+        try:
+            with open(KEYS_PATH, "r", encoding="utf-8") as file:
+                existing = json.load(file)
+            if existing.get("private_key") and existing.get("public_key"):
+                return existing
+        except (OSError, ValueError, TypeError):
+            logger.exception("Could not read persisted V2 VAPID keys")
+    private = ec.generate_private_key(ec.SECP256R1())
+    private_raw = private.private_numbers().private_value.to_bytes(32, "big")
+    public_raw = private.public_key().public_bytes(
+        encoding=serialization.Encoding.X962,
+        format=serialization.PublicFormat.UncompressedPoint,
+    )
+    keys = {
+        "private_key": base64.urlsafe_b64encode(private_raw).decode("ascii").rstrip("="),
+        "public_key": base64.urlsafe_b64encode(public_raw).decode("ascii").rstrip("="),
+    }
+    directory = os.path.dirname(os.path.abspath(KEYS_PATH))
+    os.makedirs(directory, exist_ok=True)
+    with open(KEYS_PATH, "w", encoding="utf-8") as file:
+        json.dump(keys, file)
+    return keys
 VAPID_CLAIMS = {"sub": "mailto:support@familycenter.app"}
 DEFAULT_CATEGORIES = {"tasks": True, "calendar": True, "birthdays": True, "shopping": True, "health": True, "chat": True, "finance": True}
 
