@@ -944,12 +944,9 @@
               <label>Пробег в выходные за месяц, км<input id="vehicle-month-weekend" type="number" min="0" max="10000" step="0.1"></label>
               <label>Средний расход, л/100 км<input id="vehicle-month-consumption" type="number" min="1" max="60" step="0.1"></label>
               <label>Цена топлива, ₽/л<input id="vehicle-month-price" type="number" min="0.1" max="1000" step="0.01"></label>
-              <label>Запас на расходы, %<input id="vehicle-month-reserve" type="number" value="10" readonly aria-label="Резерв на расходы 10 процентов"></label>
             </div>
             <div class="fc-vehicle-calc-result">
-              <div><span>Пробег за месяц</span><strong id="vehicle-month-distance">—</strong></div>
-              <div><span>Топливо</span><strong id="vehicle-month-litres">—</strong></div>
-              <div><span>Базовая сумма</span><strong id="vehicle-month-base">—</strong></div>
+              <div class="fc-vehicle-month-combined"><span>Пробег и топливо</span><strong><span id="vehicle-month-distance">—</span> · <span id="vehicle-month-litres">—</span> <small>(база <span id="vehicle-month-base">—</span>)</small></strong></div>
               <div class="is-total"><span>С запасом +10%</span><strong id="vehicle-month-total">—</strong></div>
             </div>
             <button type="button" class="fc-small-button" id="vehicle-month-save-topup">Сохранить параметры и пополнить фонд «Бензин»</button>
@@ -969,9 +966,8 @@
               <label>Цена топлива, ₽/л<input id="vehicle-trip-price" type="number" min="0.1" max="1000" step="0.01"></label>
             </div>
             <div class="fc-vehicle-calc-result">
-              <div><span>Топливо с запасом +10%</span><strong id="vehicle-trip-litres">—</strong></div>
-              <div><span>Стоимость поездки</span><strong id="vehicle-trip-cost">—</strong></div>
-              <div><span>Запас хода сейчас (резерв 15%)</span><strong id="vehicle-trip-range">—</strong></div>
+              <div class="fc-vehicle-trip-combined"><span>Топливо (+10%) и стоимость</span><strong><span id="vehicle-trip-litres">—</span> · <span id="vehicle-trip-cost">—</span></strong></div>
+              <div class="fc-vehicle-range-combined"><span>Запас хода и заправки</span><strong>Запас хода: <span id="vehicle-trip-range">—</span></strong></div>
             </div>
             <div id="vehicle-trip-stops" class="fc-vehicle-trip-stops">Введите параметры поездки.</div>
           </section>
