@@ -41,6 +41,7 @@ class VehiclePayloadSerializationTests(V2ExtendedWorkflowTests):
 
 
 VEHICLE_TESTS = [
+    "test_vehicle_optional_fields_and_osago_date_round_trip_on_create_and_update",
     "test_vehicle_oil_service_forecast_reports_remaining_and_overdue_mileage",
     "test_vehicle_profile_and_service_log_update_mileage",
     "test_vehicle_log_spends_and_refunds_the_selected_vehicle_fund",
