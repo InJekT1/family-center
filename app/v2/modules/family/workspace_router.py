@@ -130,7 +130,9 @@ def build_workspace_router(session_dependency):
         member = db.get(User, member_id)
         for field in PERMISSION_FIELDS:
             setattr(access, field, getattr(payload, field))
-        access.is_active = True
+        # No granted modules means no usable membership. Keep the ACL row for
+        # history/re-invitation, but make the workspace unavailable immediately.
+        access.is_active = any(getattr(payload, field) for field in PERMISSION_FIELDS)
         db.commit()
         db.refresh(access)
         return _serialize_access(access, member)
