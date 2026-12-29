@@ -100,7 +100,9 @@
             await apiRequest("/api/v2/workspaces/access/" + member.member_id, {
               method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
             });
-            document.getElementById("dashboard-note").textContent = "Права доступа обновлены.";
+            document.getElementById("dashboard-note").textContent = workspacePermissionFields.some(([field]) => payload[field])
+              ? "Права доступа обновлены."
+              : "Доступ закрыт: все разделы отключены.";
             await loadWorkspaceAccess();
             document.dispatchEvent(new Event("fc-workspace-access-changed"));
           } catch (error) {
