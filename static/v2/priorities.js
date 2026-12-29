@@ -15,7 +15,7 @@
     const taskItems = (snapshot.tasks?.items || []).filter(task => task.due_at && !task.is_archived && !task.is_completed);
     const agenda = snapshot.priority_agenda || snapshot.calendar_agenda || {};
     const events = (agenda.events || []).filter(event => event.starts_at);
-    const birthdays = (snapshot.birthdays?.items || []).filter(item => item.next_date || Number.isFinite(Number(item.days_until)));
+    const birthdays = (snapshot.priority_birthdays || snapshot.birthdays?.items || []).filter(item => item.next_date || Number.isFinite(Number(item.days_until)));
     const rows = [];
     taskItems.forEach(task => rows.push({kind:"task",id:task.id,title:task.title,when:task.due_at,completed:Boolean(task.is_completed),detail:"Задача",source:task}));
     events.forEach(event => rows.push({kind:"event",id:event.id,title:event.title,when:event.starts_at,completed:Boolean(event.is_completed),detail:"Событие",source:event}));
