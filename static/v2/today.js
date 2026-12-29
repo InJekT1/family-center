@@ -251,7 +251,7 @@
       openTodayWalletAction(action.dataset.walletAction);
       return;
     }
-    const opener = event.target.closest("[data-wallet-open]");
+    const opener = event.target.closest("[data-wallet-open]") || event.target.closest(".fc-wallet-card")?.querySelector("[data-wallet-open]");
     if (!opener) return;
     const target = opener.dataset.walletOpen;
     if (target === "shopping" || target === "finance") setSection(target);
@@ -359,7 +359,7 @@
   const setTodayBudgetMode = mode => {
     const form=document.getElementById("today-budget-form");if(!form)return;
     form.querySelectorAll("[data-budget-mode]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.budgetMode===mode)));
-    form.querySelectorAll("[data-budget-panel]").forEach(panel=>panel.hidden=panel.dataset.budgetPanel!==mode);
+    form.querySelectorAll("[data-budget-panel]").forEach(panel=>{const inactive=panel.dataset.budgetPanel!==mode;panel.hidden=inactive;panel.querySelectorAll("input,select,textarea").forEach(control=>{control.disabled=inactive;});});
   };
   document.querySelectorAll("[data-dialog-close]").forEach(button=>button.addEventListener("click",()=>button.closest("dialog")?.close()));
   document.querySelectorAll("[data-budget-mode]").forEach(button=>button.addEventListener("click",()=>setTodayBudgetMode(button.dataset.budgetMode)));
@@ -515,8 +515,7 @@
       "products": fundByName("Продукты")?.balance,
       "home": fundByName("Дом и быт")?.balance,
       "fuel": fundByName("Бензин")?.balance,
-      "maintenance": fundByName("ТО и ремонт")?.balance
-    };
+          };
     Object.entries(balances).forEach(([key,value]) => {
       const node = document.getElementById("today-fund-" + key);
       if (node) node.textContent = money(value);
