@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
@@ -36,7 +37,7 @@ def _send_once(db, key, targets, title, body, url, category):
 
 
 def run_push_scheduler_tick(session_factory, timezone_name="Europe/Moscow"):
-    now = datetime.now()
+    now = datetime.now(ZoneInfo(timezone_name)).replace(tzinfo=None)
     minute = now.replace(second=0, microsecond=0)
     window_end = minute + timedelta(minutes=1)
     with session_factory() as db:
