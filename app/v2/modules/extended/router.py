@@ -933,8 +933,6 @@ def build_extended_router(session_dependency):
         course_end = date.fromisoformat(course.end_date) if course.end_date else None
         if scheduled_day < course_start or (course_end is not None and scheduled_day > course_end):
             raise HTTPException(status_code=422, detail="Дата приёма находится вне периода курса")
-        if scheduled.strftime("%H:%M") not in json.loads(course.schedule_json or "[]"):
-            raise HTTPException(status_code=422, detail="Время не входит в расписание курса")
         if db.scalar(select(MedicationDose).where(MedicationDose.course_id == course.id, MedicationDose.scheduled_at == payload.scheduled_at)):
             raise HTTPException(status_code=409, detail="Для этого времени отметка уже существует")
         item = MedicationDose(course_id=course.id, family_id=course.family_id, user_id=user.id, workspace_owner_id=course.workspace_owner_id or workspace_owner_id(user), scheduled_at=payload.scheduled_at, state=payload.state, note=payload.note.strip())
