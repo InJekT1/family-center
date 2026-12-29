@@ -160,7 +160,7 @@
                 await context.apiRequest("/api/v2/health/records/measurements/" + item.id, { method: "DELETE" });
                 await renderGrowth(context);
               } catch (error) {
-                document.getElementById("dashboard-note").textContent = error.message;
+                list.dataset.loadError = error.message;
                 remove.disabled = false;
               }
             });
