@@ -47,10 +47,16 @@ VAPID_CLAIMS = {"sub": "mailto:support@familycenter.app"}
 DEFAULT_CATEGORIES = {"tasks": True, "calendar": True, "birthdays": True, "shopping": True, "health": True, "chat": True, "finance": True}
 
 
+def is_user_muted(user: User, now: datetime | None = None) -> bool:
+    """mute_until is persisted as a naive UTC datetime by the profile endpoint."""
+    current_utc = now or datetime.utcnow()
+    return bool(user.mute_until and user.mute_until > current_utc)
+
+
 def user_allows_category(db: Session, user: User, category: str | None) -> bool:
     if user.push_enabled is False:
         return False
-    if user.mute_until and user.mute_until > datetime.utcnow():
+    if is_user_muted(user):
         return False
     if category is None:
         return True
