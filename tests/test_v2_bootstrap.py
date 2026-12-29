@@ -175,6 +175,12 @@ class V2BootstrapTests(unittest.TestCase):
         self.assertEqual(finance["personal_income"], 0)
         self.assertEqual(finance["personal_expense"], 0)
         self.assertIsNotNone(finance["period"])
+        vehicle_funds = snapshot.json()["vehicle_funds"]
+        self.assertEqual(vehicle_funds["general_budget_balance"], 930.00)
+        self.assertEqual(
+            {item["name"] for item in vehicle_funds["items"]},
+            {"Бензин", "ТО и ремонт"},
+        )
 
     def test_factory_does_not_change_legacy_entrypoint(self):
         self.assertEqual(self.app.version, "2.0.0")
