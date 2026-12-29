@@ -50,9 +50,11 @@ templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates" / "v2"))
 
 
 def create_app(settings: Settings | None = None, session_factory=None) -> FastAPI:
-    """Create the v2 application. It never creates or migrates database tables."""
+    """Create V2 app; provision the push subscription table idempotently."""
     runtime_settings = settings or Settings.from_env()
     runtime_settings.validate_runtime()
+    engine = None
+
     @asynccontextmanager
     async def lifespan(app):
         scheduler_task = None
@@ -76,9 +78,11 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     application = FastAPI(title=runtime_settings.app_name, version="2.0.0", lifespan=lifespan)
     application.state.settings = runtime_settings
     application.state.asset_version = _static_asset_version()
-    engine = None
     if session_factory is None:
         engine = build_engine(runtime_settings.database_url)
+        # Push subscriptions are the one V2 table provisioned at startup: the
+        # scheduler and subscribe endpoint require it on existing deployments.
+        PushSubscriptionV2.__table__.create(bind=engine, checkfirst=True)
         session_factory = build_session_factory(engine)
     application.state.session_factory = session_factory
 
