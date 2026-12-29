@@ -59,9 +59,8 @@ def build_dashboard_router(session_dependency):
         shopping_funds = None
         vehicle_funds = None
         if permissions.get("can_finance"):
-            fund_overview = finance_service.ensure_shopping_funds(
-                db, user, settings.timezone_name,
-            )
+            # Snapshot is read-only: fund initialization and budget reconciliation
+            # belong to explicit finance mutations/setup, never a dashboard GET.
             finance_accounts = finance_service.list_accounts(db, user)
             visible_accounts = [
                 account for account in finance_accounts
@@ -86,7 +85,8 @@ def build_dashboard_router(session_dependency):
                     for name in ("Бензин", "ТО и ремонт")
                     if name in account_by_name
                 ],
-                "general_budget_balance": round(float(fund_overview["general_budget_balance"]), 2),
+                "general_budget_balance": round(float(account_by_name["Общий бюджет"].balance), 2)
+                    if "Общий бюджет" in account_by_name else None,
             }
             if user.family_id is not None:
                 current_period = finance_service.get_or_create_current_period(
