@@ -43,7 +43,26 @@ jobs:
           FC_ENV: test
           FC_SESSION_SECRET: ci-only-session-secret-that-is-long-enough
         run: |
-          python -m unittest tests.test_v2_today_vehicle_regressions tests.test_v2_vehicle_schema tests.test_v2_extended_workflows tests.test_v2_extended_ui_assets -v
+          python -m unittest tests.test_v2_today_vehicle_regressions tests.test_v2_vehicle_schema tests.test_v2_extended_ui_assets -v
+          python -m unittest \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_oil_service_forecast_reports_remaining_and_overdue_mileage \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_profile_and_service_log_update_mileage \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_log_spends_and_refunds_the_selected_vehicle_fund \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_multiple_vehicles_keep_profiles_and_logs_isolated \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_log_history_supports_server_filters_and_pagination \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_log_can_create_linked_shared_budget_expense_and_remove_it \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_budgeted_vehicle_log_rejects_zero_and_out_of_period_amounts_without_partial_records \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_workspace_owner_can_remove_guest_created_vehicle_and_log \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_delete_cannot_remove_linked_finance_expenses_without_finance_permission \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_workspace_owner_can_manage_guest_vehicle_maintenance_rules \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_log_and_vehicle_deletion_are_scoped_and_clean_up_history \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_maintenance_rule_supports_mileage_and_date_due_states \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_maintenance_completion_resets_due_counters_and_records_service \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_maintenance_rejects_backdated_completion_and_future_last_service_date \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_maintenance_validates_intervals_and_rule_ownership \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_standalone_user_can_manage_private_vehicle_profile_logs_and_maintenance \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_weekly_mileage_patch_and_maintenance_preferences \\
+            tests.test_v2_extended_workflows.V2ExtendedWorkflowTests.test_vehicle_month_summary_includes_cost_per_km -v
 
       - name: Check V2 JavaScript syntax
         run: |
