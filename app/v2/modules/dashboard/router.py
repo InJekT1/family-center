@@ -56,7 +56,35 @@ def build_dashboard_router(session_dependency):
         dated_meals = list_dated_slots(db, user, today, today + timedelta(days=366)) if permissions.get("can_shopping") else []
         recipes = list_recipes(db, user) if permissions.get("can_recipes") else []
         finance_summary = None
+        shopping_funds = None
+        vehicle_funds = None
         if permissions.get("can_finance"):
+            fund_overview = finance_service.ensure_shopping_funds(
+                db, user, settings.timezone_name,
+            )
+            finance_accounts = finance_service.list_accounts(db, user)
+            visible_accounts = [
+                account for account in finance_accounts
+                if (user.family_id is None or account.is_shared)
+            ]
+            account_by_name = {account.name: account for account in visible_accounts}
+            shopping_funds = {
+                "items": [
+                    {"id": account_by_name[name].id, "name": name,
+                     "balance": round(float(account_by_name[name].balance), 2)}
+                    for name in ("Продукты", "Дом и быт")
+                    if name in account_by_name
+                ],
+            }
+            vehicle_funds = {
+                "items": [
+                    {"id": account_by_name[name].id, "name": name,
+                     "balance": round(float(account_by_name[name].balance), 2)}
+                    for name in ("Бензин", "ТО и ремонт")
+                    if name in account_by_name
+                ],
+                "general_budget_balance": round(float(fund_overview["general_budget_balance"]), 2),
+            }
             if user.family_id is not None:
                 current_period = finance_service.get_or_create_current_period(
                     db, user.family_id, today=today,
@@ -152,6 +180,8 @@ def build_dashboard_router(session_dependency):
                 "items": serialized_tasks,
             },
             "finance": finance_summary,
+            "shopping_funds": shopping_funds,
+            "vehicle_funds": vehicle_funds,
             "shopping": {
                 "active_count": shopping_active_count,
                 "items": [serialize_item(item) for item in shopping_items],
