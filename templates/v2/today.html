@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
   <meta name="theme-color" content="#10141c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
   <title>Сегодня · Family Center</title>
   <link rel="stylesheet" href="/assets/v2/family-center.css?v={{ asset_version }}">
   <link rel="stylesheet" href="/assets/v2/premium.css?v={{ asset_version }}">
@@ -1070,6 +1073,9 @@
             </select>
             <button type="submit" class="fc-small-button">Сохранить уведомления</button>
           </form>
+          <button type="button" class="fc-small-button" id="v2-push-subscribe">Подключить push на этом устройстве</button>
+          <button type="button" class="fc-small-button" id="v2-push-test" hidden>Отправить тестовое уведомление</button>
+          <p class="fc-form-hint" id="v2-push-note" role="status" aria-live="polite"></p>
           <form class="fc-meal-form" id="notification-categories-form"><strong>Какие события показывать в уведомлениях</strong><div class="fc-settings-checks">
             <label class="fc-check-line"><input type="checkbox" name="tasks" checked> Задачи</label><label class="fc-check-line"><input type="checkbox" name="calendar" checked> Календарь</label><label class="fc-check-line"><input type="checkbox" name="birthdays" checked> Дни рождения</label><label class="fc-check-line"><input type="checkbox" name="shopping" checked> Покупки</label><label class="fc-check-line"><input type="checkbox" name="health" checked> Здоровье</label><label class="fc-check-line"><input type="checkbox" name="chat" checked> Чат</label><label class="fc-check-line"><input type="checkbox" name="finance" checked> Финансы</label>
           </div><div class="fc-settings-checks"><button type="button" class="fc-text-button" id="notification-categories-all">Включить всё</button><button type="button" class="fc-text-button" id="notification-categories-none">Отключить всё</button></div><button type="submit" class="fc-small-button">Сохранить категории</button><p class="fc-form-hint" id="notification-categories-note" role="status" aria-live="polite"></p></form>
@@ -1098,6 +1104,7 @@
     <button class="fc-nav-item" type="button" data-section-target="finance"><span aria-hidden="true">₽</span><span>Финансы</span></button>
     <button class="fc-nav-item" type="button" data-section-target="development"><span aria-hidden="true">✧</span><span>Сервисы</span></button>
   </nav>
+  <script src="/assets/v2/push.js?v={{ asset_version }}" defer></script>
   <script src="/assets/v2/settings.js?v={{ asset_version }}" defer></script>
   <script src="/assets/v2/extended.js?v={{ asset_version }}" defer></script>
   <script src="/assets/v2/calendar.js?v={{ asset_version }}" defer></script>
