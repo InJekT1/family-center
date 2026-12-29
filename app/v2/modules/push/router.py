@@ -7,9 +7,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ...identity.auth import require_csrf
-from ...identity.dependencies import build_current_user_dependency
-from ...identity.models import User
+from ..identity.auth import require_csrf
+from ..identity.dependencies import build_current_user_dependency
+from ..identity.models import User
 from ..extended.models import NotificationPreference
 from .models import PushSubscriptionV2
 from .service import get_vapid_keys, send_push_to_user
