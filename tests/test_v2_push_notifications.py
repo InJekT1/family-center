@@ -14,6 +14,10 @@ from app.v2.modules.identity.models import User
 from app.v2.modules.extended.models import NotificationPreference
 from app.v2.modules.push.models import PushSubscriptionV2
 from app.v2.modules.push.service import send_push_to_user
+from app.v2.modules.push.scheduler import run_push_scheduler_tick
+from app.v2.modules.tasks.models import Task
+from app.v2.modules.calendar.models import CalendarEvent
+from zoneinfo import ZoneInfo
 
 
 class V2PushNotificationTests(unittest.TestCase):
@@ -32,6 +36,7 @@ class V2PushNotificationTests(unittest.TestCase):
             db.add(self.user)
             db.commit()
             self.user_id = self.user.id
+            self.family_id = family.id
         settings = Settings(environment="test", database_url="sqlite://",
                             session_secret="push-test-secret-at-least-thirty-two-bytes",
                             cookie_secure=False)
@@ -104,6 +109,23 @@ class V2PushNotificationTests(unittest.TestCase):
         self.assertEqual(kwargs["ttl"], 86400)
         self.assertEqual(kwargs["headers"], {"Urgency": "high"})
         self.assertEqual(kwargs["vapid_claims"], {"sub": "mailto:support@familycenter.app"})
+
+    def test_scheduler_dispatches_due_task_and_calendar_event_once_per_minute(self):
+        minute = datetime.now(ZoneInfo("Europe/Moscow")).replace(tzinfo=None, second=0, microsecond=0)
+        with Session(self.engine) as db:
+            db.add(Task(family_id=self.family_id, created_by=self.user_id,
+                title="Due task", due_at=minute, is_shared=True))
+            db.add(CalendarEvent(family_id=self.family_id, created_by=self.user_id,
+                title="Starting event", starts_at=minute, is_shared=True))
+            db.commit()
+        with patch("app.v2.modules.push.scheduler.send_push_to_user") as sender:
+            run_push_scheduler_tick(self.factory, "Europe/Moscow")
+            first_count = sender.call_count
+            run_push_scheduler_tick(self.factory, "Europe/Moscow")
+            self.assertEqual(sender.call_count, first_count)
+        categories = {call.args[5] for call in sender.call_args_list}
+        self.assertIn("tasks", categories)
+        self.assertIn("calendar", categories)
 
     def test_sender_honors_notification_category_and_mute(self):
         with Session(self.engine) as db:
