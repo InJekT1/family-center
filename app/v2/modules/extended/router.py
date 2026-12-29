@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from ...core.workspaces import has_workspace_permission, personal_workspace_scope, require_workspace_user, workspace_owner_id
-from .models import (VehicleProfile, VehicleLog, VehicleMaintenanceRule, VehicleMaintenancePayload, VehicleMaintenanceCompletion, FamilyStatus, ChatRoomV2, ChatMessageV2, NotificationPreference, MedicationCourse, MedicationDose, VehiclePayload, VehicleLogPayload, StatusPayload, RoomPayload, MessagePayload, NotificationPayload, MedicationPayload, DosePayload, VehicleFundTopupPayload)
+from .models import (VehicleProfile, VehicleLog, VehicleMaintenanceRule, VehicleMaintenancePayload, VehicleMaintenanceCompletion, FamilyStatus, ChatRoomV2, ChatMessageV2, NotificationPreference, MedicationCourse, MedicationDose, VehiclePayload, VehicleLogPayload, StatusPayload, RoomPayload, MessagePayload, NotificationPayload, MedicationPayload, DosePayload, VehicleFundTopupPayload, VehicleMileagePayload)
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
@@ -92,15 +92,15 @@ def build_extended_router(session_dependency):
         due_at = item.last_oil_mileage + item.oil_interval
         remaining = due_at - item.current_mileage
         return {
-            **{k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage", "tank_volume", "avg_consumption", "fuel_price", "work_days_per_month", "commute_one_way_km", "weekend_km_per_month", "is_shared")},
+            **{k: getattr(item, k) for k in ("id", "name", "make_model", "plate", "current_mileage", "oil_interval", "last_oil_mileage", "tank_volume", "avg_consumption", "fuel_price", "work_days_per_month", "commute_one_way_km", "weekend_km_per_month", "oil_warn_km", "parts_note", "osago_expires_on", "is_shared")},
             "oil_due_at": due_at,
             "oil_remaining_km": max(0, remaining),
             "oil_overdue": remaining < 0,
-            "oil_due_soon": 0 <= remaining <= 1000,
+            "oil_due_soon": 0 <= remaining <= int(item.oil_warn_km or 1000),
         }
 
     def _vehicle_log_dict(item):
-        return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes, "is_budgeted": item.is_budgeted, "fund_source": item.fund_source}
+        return {"id": item.id, "vehicle_id": item.vehicle_id, "log_type": item.log_type, "title": item.title, "mileage": item.mileage, "amount": item.amount, "event_date": item.event_date, "notes": item.notes, "is_budgeted": item.is_budgeted, "fund_source": item.fund_source, "liters": item.liters}
 
     def _vehicle_scope(model, user):
         personal = personal_workspace_scope(
@@ -230,6 +230,23 @@ def build_extended_router(session_dependency):
         item = VehicleProfile(family_id=user.family_id, owner_id=user.id,
                               workspace_owner_id=workspace_owner_id(user), **vehicle_values)
         db.add(item)
+        db.commit()
+        db.refresh(item)
+        return _vehicle_dict(item)
+
+    @router.patch("/api/v2/vehicles/{vehicle_id}/mileage")
+    def update_vehicle_mileage(vehicle_id: int, payload: VehicleMileagePayload,
+                               _csrf: Annotated[None, Depends(require_csrf)],
+                               user: User = Depends(auto_user), db: Session = Depends(session_dependency)):
+        item = _get_vehicle(db, user, vehicle_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Автомобиль не найден")
+        if not _can_manage_owned_workspace_record(user, item):
+            raise HTTPException(status_code=403, detail="Обновлять пробег может владелец автомобиля или администратор")
+        if payload.current_mileage < int(item.last_oil_mileage or 0):
+            raise HTTPException(status_code=422, detail="Пробег не может быть меньше пробега после замены масла")
+        item.current_mileage = payload.current_mileage
+        item.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(item)
         return _vehicle_dict(item)
@@ -383,6 +400,7 @@ def build_extended_router(session_dependency):
             "total_count": total_count, "total_amount": total_amount,
             "budgeted_amount": round(float(budgeted_amount), 2),
             "mileage_delta_km": mileage_delta, "cost_per_100km": cost_per_100km,
+            "cost_per_km": round(total_amount / mileage_delta, 2) if mileage_delta > 0 else None,
             "by_type": {str(kind): {"count": int(count), "amount": round(float(amount or 0), 2)}
                         for kind, count, amount in rows},
         }
