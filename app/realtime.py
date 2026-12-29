@@ -182,6 +182,9 @@ def run_auto_migrations(target_engine=engine, create_backup=True):
         "ALTER TABLE vehicle_profiles_v2 ADD COLUMN work_days_per_month INTEGER NOT NULL DEFAULT 15",
         "ALTER TABLE vehicle_profiles_v2 ADD COLUMN commute_one_way_km FLOAT NOT NULL DEFAULT 0.0",
         "ALTER TABLE vehicle_profiles_v2 ADD COLUMN weekend_km_per_month FLOAT NOT NULL DEFAULT 0.0",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN oil_warn_km INTEGER NOT NULL DEFAULT 1000",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN parts_note VARCHAR(2000) NOT NULL DEFAULT '''",
+        "ALTER TABLE vehicle_profiles_v2 ADD COLUMN osago_expires_on VARCHAR(10)",
         "ALTER TABLE vehicle_logs_v2 ADD COLUMN fund_source VARCHAR(16) NOT NULL DEFAULT 'general'",
 
     ]
