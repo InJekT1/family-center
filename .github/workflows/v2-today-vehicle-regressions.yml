@@ -13,6 +13,7 @@ on:
       - "app/v2/main.py"
       - "app/v2/modules/dashboard/router.py"
       - "app/v2/modules/extended/router.py"
+      - "app/v2/modules/extended/medication_router.py"
       - "static/v2/**"
       - "templates/v2/**"
       - "tests/test_v2_today_vehicle_regressions.py"
@@ -21,6 +22,8 @@ on:
       - "tests/test_v2_vehicle_api_regressions.py"
       - "tests/test_v2_bootstrap.py"
       - "tests/test_v2_dashboard_filter_assets.py"
+      - "tests/test_v2_workspace_access.py"
+      - "tests/test_v2_workspace_access_lifecycle.py"
       - "static/sw.js"
       - ".github/workflows/v2-today-vehicle-regressions.yml"
 
@@ -55,6 +58,7 @@ jobs:
           python -m unittest tests.test_v2_today_vehicle_regressions tests.test_v2_vehicle_schema tests.test_v2_extended_ui_assets tests.test_v2_bootstrap -v
           python -m unittest tests.test_v2_dashboard_filter_assets.V2DashboardFilterAssetTests tests.test_v2_dashboard_filter_assets.V2UrgencyAndGroupingEnhancementTests -v
           python -m unittest tests.test_v2_vehicle_api_regressions -v
+          python -m unittest tests.test_v2_workspace_access tests.test_v2_workspace_access_lifecycle -v
 
       - name: Check all V2 JavaScript syntax
         run: |
