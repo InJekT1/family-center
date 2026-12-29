@@ -475,7 +475,7 @@
         const serviceLabel=lastService?"Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км":"Последнее ТО: нет записей";
         const costPer=result.cost_per_100km==null?"стоимость на 100 км: недостаточно данных":"стоимость на 100 км: "+money(result.cost_per_100km)+" ("+Number(result.mileage_delta_km||0).toLocaleString("ru-RU")+" км)";
         const costPerKm=result.cost_per_km==null?"стоимость 1 км: недостаточно данных":"стоимость 1 км: "+money(result.cost_per_km)+"/км";
-        costSummary.title="Учтено в бюджете: "+money(result.budgeted_amount)+" · Записей: "+Number(result.total_count||0);if(Number(result.total_count||0)===0){costSummary.hidden=true;costSummary.textContent="";}else{costSummary.hidden=false;costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));}
+        costSummary.title="Учтено в бюджете: "+money(result.budgeted_amount)+" · Записей: "+Number(result.total_count||0)+" · ТО и ремонт за 12 месяцев: "+money(serviceSpend);if(Number(result.total_count||0)===0){costSummary.hidden=true;costSummary.textContent="";}else{costSummary.hidden=false;costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));}
       }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
   }
 
