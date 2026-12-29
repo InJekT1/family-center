@@ -1,10 +1,12 @@
 from datetime import datetime
+import asyncio
+from contextlib import asynccontextmanager
 import hashlib
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from sqlalchemy import text
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -27,6 +29,9 @@ from .modules.health.module import build_health_router
 from .modules.home.module import build_home_router
 from .modules.english_progress.module import build_english_progress_router
 from .modules.extended.router import build_extended_router
+from .modules.push.router import build_push_router
+from .modules.push.scheduler import push_scheduler_loop
+from .modules.push.models import PushSubscriptionV2
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -48,7 +53,24 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     """Create the v2 application. It never creates or migrates database tables."""
     runtime_settings = settings or Settings.from_env()
     runtime_settings.validate_runtime()
-    application = FastAPI(title=runtime_settings.app_name, version="2.0.0")
+    @asynccontextmanager
+    async def lifespan(app):
+        scheduler_task = asyncio.create_task(
+            push_scheduler_loop(session_factory, runtime_settings.timezone_name),
+            name="family-center-v2-push-scheduler",
+        )
+        try:
+            yield
+        finally:
+            scheduler_task.cancel()
+            try:
+                await scheduler_task
+            except asyncio.CancelledError:
+                pass
+            if engine is not None:
+                engine.dispose()
+
+    application = FastAPI(title=runtime_settings.app_name, version="2.0.0", lifespan=lifespan)
     application.state.settings = runtime_settings
     application.state.asset_version = _static_asset_version()
     engine = None
@@ -83,12 +105,47 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     application.include_router(build_meals_router(session_dependency))
     application.include_router(build_finance_router(session_dependency))
     application.include_router(build_extended_router(session_dependency))
-    application.mount("/assets/v2", StaticFiles(directory=str(PROJECT_ROOT / "static" / "v2")), name="v2-static")
+    application.include_router(build_push_router(session_dependency))
 
-    @application.on_event("shutdown")
-    def dispose_engine():
-        if engine is not None:
-            engine.dispose()
+    @application.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        return FileResponse(
+            PROJECT_ROOT / "static" / "sw.js",
+            media_type="application/javascript",
+            headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+        )
+
+    @application.get("/manifest.json", include_in_schema=False)
+    def pwa_manifest():
+        return JSONResponse(
+            content={
+                "name": "Family Center",
+                "short_name": "Family",
+                "start_url": "/",
+                "scope": "/",
+                "display": "standalone",
+                "background_color": "#10141c",
+                "theme_color": "#10141c",
+                "orientation": "portrait",
+                "icons": [
+                    {"src": "/assets/v2/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                    {"src": "/assets/v2/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                ],
+            },
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @application.get("/assets/v2/icon-192.png", include_in_schema=False)
+    def pwa_icon_192():
+        return FileResponse(PROJECT_ROOT / "static" / "icon-192.png", media_type="image/png",
+                           headers={"Cache-Control": "public, max-age=86400"})
+
+    @application.get("/assets/v2/icon-512.png", include_in_schema=False)
+    def pwa_icon_512():
+        return FileResponse(PROJECT_ROOT / "static" / "icon-512.png", media_type="image/png",
+                           headers={"Cache-Control": "public, max-age=86400"})
+
+    application.mount("/assets/v2", StaticFiles(directory=str(PROJECT_ROOT / "static" / "v2")), name="v2-static")
 
     @application.get("/", response_class=HTMLResponse, tags=["dashboard"])
     def today_dashboard(request: Request):
