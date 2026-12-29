@@ -12,7 +12,7 @@ from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from ..extended.models import NotificationPreference
 from .models import PushSubscriptionV2
-from .service import get_vapid_keys, send_push_to_user
+from .service import get_vapid_keys, is_user_muted, send_push_to_user
 
 
 class PushKeysPayload(BaseModel):
@@ -69,10 +69,8 @@ def build_push_router(session_dependency):
         categories = json.loads(prefs.preferences_json or "{}") if prefs else {}
         if user.push_enabled is False:
             raise HTTPException(status_code=409, detail="Уведомления отключены в настройках профиля")
-        if user.mute_until:
-            from datetime import datetime
-            if user.mute_until > datetime.utcnow():
-                raise HTTPException(status_code=409, detail="Уведомления приостановлены режимом «Не беспокоить»")
+        if is_user_muted(user):
+            raise HTTPException(status_code=409, detail="Уведомления приостановлены режимом «Не беспокоить»")
         send_push_to_user(db, user.id, "Family Center · Тест", "Push-уведомления на этом устройстве работают.", "/", category=None)
         return {"sent": True, "subscription_count": len(subscriptions)}
 
