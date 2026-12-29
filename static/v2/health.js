@@ -200,7 +200,7 @@
       if (sequence === filterSequence) render(result.items || [], activeContext);
     } catch (error) {
       if (sequence === filterSequence) {
-        document.getElementById("dashboard-note").textContent = error.message;
+        list.dataset.loadError = error.message;
       }
     }
   };
