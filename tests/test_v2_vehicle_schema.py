@@ -46,7 +46,7 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
                 )
                 row = connection.execute(
                     text(
-                        'SELECT work_days_per_month, commute_one_way_km, weekend_km_per_month, '
+                        'SELECT tank_volume, avg_consumption, is_shared, work_days_per_month, commute_one_way_km, weekend_km_per_month, '
                         'oil_warn_km, parts_note, osago_expires_on, avg_consumption '
                         'FROM "vehicle_profiles_v2" WHERE id = 1'
                     )
