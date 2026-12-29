@@ -1,8 +1,10 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from sqlalchemy import create_engine, inspect, text
 
-from app.v2.core.database import ensure_vehicle_schema
+from app.v2.core.database import build_engine, ensure_vehicle_schema
 
 
 class V2VehicleSchemaMigrationTests(unittest.TestCase):
@@ -53,6 +55,34 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
             self.assertIsNone(row["osago_expires_on"])
         finally:
             engine.dispose()
+
+    def test_build_engine_applies_vehicle_schema_to_an_existing_database(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database_path = Path(temp_dir) / "old-vehicle-schema.db"
+            old_engine = create_engine(f"sqlite:///{database_path}")
+            try:
+                with old_engine.begin() as connection:
+                    connection.exec_driver_sql(
+                        'CREATE TABLE "vehicle_profiles_v2" (id INTEGER PRIMARY KEY, name VARCHAR(120) NOT NULL)'
+                    )
+                    connection.exec_driver_sql(
+                        'CREATE TABLE "vehicle_logs_v2" (id INTEGER PRIMARY KEY)'
+                    )
+            finally:
+                old_engine.dispose()
+
+            migrated_engine = build_engine(f"sqlite:///{database_path}")
+            try:
+                profile_columns = {
+                    column["name"] for column in inspect(migrated_engine).get_columns("vehicle_profiles_v2")
+                }
+                log_columns = {
+                    column["name"] for column in inspect(migrated_engine).get_columns("vehicle_logs_v2")
+                }
+                self.assertIn("osago_expires_on", profile_columns)
+                self.assertIn("liters", log_columns)
+            finally:
+                migrated_engine.dispose()
 
     def test_skips_vehicle_tables_that_do_not_exist_yet(self):
         engine = create_engine("sqlite://")
