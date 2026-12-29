@@ -680,9 +680,17 @@
     }catch(error){if($("notification-categories-note"))$("notification-categories-note").textContent=error.message;}
   }
 
+  const vehicleFormError = (message="") => {
+    const form=$("vehicle-form");if(!form)return;
+    let node=$("vehicle-form-error");
+    if(!node){node=document.createElement("p");node.id="vehicle-form-error";node.className="fc-dialog-error";node.setAttribute("role","alert");form.prepend(node);}
+    node.textContent=message;node.hidden=!message;
+  };
   $("vehicle-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    vehicleFormError();
     const data=Object.fromEntries(new FormData(form));
+    data.osago_expires_on=String(data.osago_expires_on||"").trim()||null;
     ["current_mileage","oil_interval","last_oil_mileage","tank_volume","avg_consumption","fuel_price","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(k=>data[k]=Number(data[k]??0));
     data.is_shared=Boolean(form.elements.is_shared?.checked);
     try{
@@ -692,8 +700,14 @@
       }else{
         await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
       }
-      await loadAll();note("Данные автомобиля сохранены.");
-    }catch(error){note(error.message);}finally{b.disabled=false;}
+      await loadAll();
+      const settings=$("vehicle-form-slot")?.querySelector("details.fc-vehicle-settings")||form.closest("details.fc-vehicle-settings");
+      if(settings)settings.open=false;
+      const edit=form.closest("details.fc-vehicle-edit");if(edit)edit.open=false;
+      const workspace=$("vehicle-workspace");if(workspace){workspace.hidden=false;workspace.removeAttribute("hidden");}
+      $("vehicle-card")?.scrollIntoView({behavior:"smooth",block:"start"});
+      note("Автомобиль сохранён");
+    }catch(error){vehicleFormError(error.message);note(error.message);}finally{b.disabled=false;}
   });
   $("vehicle-log-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
