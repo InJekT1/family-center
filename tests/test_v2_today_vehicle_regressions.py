@@ -13,7 +13,7 @@ class V2TodayVehicleRegressionTests(unittest.TestCase):
         self.assertIn('id="today-priority-card"', template)
         self.assertIn('id="today-fund-balances"', template)
         self.assertIn(
-            'new Set(["today-priority-card", "today-fund-balances", "tasks-card", "finance-card", "shopping-card"])',
+            'new Set(["today-priority-card", "today-fund-balances", "today-quick-add", "tasks-card", "finance-card", "shopping-card"])',
             customizer,
         )
         self.assertIn('id !== "today-fund-balances"', customizer)
