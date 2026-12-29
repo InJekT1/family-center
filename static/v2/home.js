@@ -241,7 +241,7 @@
       if (sequence !== searchSequence) return;
       render(data.items || [], { isAdmin: Boolean(context?.isAdmin), ...window.FCV2HomeContext });
     } catch (error) {
-      if (sequence === searchSequence) document.getElementById("dashboard-note").textContent = error.message;
+      if (sequence === searchSequence) { const status = document.getElementById("home-list"); if (status) { status.dataset.loadError = error.message; } }
     }
   };
   const scheduleHomeFilter = () => {
