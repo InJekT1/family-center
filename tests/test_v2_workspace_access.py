@@ -979,5 +979,46 @@ class WorkspaceAccessApiTests(unittest.TestCase):
             guest.close()
 
 
+    def test_empty_permission_grant_is_rejected_and_clearing_all_permissions_revokes_membership(self):
+        headers = {"x-csrf-token": self.csrf}
+        empty_grant = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest",
+        })
+        self.assertEqual(empty_grant.status_code, 422, empty_grant.text)
+
+        granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_tasks": True,
+        })
+        self.assertEqual(granted.status_code, 201, granted.text)
+        self.assertTrue(granted.json()["is_active"])
+
+        cleared = self.client.patch("/api/v2/workspaces/access/102", headers=headers, json={
+            "can_shopping": False, "can_recipes": False, "can_finance": False,
+            "can_tasks": False, "can_auto": False, "can_home": False,
+            "can_health": False, "can_chat": False,
+        })
+        self.assertEqual(cleared.status_code, 200, cleared.text)
+        self.assertFalse(cleared.json()["is_active"])
+
+        guest = self.client.__class__(self.app)
+        try:
+            self._login(guest, "workspace-guest")
+            available = guest.get("/api/v2/workspaces")
+            self.assertEqual(available.status_code, 200, available.text)
+            self.assertEqual(available.json()["available"], [])
+            denied = guest.get("/api/v2/tasks", headers={"X-Workspace-Owner-ID": "101"})
+            self.assertEqual(denied.status_code, 404, denied.text)
+        finally:
+            guest.close()
+
+        reinvited = self.client.post("/api/v2/workspaces/access", headers=headers, json={
+            "username": "workspace-guest", "can_home": True,
+        })
+        self.assertEqual(reinvited.status_code, 201, reinvited.text)
+        self.assertTrue(reinvited.json()["is_active"])
+        self.assertTrue(reinvited.json()["can_home"])
+        self.assertFalse(reinvited.json()["can_tasks"])
+
+
 if __name__ == "__main__":
     unittest.main()
