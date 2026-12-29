@@ -37,6 +37,9 @@ class VehicleProfile(Base):
     work_days_per_month: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
     commute_one_way_km: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     weekend_km_per_month: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    oil_warn_km: Mapped[int] = mapped_column(Integer, nullable=False, default=1000)
+    parts_note: Mapped[str] = mapped_column(String(2000), nullable=False, default="")
+    osago_expires_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
 
 
@@ -207,6 +210,14 @@ class VehiclePayload(BaseModel):
     work_days_per_month: int = Field(default=15, ge=0, le=31)
     commute_one_way_km: float = Field(default=0.0, ge=0, le=1000, allow_inf_nan=False)
     weekend_km_per_month: float = Field(default=0.0, ge=0, le=10000, allow_inf_nan=False)
+    oil_warn_km: int = Field(default=1000, ge=0, le=10000)
+    parts_note: str = Field(default="", max_length=2000)
+    osago_expires_on: date | None = None
+
+
+class VehicleMileagePayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_mileage: int = Field(ge=0, le=2_000_000)
 
 
 class VehicleFundTopupPayload(BaseModel):
@@ -230,6 +241,7 @@ class VehicleLogPayload(BaseModel):
     title: str = Field(min_length=1, max_length=180)
     mileage: int = Field(ge=0, le=2_000_000)
     amount: float = Field(default=0, ge=0, le=100_000_000)
+    liters: float | None = Field(default=None, gt=0, le=1000, allow_inf_nan=False)
     event_date: date
     notes: str = Field(default="", max_length=4000)
     add_to_budget: bool = False
