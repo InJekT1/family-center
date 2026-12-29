@@ -945,12 +945,12 @@
           </section>
         </div>
       </article>
-      <article class="fc-card fc-card-half" id="family-status-card" data-section="family">
+      <article class="fc-card fc-card-half" id="family-status-card" data-section="development">
         <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">●</span> Где мы и как дела</div></div><div id="family-status-list" class="fc-data-list"><p class="fc-list-empty">Статусы пока не указаны.</p></div>
         <form class="fc-quick-form fc-extended-form" id="family-status-form"><select name="status" aria-label="Мой статус"><option value="available">На связи</option><option value="busy">Занят(а)</option><option value="away">Не дома</option><option value="driving">За рулём</option><option value="home">Дома</option><option value="sleeping">Сплю</option></select>
           <select name="duration_hours" aria-label="На сколько часов"><option value="1">1 ч</option><option value="4">4 ч</option><option value="8" selected>8 ч</option><option value="12">12 ч</option><option value="24">24 ч</option><option value="48">2 дня</option><option value="72">3 дня</option></select><input name="note" maxlength="240" placeholder="Короткая заметка"><button type="submit" aria-label="Обновить статус">＋</button></form>
       </article>
-      <article class="fc-card fc-card-full" id="family-chat-card" data-section="family">
+      <article class="fc-card fc-card-full" id="family-chat-card" data-section="development">
         <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">✉</span> Чат пространства</div></div>
         <form class="fc-quick-form fc-extended-form" id="chat-room-form"><input name="title" maxlength="120" placeholder="Название чата" required><select name="room_type"><option value="family">Общий чат пространства</option><option value="group">Групповой</option><option value="direct">Личный</option></select><select name="member_ids" id="chat-room-members" multiple aria-label="Участники чата" title="Участники чата"></select><button type="submit" aria-label="Создать чат">＋</button></form>
         <div id="chat-room-list" class="fc-chat-rooms"><p class="fc-list-empty">Чаты загружаются…</p></div>
@@ -965,7 +965,7 @@
         <div id="medication-dose-panel" hidden><strong id="medication-active-title"></strong><p id="medication-dose-summary" class="fc-form-hint" aria-live="polite"></p><form class="fc-meal-form" id="medication-dose-form"><label>Время запланированного приёма<input name="scheduled_at" type="datetime-local" required></label><select name="state"><option value="taken">Принято</option><option value="skipped">Пропущено</option></select><input name="note" maxlength="240" placeholder="Заметка (необязательно)"><button type="submit" class="fc-small-button">Записать приём</button></form><div id="medication-dose-list" class="fc-data-list"></div></div>
       </article>
     </section>
-      <article class="fc-card fc-card-wide fc-settings-card" data-section="family">
+      <article class="fc-card fc-card-wide fc-settings-card" data-section="development">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⚙</span> Профиль и настройки</div>
           <span class="fc-card-link">Личное и семейное</span>
@@ -1072,10 +1072,10 @@
 
   <nav class="fc-bottom-nav" aria-label="Основная навигация">
     <button class="fc-nav-item" type="button" data-section-target="today" aria-current="page"><span aria-hidden="true">⌂</span><span>Сегодня</span></button>
-    <button class="fc-nav-item" type="button" data-section-target="family"><span aria-hidden="true">♧</span><span>Семья</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="family"><span aria-hidden="true">♧</span><span>Семья и быт</span></button>
     <button class="fc-nav-item" type="button" data-section-target="shopping"><span aria-hidden="true">⌑</span><span>Покупки</span></button>
     <button class="fc-nav-item" type="button" data-section-target="finance"><span aria-hidden="true">₽</span><span>Финансы</span></button>
-    <button class="fc-nav-item" type="button" data-section-target="development"><span aria-hidden="true">✧</span><span>Развитие</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="development"><span aria-hidden="true">✧</span><span>Сервисы</span></button>
   </nav>
   <script src="/assets/v2/settings.js" defer></script>
   <script src="/assets/v2/extended.js" defer></script>
