@@ -112,20 +112,21 @@ def ensure_vehicle_schema(engine) -> None:
                     ))
                     existing.add(column_name)
 
-            # Repair rows created before these columns existed. SQLite fills columns
-            # added with constant defaults automatically; updated_at needs an explicit
-            # timestamp backfill because CURRENT_TIMESTAMP cannot be an ALTER default.
-            if table_name == "vehicle_profiles_v2":
-                connection.execute(text(
-                    'UPDATE "vehicle_profiles_v2" SET updated_at = CURRENT_TIMESTAMP '
-                    'WHERE updated_at IS NULL'
-                ))
-                # 0 was introduced as a temporary migration default in an earlier
-                # release; valid vehicle payloads require consumption >= 1.
-                connection.execute(text(
-                    'UPDATE "vehicle_profiles_v2" SET avg_consumption = 9.5 '
-                    'WHERE avg_consumption IS NULL OR avg_consumption <= 0'
-                ))
+    # Backfill in a separate transaction after all ALTER TABLE statements have
+    # committed. This also repairs databases where the columns were added by an
+    # earlier app version with incomplete defaults.
+    if inspect(engine).has_table("vehicle_profiles_v2"):
+        with engine.begin() as connection:
+            connection.execute(text(
+                'UPDATE "vehicle_profiles_v2" SET updated_at = CURRENT_TIMESTAMP '
+                'WHERE updated_at IS NULL'
+            ))
+            # 0 was introduced as a temporary migration default in an earlier
+            # release; valid vehicle payloads require consumption >= 1.
+            connection.execute(text(
+                'UPDATE "vehicle_profiles_v2" SET avg_consumption = 9.5 '
+                'WHERE avg_consumption IS NULL OR avg_consumption <= 0'
+            ))
 
 def build_session_factory(engine):
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, class_=Session)
