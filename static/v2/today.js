@@ -1460,7 +1460,7 @@
     const priorityStart = new Date(currentDate + "T00:00:00");
     const priorityEnd = new Date(priorityStart); priorityEnd.setDate(priorityEnd.getDate() + 6); priorityEnd.setHours(23,59,59,999);
     const priorityAgendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(priorityStart)) + "&to_at=" + encodeURIComponent(formatLocalDateTime(priorityEnd)) + "&include_completed=true";
-    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, financeForecast, shoppingStores, shoppingFunds, vehicleFunds, medicationCourses, priorityAgenda] = await Promise.all([
+    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, financeForecast, shoppingStores, shoppingFunds, vehicleFunds, medicationCourses, priorityAgenda, priorityBirthdays] = await Promise.all([
       apiRequest("/api/v2/finance/summary").catch(() => ({})),
       apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory").catch(() => ({ items: [] })),
@@ -1473,7 +1473,8 @@
       apiRequest("/api/v2/finance/accounts/shopping-funds").catch(() => ({ items: [] })),
       apiRequest("/api/v2/vehicles/funds").catch(() => ({ items: [], general_budget_balance: null })),
       apiRequest("/api/v2/health/medication-courses").catch(() => ({ items: [] })),
-      apiRequest("/api/v2/calendar/events/agenda" + priorityAgendaQuery).catch(() => ({events:[],tasks:[],items:[]}))
+      apiRequest("/api/v2/calendar/events/agenda" + priorityAgendaQuery).catch(() => ({events:[],tasks:[],items:[]})),
+      apiRequest("/api/v2/birthdays").catch(() => ({items:snapshot.birthdays?.items||[]}))
     ]);
     snapshot.shopping.stores = shoppingStores.items || [];
     snapshot.shopping_funds = shoppingFunds;
@@ -1484,6 +1485,7 @@
       mandatoryOverview: financeMandatoryOverview, forecast: financeForecast };
     snapshot.calendar_agenda = calendarAgenda;
     snapshot.priority_agenda = priorityAgenda;
+    snapshot.priority_birthdays = priorityBirthdays.items || snapshot.birthdays?.items || [];
     const title = document.getElementById("today-title");
     if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
     renderDashboard(snapshot);
