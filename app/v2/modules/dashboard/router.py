@@ -76,19 +76,15 @@ def build_dashboard_router(session_dependency):
                     if name in account_by_name
                 ],
             }
-            # ensure_shopping_funds creates the vehicle fund accounts on demand
-            # (even before the Auto tab is opened) and returns their canonical IDs
-            # and balances. Build the dashboard payload from that ensured result.
-            ensured_vehicle_funds = {
-                item["name"]: item for item in fund_overview.get("items", [])
-                if item.get("name") in ("Бензин", "ТО и ремонт")
-            }
+            # ensure_shopping_funds creates all account rows, but its returned
+            # items intentionally contain shopping funds only. Read vehicle funds
+            # from the complete visible account list instead of that partial summary.
             vehicle_funds = {
                 "items": [
-                    {"id": ensured_vehicle_funds[name]["id"], "name": name,
-                     "balance": round(float(ensured_vehicle_funds[name]["balance"]), 2)}
+                    {"id": account_by_name[name].id, "name": name,
+                     "balance": round(float(account_by_name[name].balance), 2)}
                     for name in ("Бензин", "ТО и ремонт")
-                    if name in ensured_vehicle_funds
+                    if name in account_by_name
                 ],
                 "general_budget_balance": round(float(fund_overview["general_budget_balance"]), 2),
             }
