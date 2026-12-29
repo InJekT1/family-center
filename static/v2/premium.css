@@ -1720,3 +1720,12 @@ html[data-fc-family-workspace] body { overflow: hidden; }
 #vehicle-card .fc-vehicle-rollover-copy span{font-size:11px;color:var(--fc-muted);line-height:1.35}
 #vehicle-card .fc-vehicle-rollover-dismiss{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface);color:var(--fc-muted);font-size:19px}
 @media(max-width:380px){#vehicle-card .fc-vehicle-rollover-banner{grid-template-columns:minmax(0,1fr) 28px}#vehicle-card .fc-vehicle-rollover-banner>.fc-small-button{grid-column:1/-1}}
+
+#vehicle-card .fc-vehicle-edit-dialog{width:min(560px,calc(100% - 28px));max-height:min(86dvh,760px);overflow:auto;padding:16px;border:1px solid var(--fc-border);border-radius:var(--fc-radius-card);background:var(--fc-surface);color:var(--fc-text);box-shadow:var(--fc-shadow)}
+#vehicle-card .fc-vehicle-edit-dialog::backdrop{background:rgba(0,0,0,.52);backdrop-filter:blur(7px)}
+#vehicle-card .fc-vehicle-edit-dialog>.fc-small-button:first-child{display:block;margin:0 0 12px auto}
+#vehicle-card .fc-vehicle-edit-dialog .fc-vehicle-delete{margin-top:12px}
+#vehicle-card .fc-vehicle-edit-trigger{width:36px;height:36px;border-radius:12px;flex:0 0 36px}
+#vehicle-card .fc-vehicle-calc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#vehicle-card .fc-vehicle-calc-grid label{min-width:0;font-size:12px}
+#vehicle-card .fc-vehicle-calc-grid input{min-width:0;width:100%;min-height:40px;padding:8px 10px}
