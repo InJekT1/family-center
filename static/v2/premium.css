@@ -1628,3 +1628,12 @@ html[data-fc-section="shopping"] #family-status-card {
  #vehicle-card .fc-vehicle-calc-grid input{padding:7px 8px}
 }
 @media(max-width:360px){#vehicle-card .fc-vehicle-calc-grid{grid-template-columns:minmax(0,1fr)}#vehicle-card .fc-vehicle-tabs button{font-size:10px}}
+
+/* Vehicle weekly mileage, maintenance procurement alert and quick presets */
+#vehicle-card .fc-vehicle-mileage-quick{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-mileage-editor{display:flex;align-items:end;gap:8px;margin:6px 0;max-width:320px}
+#vehicle-card .fc-vehicle-maintenance-warning{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin:8px 0;border:1px solid var(--fc-warning,#d89a35);border-radius:12px;background:color-mix(in srgb,var(--fc-warning,#d89a35) 12%,transparent)}
+#vehicle-card .fc-vehicle-maintenance-warning.is-overdue{border-color:var(--fc-danger,#d95b5b);background:color-mix(in srgb,var(--fc-danger,#d95b5b) 12%,transparent)}
+#vehicle-card .fc-vehicle-osago-warning{font-size:.82rem;padding:5px 9px;border-radius:8px;background:color-mix(in srgb,var(--fc-warning,#d89a35) 14%,transparent);color:var(--fc-warning,#d89a35)}
+#vehicle-card .fc-vehicle-maintenance-presets{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+#vehicle-card .fc-vehicle-maintenance-presets button{font-size:.78rem;padding:6px 8px}
