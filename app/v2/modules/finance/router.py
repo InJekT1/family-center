@@ -208,7 +208,7 @@ def build_finance_router(session_dependency):
     @router.get("/accounts/shopping-funds")
     def get_shopping_funds(request: Request, user: User = Depends(current_user),
                            db: Session = Depends(session_dependency)):
-        return service.ensure_shopping_funds(
+        return service.list_shopping_funds_snapshot(
             db, user, request.app.state.settings.timezone_name
         )
 
