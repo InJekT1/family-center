@@ -75,7 +75,7 @@
       <article class="fc-card fc-card-wide" data-section="today">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">✦</span> Важное сегодня</div>
-          <span class="fc-status" id="today-priority-count">На сегодня</span>
+          <div class="fc-priority-switch" role="group" aria-label="Период важных дел"><button type="button" data-priority-period="today" aria-pressed="true">Сегодня (<span id="today-priority-today-count">0</span>)</button><button type="button" data-priority-period="week" aria-pressed="false">7 дней (<span id="today-priority-week-count">0</span>)</button></div>
         </div>
         <div class="fc-priority-list" id="today-priority-list" aria-live="polite">
           <div class="fc-empty">
@@ -91,15 +91,16 @@
           <span class="fc-card-link">Нажмите для перехода</span>
         </div>
         <div class="fc-today-fund-grid">
-          <button type="button" class="fc-today-fund-chip" data-fund-target="finance"><span>Общий бюджет</span><strong id="today-fund-budget">—</strong></button>
-          <button type="button" class="fc-today-fund-chip" data-fund-target="shopping"><span>Продукты</span><strong id="today-fund-products">—</strong></button>
-          <button type="button" class="fc-today-fund-chip" data-fund-target="shopping"><span>Дом и быт</span><strong id="today-fund-home">—</strong></button>
-          <button type="button" class="fc-today-fund-chip" data-fund-target="vehicle"><span>Бензин</span><strong id="today-fund-fuel">—</strong></button>
-          <button type="button" class="fc-today-fund-chip" data-fund-target="vehicle"><span>ТО и ремонт</span><strong id="today-fund-maintenance">—</strong></button>
+          <article class="fc-wallet-card"><button type="button" class="fc-wallet-main" data-wallet-open="finance"><span>Общий бюджет</span><strong id="today-fund-budget">—</strong></button><button type="button" class="fc-wallet-action" data-wallet-action="budget">⇄ Действие</button></article>
+          <article class="fc-wallet-card"><button type="button" class="fc-wallet-main" data-wallet-open="shopping"><span>Продукты</span><strong id="today-fund-products">—</strong></button><button type="button" class="fc-wallet-action" data-wallet-action="products">＋ Чек</button></article>
+          <article class="fc-wallet-card"><button type="button" class="fc-wallet-main" data-wallet-open="shopping"><span>Дом и быт</span><strong id="today-fund-home">—</strong></button><button type="button" class="fc-wallet-action" data-wallet-action="home">＋ Покупка</button></article>
+          <article class="fc-wallet-card"><button type="button" class="fc-wallet-main" data-wallet-open="vehicle"><span>Бензин</span><strong id="today-fund-fuel">—</strong></button><button type="button" class="fc-wallet-action" data-wallet-action="fuel">⛽ Заправить</button></article>
         </div>
       </article>
 
-      <article class="fc-card fc-card-side" id="tasks-card" data-section="today">
+<section class="fc-today-quick-add" data-section="today" aria-label="Быстрое добавление"><input id="today-quick-text" type="text" maxlength="200" placeholder="Добавить дело или покупку…" aria-label="Что нужно сделать или купить"><button type="button" id="today-quick-task">✓ В задачи</button><button type="button" id="today-quick-shopping">🛒 В покупки</button></section>
+
+      <article class="fc-card fc-card-side" id="tasks-card" data-section="today" hidden>
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">▦</span> Задачи</div>
           <span class="fc-card-link">Все задачи</span>
@@ -1080,7 +1081,12 @@
           <button type="button" class="fc-small-button" id="auth-revoke-other-sessions">Завершить остальные сеансы</button>
         </details>
       </article>
-    <p class="fc-footer-note" id="dashboard-note"></p>
+
+      <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-budget-dialog" aria-labelledby="today-budget-title"><form id="today-budget-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-budget-title">Действие с бюджетом</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><nav class="fc-budget-modes" role="tablist"><button type="button" data-budget-mode="income" aria-pressed="true">＋ Доход</button><button type="button" data-budget-mode="transfer" aria-pressed="false">⇄ В фонд</button><button type="button" data-budget-mode="expense" aria-pressed="false">− Расход</button></nav><section data-budget-panel="income"><label>Сумма (₽)<input name="income_amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Категория<input name="income_category" id="today-income-category" maxlength="80" value="Зарплата" required></label><div class="fc-category-chips"><button type="button" data-income-category="Зарплата">Зарплата</button><button type="button" data-income-category="Аванс">Аванс</button><button type="button" data-income-category="Возврат / Кешбэк">Возврат / Кешбэк</button><button type="button" data-income-category="Другое">Другое</button></div><label>Комментарий (необязательно)<input name="income_comment" maxlength="500"></label><label>Дата<input name="income_date" type="date" required></label></section><section data-budget-panel="transfer" hidden><label>Целевой фонд<select name="fund_account_id" id="today-transfer-fund" required></select></label><label>Сумма (₽)<input name="transfer_amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label></section><section data-budget-panel="expense" hidden><label>Категория<input name="expense_category" maxlength="80" value="Другое" required></label><label>Сумма (₽)<input name="expense_amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Комментарий<input name="expense_comment" maxlength="500"></label></section><p class="fc-dialog-error" id="today-budget-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Сохранить</button></form></dialog>
+      <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-fuel-dialog" aria-labelledby="today-fuel-title"><form id="today-fuel-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-fuel-title">Заправка</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><label>Литры<input name="liters" id="today-fuel-liters" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Цена за литр (₽/л)<input name="price_per_liter" id="today-fuel-price" type="number" min="0.01" step="0.01" inputmode="decimal"></label><label>Сумма чека (₽)<input name="amount" id="today-fuel-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Текущий пробег, км<input name="mileage" id="today-fuel-mileage" type="number" min="0" step="1" inputmode="numeric" required></label><p class="fc-dialog-error" id="today-fuel-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Сохранить заправку</button></form></dialog>
+      <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-products-dialog" aria-labelledby="today-products-title"><form id="today-products-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-products-title">Чек · Продукты</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><label>Сумма чека (₽)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Магазин (необязательно)<input name="store_name" maxlength="100"></label><label>Комментарий<input name="comment" maxlength="300"></label><p class="fc-dialog-error" id="today-products-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Списать из фонда</button></form></dialog>
+      <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-home-dialog" aria-labelledby="today-home-title"><form id="today-home-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-home-title">Покупка · Дом и быт</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><label>Сумма (₽)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Что купили<input name="comment" maxlength="300" required></label><p class="fc-dialog-error" id="today-home-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Списать из фонда</button></form></dialog>
+        <p class="fc-footer-note" id="dashboard-note"></p>
     </div>
   </main>
 
