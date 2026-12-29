@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class WorkspaceAccessCreate(BaseModel):
@@ -12,6 +12,15 @@ class WorkspaceAccessCreate(BaseModel):
     can_home: bool = False
     can_health: bool = False
     can_chat: bool = False
+
+    @model_validator(mode="after")
+    def require_at_least_one_permission(self):
+        if not any(getattr(self, field) for field in (
+            "can_shopping", "can_recipes", "can_finance", "can_tasks",
+            "can_auto", "can_home", "can_health", "can_chat",
+        )):
+            raise ValueError("Выберите хотя бы один раздел для доступа")
+        return self
 
 
 class WorkspaceAccessUpdate(BaseModel):
