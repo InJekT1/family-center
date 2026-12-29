@@ -1713,3 +1713,10 @@ html[data-fc-family-workspace] body { overflow: hidden; }
 .fc-vehicle-choice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fc-vehicle-choice-actions button{min-width:0;min-height:44px;white-space:normal}
 @media(max-width:420px){.fc-vehicle-choice-actions{grid-template-columns:1fr}}
+
+#vehicle-card .fc-vehicle-rollover-banner{display:grid;grid-template-columns:minmax(0,1fr) auto 28px;align-items:center;gap:8px;margin-top:10px;padding:10px;border:1px solid var(--fc-border);border-radius:14px;background:var(--fc-surface-raised)}
+#vehicle-card .fc-vehicle-rollover-copy{display:grid;gap:3px;min-width:0}
+#vehicle-card .fc-vehicle-rollover-copy strong{font-size:12px}
+#vehicle-card .fc-vehicle-rollover-copy span{font-size:11px;color:var(--fc-muted);line-height:1.35}
+#vehicle-card .fc-vehicle-rollover-dismiss{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface);color:var(--fc-muted);font-size:19px}
+@media(max-width:380px){#vehicle-card .fc-vehicle-rollover-banner{grid-template-columns:minmax(0,1fr) 28px}#vehicle-card .fc-vehicle-rollover-banner>.fc-small-button{grid-column:1/-1}}
