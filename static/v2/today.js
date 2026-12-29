@@ -103,7 +103,8 @@
     {key:"calendar",title:"Календарь и дни рождения",icon:"▦",summary:"Ближайшие события и даты",ids:["calendar-card","birthdays-card"]},
     {key:"vehicle",title:"Автомобиль",icon:"⌁",summary:"Пробег, масло и фонды",ids:["vehicle-card"]},
     {key:"home",title:"Дом и вещи",icon:"⌂",summary:"Каталог, гарантии и обслуживание",ids:["storage-card"]},
-    {key:"medication",title:"Курсы лекарств",icon:"＋",summary:"Активные курсы на сегодня",ids:["medication-card"]},\n    {key:"tasks",title:"Задачи",icon:"✓",summary:"Текущие и предстоящие дела",ids:["tasks-card"]}
+    {key:"medication",title:"Курсы лекарств",icon:"＋",summary:"Активные курсы на сегодня",ids:["medication-card"]},
+    {key:"tasks",title:"Задачи",icon:"✓",summary:"Текущие и предстоящие дела",ids:["tasks-card"]}
   ];
   const workspaces={};
   specs.forEach(spec=>{
