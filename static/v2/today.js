@@ -107,7 +107,7 @@
   ];
   const workspaces={};
   specs.forEach(spec=>{
-    const tile=document.createElement("button");tile.type="button";tile.className="fc-family-hub-tile";
+    const tile=document.createElement("button");tile.type="button";tile.className="fc-family-hub-tile";tile.dataset.familyHubTile=spec.key;
     tile.innerHTML='<span class="fc-family-tile-icon"></span><strong></strong><small></small><span class="fc-family-tile-open">Открыть ↗</span>';
     tile.querySelector(".fc-family-tile-icon").textContent=spec.icon;tile.querySelector("strong").textContent=spec.title;tile.querySelector("small").textContent=spec.summary;
     const ws=document.createElement("section");ws.className="fc-family-workspace";ws.hidden=true;ws.dataset.familyWorkspace=spec.key;
@@ -242,6 +242,19 @@
     });
     // Keep the viewport stable during dashboard data refreshes.
   };
+  document.getElementById("today-fund-balances")?.addEventListener("click", event => {
+    const chip = event.target.closest("[data-fund-target]");
+    if (!chip) return;
+    const target = chip.dataset.fundTarget;
+    if (target === "shopping") {
+      setSection("shopping");
+    } else if (target === "finance") {
+      setSection("finance");
+    } else if (target === "vehicle") {
+      setSection("family");
+      document.querySelector('[data-family-hub-tile="vehicle"]')?.click();
+    }
+  });
   window.FCV2SetSection = setSection;
   document.querySelectorAll("[data-section-target]").forEach((button) => {
     button.addEventListener("click", () => setSection(button.dataset.sectionTarget));
@@ -302,6 +315,99 @@
   const expandedShoppingStores = new Set();
   let shoppingAccordionInitialized = false;
   try { const savedStores = JSON.parse(localStorage.getItem("fc-v2-shopping-expanded-stores") || "[]"); if (Array.isArray(savedStores)) savedStores.forEach((name) => expandedShoppingStores.add(String(name))); } catch (_) {}
+  const updateFamilyHubSummaries = (snapshot) => {
+    const setSummary = (key, value) => {
+      const node = document.querySelector('[data-family-hub-tile="' + key + '"] small');
+      if (node) node.textContent = value;
+    };
+    const number = value => Number(value || 0).toLocaleString("ru-RU");
+    const tasks = snapshot.tasks?.items || [];
+    const now = new Date();
+    const inSevenDays = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 23, 59, 59, 999);
+    const upcomingTasks = tasks.filter(task => {
+      if (task.is_completed || !task.due_at) return false;
+      const due = new Date(task.due_at);
+      return Number.isFinite(due.getTime()) && due >= new Date(now.getFullYear(), now.getMonth(), now.getDate()) && due <= inSevenDays;
+    }).length;
+    const eventCount = Number(snapshot.calendar_agenda?.stats?.events_upcoming_7d || 0);
+    const birthdayItems = (snapshot.birthdays?.items || []).filter(item => Number.isFinite(Number(item.days_until)) && Number(item.days_until) >= 0)
+      .sort((a,b) => Number(a.days_until)-Number(b.days_until));
+    const upcomingTotal = eventCount + upcomingTasks;
+    if (upcomingTotal) {
+      setSummary("calendar", "На 7 дней: " + number(eventCount) + " событий · " + number(upcomingTasks) + " задач");
+    } else if (birthdayItems.length) {
+      const birthday = birthdayItems[0];
+      setSummary("calendar", "День рождения: " + (birthday.person_name || "скоро") +
+        (Number(birthday.days_until) === 0 ? " · сегодня" : " · через " + number(birthday.days_until) + " дн."));
+    } else {
+      setSummary("calendar", "Ближайших событий нет");
+    }
+
+    const vehicleSummary = document.getElementById("vehicle-summary");
+    const vehicleName = vehicleSummary?.querySelector(".fc-vehicle-overview strong")?.textContent?.trim();
+    const mileage = vehicleSummary?.querySelector(".fc-vehicle-mileage")?.textContent?.trim();
+    const oil = vehicleSummary?.querySelector(".fc-vehicle-oil")?.textContent?.trim();
+    if (vehicleName) {
+      setSummary("vehicle", [vehicleName, mileage, oil].filter(Boolean).join(" · "));
+    } else if (vehicleSummary?.querySelector(".fc-vehicle-empty-intro")) {
+      setSummary("vehicle", "Автомобиль пока не добавлен");
+    } else {
+      setSummary("vehicle", "Загружаем данные автомобиля…");
+    }
+
+    const homeItems = snapshot.home?.items || [];
+    const homeReminderRows = document.querySelectorAll("#home-reminders .fc-home-reminder").length;
+    const todayIso = new Date().toLocaleDateString("sv-SE");
+    const dateLimit = new Date(); dateLimit.setDate(dateLimit.getDate() + 30);
+    const dateLimitIso = dateLimit.toLocaleDateString("sv-SE");
+    const dataReminderCount = homeItems.filter(item =>
+      [item.warranty_until, item.maintenance_date].some(value => value && value <= dateLimitIso)
+    ).length;
+    const reminderCount = homeReminderRows || dataReminderCount;
+    if (homeItems.length) {
+      setSummary("home", "Вещей: " + number(homeItems.length) + " · напоминаний: " + number(reminderCount));
+    } else {
+      setSummary("home", "Каталог пока пуст");
+    }
+
+    const medicationCountNode = document.getElementById("medication-course-count");
+    const medicationCountMatch = medicationCountNode?.textContent?.match(/Курсов:\s*(\d+)/i);
+    const medicationCount = medicationCountMatch ? Number(medicationCountMatch[1]) :
+      document.querySelectorAll("#medication-course-list .fc-medication-course").length;
+    setSummary("medication", medicationCount
+      ? "Активных курсов: " + number(medicationCount)
+      : "Активных курсов пока нет");
+
+    const money = value => Number.isFinite(Number(value))
+      ? Number(value).toLocaleString("ru-RU", {minimumFractionDigits:0, maximumFractionDigits:2}) + " ₽" : "—";
+    const shoppingFunds = snapshot.shopping_funds?.items || [];
+    const vehicleFunds = snapshot.vehicle_funds || {};
+    const fundByName = name => shoppingFunds.find(item => item.name === name) ||
+      (vehicleFunds.items || []).find(item => item.name === name);
+    const balances = {
+      "budget": vehicleFunds.general_budget_balance,
+      "products": fundByName("Продукты")?.balance,
+      "home": fundByName("Дом и быт")?.balance,
+      "fuel": fundByName("Бензин")?.balance,
+      "maintenance": fundByName("ТО и ремонт")?.balance
+    };
+    Object.entries(balances).forEach(([key,value]) => {
+      const node = document.getElementById("today-fund-" + key);
+      if (node) node.textContent = money(value);
+    });
+  };
+  let familyHubSummaryObserver = null;
+  const observeFamilyHubSummarySources = () => {
+    if (familyHubSummaryObserver) return;
+    familyHubSummaryObserver = new MutationObserver(() => {
+      if (latestDashboardSnapshot) updateFamilyHubSummaries(latestDashboardSnapshot);
+    });
+    ["vehicle-summary","home-reminders","medication-course-list"].forEach(id => {
+      const node = document.getElementById(id);
+      if (node) familyHubSummaryObserver.observe(node, {childList:true,subtree:true,characterData:true});
+    });
+  };
+
   const renderDashboard = (snapshot) => {
     latestDashboardSnapshot = snapshot;
     window.FCV2Priorities.render(snapshot);
@@ -1030,6 +1136,8 @@
     window.FCV2Birthdays.render(snapshot, { apiRequest, showDashboard });
 
     window.FamilyCenterCalendar?.render({ snapshot, apiRequest, refreshDashboard: showDashboard });
+    updateFamilyHubSummaries(snapshot);
+    observeFamilyHubSummarySources();
     setSection(activeSection);
   };
 
@@ -1222,7 +1330,7 @@
     const agendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(agendaStart)) +
       "&to_at=" + encodeURIComponent(formatLocalDateTime(agendaEnd)) +
       "&include_undated=" + (calendarViewMode === "week" ? "true" : "false");
-    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, financeForecast, shoppingStores] = await Promise.all([
+    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, financeForecast, shoppingStores, shoppingFunds, vehicleFunds] = await Promise.all([
       apiRequest("/api/v2/finance/summary").catch(() => ({})),
       apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory").catch(() => ({ items: [] })),
@@ -1231,9 +1339,13 @@
       apiRequest("/api/v2/finance/cycle").catch(() => ({})),
       apiRequest("/api/v2/finance/mandatory/overview").catch(() => ({})),
       apiRequest("/api/v2/finance/forecast").catch(() => ({})),
-      apiRequest("/api/v2/shopping/items/stores/summary").catch(() => ({ items: [] }))
+      apiRequest("/api/v2/shopping/items/stores/summary").catch(() => ({ items: [] })),
+      apiRequest("/api/v2/finance/accounts/shopping-funds").catch(() => ({ items: [] })),
+      apiRequest("/api/v2/vehicles/funds").catch(() => ({ items: [], general_budget_balance: null }))
     ]);
     snapshot.shopping.stores = shoppingStores.items || [];
+    snapshot.shopping_funds = shoppingFunds;
+    snapshot.vehicle_funds = vehicleFunds;
     snapshot.finance = { summary: financeSummary, accounts: financeAccounts,
       mandatory: financeMandatory, mandatoryRuns: financeRuns, cycle: financeCycle,
       mandatoryOverview: financeMandatoryOverview, forecast: financeForecast };
