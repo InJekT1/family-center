@@ -28,6 +28,8 @@ def build_engine(database_url: str):
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.close()
 
+    # Run additive schema updates against already-existing V2 tables.
+    ensure_vehicle_schema(engine)
     return engine
 
 
