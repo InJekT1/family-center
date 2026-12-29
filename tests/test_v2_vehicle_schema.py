@@ -26,6 +26,9 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
             profile_columns = {column["name"] for column in inspector.get_columns("vehicle_profiles_v2")}
             log_columns = {column["name"] for column in inspector.get_columns("vehicle_logs_v2")}
             self.assertTrue({
+                "workspace_owner_id",
+                "is_shared",
+                "tank_volume",
                 "work_days_per_month",
                 "commute_one_way_km",
                 "weekend_km_per_month",
@@ -33,7 +36,7 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
                 "parts_note",
                 "osago_expires_on",
             }.issubset(profile_columns))
-            self.assertIn("liters", log_columns)
+            self.assertTrue({"finance_transaction_id", "is_budgeted", "fund_source", "workspace_owner_id", "is_shared", "liters"}.issubset(log_columns))
 
             with engine.begin() as connection:
                 connection.execute(
@@ -47,6 +50,8 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
                         'FROM "vehicle_profiles_v2" WHERE id = 1'
                     )
                 ).mappings().one()
+            self.assertEqual(row["tank_volume"], 55.0)
+            self.assertEqual(row["is_shared"], 0)
             self.assertEqual(row["work_days_per_month"], 15)
             self.assertEqual(row["commute_one_way_km"], 0.0)
             self.assertEqual(row["weekend_km_per_month"], 0.0)
@@ -79,7 +84,9 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
                 log_columns = {
                     column["name"] for column in inspect(migrated_engine).get_columns("vehicle_logs_v2")
                 }
+                self.assertIn("tank_volume", profile_columns)
                 self.assertIn("osago_expires_on", profile_columns)
+                self.assertIn("fund_source", log_columns)
                 self.assertIn("liters", log_columns)
             finally:
                 migrated_engine.dispose()
