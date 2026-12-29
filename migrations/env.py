@@ -7,6 +7,7 @@ from sqlalchemy import engine_from_config, pool
 from app.v2.core.database import Base
 from app.v2.modules.family.models import Family, WorkspaceAccess
 from app.v2.modules.identity.models import AuthSession, LoginAttempt, User
+from app.v2.modules.push.models import PushSubscriptionV2
 from app.v2.modules.tasks.models import Task
 from app.v2.modules.calendar.models import CalendarEvent
 from app.v2.modules.birthdays.models import Birthday
@@ -34,7 +35,7 @@ MIGRATED_TABLES = {
     "finance_categories_v2", "finance_periods_v2", "finance_transactions_v2",
     "finance_accounts_v2", "finance_mandatory_payments_v2", "finance_income_schedules_v2",
     "finance_account_entries_v2", "finance_mandatory_payment_runs_v2",
-    "finance_account_transfers_v2", "legacy_record_maps_v2",
+    "finance_account_transfers_v2", "legacy_record_maps_v2", "push_subscriptions_v2",
 }
 
 
