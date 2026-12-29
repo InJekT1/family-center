@@ -1,0 +1,44 @@
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class V2TodayVehicleRegressionTests(unittest.TestCase):
+    def test_essential_today_layout_keeps_priority_and_fund_cards_visible(self):
+        template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
+        customizer = (ROOT / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
+
+        self.assertIn('id="today-priority-card"', template)
+        self.assertIn('id="today-fund-balances"', template)
+        self.assertIn(
+            'new Set(["today-priority-card", "today-fund-balances", "tasks-card", "finance-card", "shopping-card"])',
+            customizer,
+        )
+        self.assertIn('id !== "today-fund-balances"', customizer)
+
+    def test_vehicle_empty_state_initializes_tabs_and_funds_before_return(self):
+        script = (ROOT / "static/v2/extended.js").read_text(encoding="utf-8")
+        render_start = script.index("function renderVehicle(data)")
+        empty_state = script.index("    if(!v){", render_start)
+        tabs = script.index("// Keep the tab selection while refreshing balances or journal rows.", render_start)
+        funds = script.index("// Fuel and maintenance funds are real finance accounts", render_start)
+
+        self.assertLess(tabs, empty_state)
+        self.assertLess(funds, empty_state)
+        self.assertIn('activateTab("monthly")', script[empty_state:empty_state + 1800])
+
+    def test_v2_assets_are_fingerprinted_and_revalidated(self):
+        template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
+        app = (ROOT / "app/v2/main.py").read_text(encoding="utf-8")
+
+        self.assertIn("?v={{ asset_version }}", template)
+        self.assertIn("def _static_asset_version()", app)
+        self.assertIn('request.url.path.startswith("/assets/v2/")', app)
+        self.assertIn('response.headers["Cache-Control"] = "no-cache, must-revalidate"', app)
+        self.assertIn('"asset_version": application.state.asset_version', app)
+
+
+if __name__ == "__main__":
+    unittest.main()
