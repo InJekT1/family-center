@@ -9,6 +9,9 @@
     lastContext = context;
     const { apiRequest, showDashboard } = context;
     const birthdaysList = document.getElementById("birthdays-list");
+    // The birthdays renderer may be invoked on a page/layout where the widget is absent.
+    // Do not let an optional dashboard section interrupt the rest of app initialization.
+    if (!birthdaysList) return;
     birthdaysList.replaceChildren();
     const birthdays = snapshot.birthdays?.items || [];
     const search = document.getElementById("birthdays-search");
