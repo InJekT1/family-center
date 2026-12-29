@@ -1,4 +1,5 @@
 from datetime import datetime
+import hashlib
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -28,6 +29,18 @@ from .modules.english_progress.module import build_english_progress_router
 from .modules.extended.router import build_extended_router
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+def _static_asset_version() -> str:
+    """Fingerprint the complete V2 asset tree so every deployment gets fresh URLs."""
+    asset_root = PROJECT_ROOT / "static" / "v2"
+    digest = hashlib.sha256()
+    for path in sorted(item for item in asset_root.rglob("*") if item.is_file()):
+        digest.update(path.relative_to(asset_root).as_posix().encode("utf-8"))
+        with path.open("rb") as asset:
+            for chunk in iter(lambda: asset.read(128 * 1024), b""):
+                digest.update(chunk)
+    return digest.hexdigest()[:16]
 templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates" / "v2"))
 
 
@@ -37,11 +50,19 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     runtime_settings.validate_runtime()
     application = FastAPI(title=runtime_settings.app_name, version="2.0.0")
     application.state.settings = runtime_settings
+    application.state.asset_version = _static_asset_version()
     engine = None
     if session_factory is None:
         engine = build_engine(runtime_settings.database_url)
         session_factory = build_session_factory(engine)
     application.state.session_factory = session_factory
+
+    @application.middleware("http")
+    async def revalidate_v2_assets(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/assets/v2/"):
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return response
 
     def session_dependency():
         yield from get_db(session_factory)
@@ -78,7 +99,7 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
         return templates.TemplateResponse(
             request=request,
             name="today.html",
-            context={"current_date": local_now.strftime("%d.%m.%Y")},
+            context={"current_date": local_now.strftime("%d.%m.%Y"), "asset_version": application.state.asset_version},
         )
 
     @application.get("/healthz", tags=["system"])
