@@ -262,6 +262,9 @@ def build_finance_router(session_dependency):
         except ValueError as exc:
             db.rollback()
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except Exception:
+            db.rollback()
+            raise
         return {
             "account_id": account.id, "account_name": account.name,
             "balance": round(float(balance), 2),
