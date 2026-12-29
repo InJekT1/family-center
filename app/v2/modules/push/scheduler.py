@@ -11,8 +11,6 @@ from ..identity.models import User
 from ..tasks.models import Task, TaskAssignee
 from ..calendar.models import CalendarEvent
 from ..extended.models import MedicationCourse, MedicationDose, VehicleProfile, ChatRoomV2, ChatMessageV2
-from ..core.workspaces import personal_workspace_scope
-from .models import PushSubscriptionV2
 from .service import send_push_to_user
 
 logger = logging.getLogger(__name__)
