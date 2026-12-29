@@ -50,6 +50,65 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             client.close()
         self.engine.dispose()
 
+    def test_vehicle_optional_fields_and_osago_date_round_trip_on_create_and_update(self):
+        payload = {
+            "name": "Payload regression car",
+            "make_model": "Test model",
+            "current_mileage": 42000,
+            "oil_interval": 10000,
+            "last_oil_mileage": 40000,
+            "work_days_per_month": 21,
+            "commute_one_way_km": 18.5,
+            "weekend_km_per_month": 125.0,
+            "oil_warn_km": 750,
+            "parts_note": "Проверить ремень и тормоза",
+            "osago_expires_on": "2027-05-01",
+        }
+        created = self.owner.post(
+            "/api/v2/vehicles", json=payload, headers=self._headers(self.owner),
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        vehicle = created.json()
+        self.assertEqual(vehicle["osago_expires_on"], "2027-05-01")
+        for key in ("work_days_per_month", "commute_one_way_km", "weekend_km_per_month",
+                    "oil_warn_km", "parts_note"):
+            self.assertEqual(vehicle[key], payload[key])
+
+        updated_payload = {
+            **payload,
+            "name": "Updated payload regression car",
+            "work_days_per_month": 19,
+            "commute_one_way_km": 22.25,
+            "weekend_km_per_month": 90.0,
+            "oil_warn_km": 500,
+            "parts_note": "Проверка обновления",
+            "osago_expires_on": "2027-08-15",
+        }
+        updated = self.owner.put(
+            f"/api/v2/vehicles/{vehicle['id']}",
+            json=updated_payload,
+            headers=self._headers(self.owner),
+        )
+        self.assertEqual(updated.status_code, 200, updated.text)
+        self.assertEqual(updated.json()["osago_expires_on"], "2027-08-15")
+        self.assertEqual(updated.json()["work_days_per_month"], 19)
+        self.assertEqual(updated.json()["commute_one_way_km"], 22.25)
+        self.assertEqual(updated.json()["weekend_km_per_month"], 90.0)
+        self.assertEqual(updated.json()["oil_warn_km"], 500)
+        self.assertEqual(updated.json()["parts_note"], "Проверка обновления")
+
+        log = self.owner.post(
+            f"/api/v2/vehicles/{vehicle['id']}/logs",
+            json={
+                "log_type": "fuel", "title": "Fuel liters round trip",
+                "mileage": 42000, "amount": 2500, "liters": 38.5,
+                "event_date": date.today().isoformat(),
+            },
+            headers=self._headers(self.owner),
+        )
+        self.assertEqual(log.status_code, 201, log.text)
+        self.assertEqual(log.json()["liters"], 38.5)
+
     def test_vehicle_oil_service_forecast_reports_remaining_and_overdue_mileage(self):
         created = self.owner.put("/api/v2/vehicle", json={
             "name": "Forecast car", "make_model": "Model", "current_mileage": 50000,
