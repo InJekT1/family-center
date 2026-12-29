@@ -669,9 +669,9 @@ class WorkspaceAccessApiTests(unittest.TestCase):
     def test_user_cannot_grant_access_to_self_or_unknown_user(self):
         headers = {"x-csrf-token": self.csrf}
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
-            json={"username": "workspace-owner"}).status_code, 422)
+            json={"username": "workspace-owner", "can_home": True}).status_code, 422)
         self.assertEqual(self.client.post("/api/v2/workspaces/access", headers=headers,
-            json={"username": "missing-user"}).status_code, 404)
+            json={"username": "missing-user", "can_home": True}).status_code, 404)
 
 
     def test_cross_module_permissions_are_checked_separately(self):
@@ -895,7 +895,7 @@ class WorkspaceAccessApiTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201, created.text)
 
         granted = self.client.post("/api/v2/workspaces/access", headers=headers, json={
-            "username": "workspace-guest",
+            "username": "workspace-guest", "can_tasks": True,
         })
         self.assertEqual(granted.status_code, 201, granted.text)
 
