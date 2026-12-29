@@ -1,6 +1,6 @@
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -30,6 +30,37 @@ def build_engine(database_url: str):
 
     return engine
 
+
+
+_VEHICLE_SCHEMA_COLUMNS = {
+    "vehicle_profiles_v2": {
+        "work_days_per_month": "INTEGER NOT NULL DEFAULT 15",
+        "commute_one_way_km": "FLOAT NOT NULL DEFAULT 0.0",
+        "weekend_km_per_month": "FLOAT NOT NULL DEFAULT 0.0",
+        "oil_warn_km": "INTEGER NOT NULL DEFAULT 1000",
+        "parts_note": "VARCHAR(2000) NOT NULL DEFAULT ''",
+        "osago_expires_on": "VARCHAR(10)",
+    },
+    "vehicle_logs_v2": {
+        "liters": "FLOAT",
+    },
+}
+
+
+def ensure_vehicle_schema(engine) -> None:
+    """Safely add vehicle fields missing from an existing database schema."""
+    inspector = inspect(engine)
+    with engine.begin() as connection:
+        for table_name, columns in _VEHICLE_SCHEMA_COLUMNS.items():
+            if not inspector.has_table(table_name):
+                continue
+            existing = {column["name"] for column in inspector.get_columns(table_name)}
+            for column_name, definition in columns.items():
+                if column_name not in existing:
+                    connection.execute(text(
+                        f'ALTER TABLE "{table_name}" ADD COLUMN "{column_name}" {definition}'
+                    ))
+                    existing.add(column_name)
 
 def build_session_factory(engine):
     return sessionmaker(bind=engine, autoflush=False, expire_on_commit=False, class_=Session)
