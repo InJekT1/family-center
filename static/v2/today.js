@@ -255,6 +255,7 @@
     if (!opener) return;
     const target = opener.dataset.walletOpen;
     if (target === "shopping" || target === "finance") setSection(target);
+    else if (target === "home") { setSection("family"); document.querySelector('[data-family-hub-tile="home"]')?.click(); }
     else if (target === "vehicle") {
       setSection("family");
       document.querySelector('[data-family-hub-tile="vehicle"]')?.click();
