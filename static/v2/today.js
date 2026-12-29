@@ -145,10 +145,10 @@
   setShoppingTab(initialShoppingTab);
   const sectionMeta = {
     today: { title: "Сегодня", eyebrow: "Семейная панель", description: "Самое важное — коротко и на одном экране.", label: "Главное за сегодня" },
-    family: { title: "Семья", eyebrow: "Близкие и дом", description: "Семейные события, автомобиль и общие настройки.", label: "Раздел семьи" },
+    family: { title: "Семья и быт", eyebrow: "Совместные и бытовые дела", description: "Календарь, дни рождения, автомобиль и дом.", label: "Раздел семьи и быта" },
     shopping: { title: "Покупки", eyebrow: "Дом и продукты", description: "Списки, магазины, меню и история покупок.", label: "Раздел покупок" },
     finance: { title: "Финансы", eyebrow: "Семейный бюджет", description: "Доходы, расходы и состояние бюджета.", label: "Раздел финансов" },
-    development: { title: "Развитие и здоровье", eyebrow: "Забота о себе и семье", description: "Здоровье, лекарства и обучение.", label: "Раздел развития и здоровья" }
+    development: { title: "Сервисы", eyebrow: "Личное, общение и управление", description: "Английский, здоровье, чат, профиль и настройки.", label: "Раздел сервисов" }
   };
   const setSection = (section) => {
     if (!sectionTargets.has(section)) return;
@@ -163,7 +163,7 @@
       if (isActive) panel.style.removeProperty("display");
       else panel.style.setProperty("display", "none", "important");
     });
-    // English belongs exclusively to Development; keep it outside dashboard customization.
+    // English launcher belongs exclusively to Services; keep it outside dashboard customization.
     const englishEntry = document.getElementById("english-card");
     if (englishEntry) {
       englishEntry.hidden = section !== "development";
@@ -183,7 +183,7 @@
     document.documentElement.dataset.fcSection = section;
     document.title = meta.title + " · Family Center";
     const customizer = document.querySelector(".fc-dashboard-customizer");
-    if (customizer) customizer.hidden = section !== "today";
+    if (customizer) customizer.hidden = section !== "development";
     document.querySelectorAll("[data-section-target]").forEach((button) => {
       if (button.dataset.sectionTarget === section) button.setAttribute("aria-current", "page");
       else button.removeAttribute("aria-current");
@@ -1191,8 +1191,9 @@
     // Reassert section isolation after the complete data refresh.
     setSection(activeSection);
     if (settingsController) {
-      await settingsController.load().catch((error) => {
-        document.getElementById("dashboard-note").textContent = error.message;
+      await settingsController.load().catch(() => {
+        // Settings are loaded in the background; unavailable legacy family endpoints
+        // must not surface a false save-error message on the dashboard.
       });
     }
     if (dashboard.hidden) setView(true);
