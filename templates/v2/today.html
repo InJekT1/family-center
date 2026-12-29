@@ -905,7 +905,7 @@
             <button type="button" data-vehicle-tab="trip" role="tab" aria-selected="false">Дальняя поездка</button>
           </div>
           <section id="vehicle-panel-journal" class="fc-vehicle-panel">
-            <div class="fc-vehicle-journal-actions"><details class="fc-meal-tools" id="vehicle-log-details"><summary>＋ Запись</summary>
+            <div class="fc-vehicle-journal-actions"><details class="fc-meal-tools" id="vehicle-log-details"><summary class="fc-primary-button">＋ Запись</summary>
               <form class="fc-meal-form" id="vehicle-log-form">
                 <select name="log_type" aria-label="Тип записи"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
                 <input name="title" maxlength="180" placeholder="Что сделано или куплено" required>
@@ -927,7 +927,6 @@
             </details></div>
             <section class="fc-vehicle-maintenance">
               <div class="fc-vehicle-section-head"><strong>Регламент ТО</strong><button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Добавить</button></div>
-              <p class="fc-form-hint">Плановое обслуживание по пробегу и календарю.</p>
               <div id="vehicle-maintenance-editor"></div>
               <div id="vehicle-maintenance-list" class="fc-data-list"></div>
             </section>
