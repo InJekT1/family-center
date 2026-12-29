@@ -197,10 +197,15 @@
   };
   const setSection = (section) => {
     if (!sectionTargets.has(section)) return;
-    document.querySelectorAll(".fc-family-workspace").forEach(ws => ws.hidden = true);
-    document.documentElement.removeAttribute("data-fc-family-workspace");
     const targetButton = document.querySelector('[data-section-target="' + section + '"]');
     if (section !== "today" && targetButton?.hidden) section = "today";
+    // Dashboard refreshes call setSection again to reapply visibility. Keep an
+    // already-open family workspace during those refreshes; close it only when
+    // the user actually switches to another top-level section.
+    if (section !== activeSection) {
+      document.querySelectorAll(".fc-family-workspace").forEach(ws => ws.hidden = true);
+      document.documentElement.removeAttribute("data-fc-family-workspace");
+    }
     activeSection = section;
     try { window.localStorage.setItem("fc-v2-section", section); } catch (_) {}
     document.querySelectorAll("[data-section]").forEach((panel) => {
