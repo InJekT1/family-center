@@ -386,9 +386,9 @@
   });
   const fuelLiters=document.getElementById("today-fuel-liters"),fuelPrice=document.getElementById("today-fuel-price"),fuelAmount=document.getElementById("today-fuel-amount");
   let fuelLastEdited="liters";
-  fuelLiters?.addEventListener("input",()=>{fuelLastEdited="liters";const l=Number(fuelLiters.value),p=Number(fuelPrice.value);if(l>0&&p>0)fuelAmount.value=(l*p).toFixed(2);});
-  fuelPrice?.addEventListener("input",()=>{fuelLastEdited="price";const l=Number(fuelLiters.value),p=Number(fuelPrice.value);if(l>0&&p>0)fuelAmount.value=(l*p).toFixed(2);});
-  fuelAmount?.addEventListener("input",()=>{fuelLastEdited="amount";const l=Number(fuelLiters.value),a=Number(fuelAmount.value);if(l>0&&a>0)fuelPrice.value=(a/l).toFixed(2);});
+  fuelLiters?.addEventListener("input",()=>{const l=Number(fuelLiters.value),a=Number(fuelAmount.value),p=Number(fuelPrice.value);if(fuelLastEdited==="amount"&&l>0&&a>0)fuelPrice.value=(a/l).toFixed(2);else if(l>0&&p>0)fuelAmount.value=(l*p).toFixed(2);fuelLastEdited="liters";});
+  fuelPrice?.addEventListener("input",()=>{const l=Number(fuelLiters.value),p=Number(fuelPrice.value);if(l>0&&p>0)fuelAmount.value=(l*p).toFixed(2);fuelLastEdited="price";});
+  fuelAmount?.addEventListener("input",()=>{const l=Number(fuelLiters.value),a=Number(fuelAmount.value);if(l>0&&a>0)fuelPrice.value=(a/l).toFixed(2);fuelLastEdited="amount";});
   document.getElementById("today-fuel-form")?.addEventListener("submit",async event=>{
     event.preventDefault();const form=event.currentTarget,values=new FormData(form),button=form.querySelector('button[type="submit"]');
     const vehicleId=Number(form.dataset.vehicleId),amount=Number(values.get("amount")),mileage=Number(values.get("mileage")),liters=Number(values.get("liters"));
@@ -405,7 +405,7 @@
     if(!fund)throw new Error("Фонд недоступен.");
     const amount=Number(values.get("amount")),comment=String(values.get("comment")||"").trim();
     if(!(amount>0)||!comment&&kind==="home")throw new Error("Укажите сумму"+(kind==="home"?" и что купили.":"."));
-    await apiRequest("/api/v2/finance/accounts/"+fund.id+"/spend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"subtract",amount,comment:kind==="products"?(comment||String(values.get("store_name")||"Чек")):comment})});
+    await apiRequest("/api/v2/finance/accounts/"+fund.id+"/spend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"subtract",amount,comment:kind==="products"?([String(values.get("store_name")||"").trim(),comment].filter(Boolean).join(" · ")||"Чек"):comment})});
   };
   for(const kind of ["products","home"]){
     document.getElementById("today-"+kind+"-form")?.addEventListener("submit",async event=>{
