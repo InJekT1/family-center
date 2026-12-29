@@ -55,18 +55,21 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     runtime_settings.validate_runtime()
     @asynccontextmanager
     async def lifespan(app):
-        scheduler_task = asyncio.create_task(
-            push_scheduler_loop(session_factory, runtime_settings.timezone_name),
-            name="family-center-v2-push-scheduler",
-        )
+        scheduler_task = None
+        if runtime_settings.environment.lower() != "test":
+            scheduler_task = asyncio.create_task(
+                push_scheduler_loop(session_factory, runtime_settings.timezone_name),
+                name="family-center-v2-push-scheduler",
+            )
         try:
             yield
         finally:
-            scheduler_task.cancel()
-            try:
-                await scheduler_task
-            except asyncio.CancelledError:
-                pass
+            if scheduler_task is not None:
+                scheduler_task.cancel()
+                try:
+                    await scheduler_task
+                except asyncio.CancelledError:
+                    pass
             if engine is not None:
                 engine.dispose()
 
