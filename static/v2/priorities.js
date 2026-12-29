@@ -14,7 +14,7 @@
     const weekEnd = new Date(todayDate); weekEnd.setDate(weekEnd.getDate()+7);
     const taskItems = (snapshot.tasks?.items || []).filter(task => task.due_at && !task.is_archived && !task.is_completed);
     const agenda = snapshot.priority_agenda || snapshot.calendar_agenda || {};
-    const events = (agenda.events || []).filter(event => event.starts_at && !event.is_completed);
+    const events = (agenda.events || []).filter(event => event.starts_at);
     const birthdays = (snapshot.birthdays?.items || []).filter(item => item.next_date || Number.isFinite(Number(item.days_until)));
     const rows = [];
     taskItems.forEach(task => rows.push({kind:"task",id:task.id,title:task.title,when:task.due_at,completed:Boolean(task.is_completed),detail:"Задача",source:task}));
@@ -26,7 +26,7 @@
       const d = new Date(key + "T00:00:00").getTime();
       return d >= dayStart(todayDate) && d < dayStart(days===0 ? new Date(todayDate.getFullYear(),todayDate.getMonth(),todayDate.getDate()+1) : weekEnd);
     };
-    const todayRows = rows.filter(row => within(row.when,0));
+    const todayRows = rows.filter(row => within(row.when,0)).sort((a,b)=>new Date(a.when)-new Date(b.when)||a.title.localeCompare(b.title,"ru"));
     const weekRows = rows.filter(row => within(row.when,7)).sort((a,b)=>new Date(a.when)-new Date(b.when)||a.title.localeCompare(b.title,"ru"));
     const todayCount = document.getElementById("today-priority-today-count");
     const weekCount = document.getElementById("today-priority-week-count");
@@ -45,7 +45,7 @@
       empty.textContent=activePeriod==="today"?"На сегодня дел и событий нет":"На ближайшие 7 дней дел и событий нет";
       list.append(empty);return;
     }
-    visible.slice(0,12).forEach(item=>{
+    visible.forEach(item=>{
       const row=document.createElement("div");row.className="fc-priority-row fc-priority-row-"+item.kind;
       if(item.kind==="task"){
         const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.className="fc-priority-check";checkbox.checked=item.completed;checkbox.setAttribute("aria-label","Отметить задачу выполненной");
@@ -67,7 +67,6 @@
       meta.textContent=item.detail+" · "+dateLabel+(time?" · "+time:"");
       copy.append(title,meta);row.append(copy);list.append(row);
     });
-    if(visible.length>12){const more=document.createElement("small");more.className="fc-priority-more";more.textContent="Ещё "+(visible.length-12)+" записей";list.append(more);}
   };
   window.FCV2Priorities={render};
 })();
