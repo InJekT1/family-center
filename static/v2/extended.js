@@ -236,7 +236,7 @@
       vehicles.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=item.name;picker.append(option);});
       picker.value=String(v.id);picker.addEventListener("change",()=>{activeVehicleId=Number(picker.value);loadAll();});actions.append(picker);
     }
-    const add=document.createElement("button");add.type="button";add.className="fc-text-button";add.textContent="＋ Добавить автомобиль";add.addEventListener("click",prepareCreate);actions.append(add);
+    const add=document.createElement("button");add.type="button";add.className="fc-text-button fc-vehicle-add-link";add.textContent="＋ Авто";add.title="Добавить автомобиль";add.addEventListener("click",prepareCreate);actions.append(add);
     const remove=document.createElement("button");remove.type="button";remove.className="fc-small-button fc-vehicle-delete";remove.textContent="Удалить автомобиль";
     remove.addEventListener("click",async()=>{const confirmDelete=await vehicleChoiceModal("Удалить автомобиль «"+v.name+"» и его профиль? Записи журнала также будут удалены.","Удалить автомобиль","Оставить");if(!confirmDelete)return;remove.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});activeVehicleId=null;await loadAll();note("Автомобиль удалён.");}catch(error){note(error.message);remove.disabled=false;}});
     edit.append(remove);
@@ -478,7 +478,7 @@
         const serviceLabel=lastService?"Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км":"Последнее ТО: нет записей";
         const costPer=result.cost_per_100km==null?"стоимость на 100 км: недостаточно данных":"стоимость на 100 км: "+money(result.cost_per_100km)+" ("+Number(result.mileage_delta_km||0).toLocaleString("ru-RU")+" км)";
         const costPerKm=result.cost_per_km==null?"стоимость 1 км: недостаточно данных":"стоимость 1 км: "+money(result.cost_per_km)+"/км";
-        costSummary.textContent="Записей в этом месяце: "+Number(result.total_count||0)+" · расходы: "+money(result.total_amount)+" · учтено в бюджете: "+money(result.budgeted_amount)+" · "+serviceLabel+" · ТО и ремонт за 12 месяцев: "+money(serviceSpend)+" · "+costPer+" · "+costPerKm+(byType?" · "+byType:"");
+        costSummary.textContent="Расходы за месяц: "+money(result.total_amount)+" · Стоимость 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km)+"/км");
       }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
   }
 
@@ -487,6 +487,7 @@
     const visible=vehicleLogs;
     const count=$("vehicle-log-count");if(count)count.textContent="Показано "+(vehicleLogTotal?vehicleLogOffset+1:0)+"–"+(vehicleLogOffset+visible.length)+" из "+vehicleLogTotal;
     const prev=$("vehicle-log-prev"),next=$("vehicle-log-next");
+    const pagination=$("vehicle-log-pagination");if(pagination)pagination.hidden=vehicleLogTotal===0;
     if(prev)prev.disabled=vehicleLogOffset<=0;
     if(next)next.disabled=vehicleLogOffset+visible.length>=vehicleLogTotal;
     const labels={fuel:"Заправка",service:"ТО",repair:"Ремонт",insurance:"Страховка",other:"Другое"};
