@@ -119,8 +119,8 @@
     workspaces[spec.key]=ws;tile.addEventListener("click",()=>{const preview=tile.querySelector("small");const getRows=(id)=>[...(document.getElementById(id)?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).slice(0,3).map(n=>(n.innerText||n.textContent||"").trim()).filter(Boolean);if(spec.key==="calendar"){const rows=[...getRows("calendar-list"),...getRows("birthdays-list")].slice(0,3);preview.textContent=rows.length?rows.join(" · "):"Ближайшие события и даты";}else if(spec.key==="vehicle"){const text=(document.getElementById("vehicle-summary")?.innerText||"").trim();preview.textContent=text?text.slice(0,170):"Автомобиль пока не добавлен";}else if(spec.key==="home"){const count=[...(document.getElementById("home-list")?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).length;preview.textContent=count?("Вещей в каталоге: "+count):"Каталог пока пуст";}else if(spec.key==="medication"){const count=[...(document.getElementById("medication-course-list")?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).length;preview.textContent=count?("Курсов в списке: "+count):"Активных курсов пока нет";}else if(spec.key==="tasks"){const count=Number(document.getElementById("task-open-count")?.textContent||0);preview.textContent=count?"Открытых задач: "+count:"Нет открытых задач";}hub.hidden=true;Object.values(workspaces).forEach(w=>{w.hidden=true;w.style.setProperty("display","none","important");});spec.ids.forEach(id=>{const panel=cards[id];if(panel){panel.hidden=false;panel.style.removeProperty("display");}});if(spec.key==="calendar"){const firstTab=ws.querySelector('[data-family-calendar-tab="calendar"]');if(firstTab)firstTab.click();}ws.hidden=false;ws.removeAttribute("hidden");ws.style.setProperty("display","block","important");document.documentElement.dataset.fcFamilyWorkspace=spec.key;window.scrollTo({top:0,behavior:"instant"});});
     hub.append(tile);document.body.append(ws);
   });
-  // Replace the family cards and the former home-screen task card with a compact hub.
-  sourceIds.forEach(id=>cards[id]?.remove());
+  // Cards were moved into their workspace above. Do not remove them again:
+  // doing so detaches every workspace (including #tasks-list) from the document.
   grid.append(hub);
   // Calendar and birthdays share a single window, with explicit internal tabs.
   const cal=workspaces.calendar,birth=cards["birthdays-card"],calendar=cards["calendar-card"];
@@ -568,6 +568,9 @@
 
     const tasksList = document.getElementById("tasks-list");
     const renderTaskRows = (items) => {
+      // The task card may be absent in a reduced/permission-filtered layout.
+      // Keep dashboard rendering alive instead of dereferencing a missing node.
+      if (!tasksList) return;
       const dueFilter = document.getElementById("task-due-filter")?.value || "all";
       const repeatFilter = document.getElementById("task-repeat-filter")?.value || "all";
       const now = Date.now();
