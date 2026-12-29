@@ -93,9 +93,13 @@ def create_transaction(
     db.add(item)
     if commit:
         db.commit()
+        db.refresh(item)
+        # Provision/reconcile the named fund accounts during an explicit finance
+        # mutation, not from the read-only dashboard snapshot.
+        ensure_shopping_funds(db, user, timezone_name)
     else:
         db.flush()
-    db.refresh(item)
+        db.refresh(item)
     return item
 
 
