@@ -1558,6 +1558,16 @@ html[data-fc-section="shopping"] #family-status-card {
 
 
 /* Vehicle workspace: compact overview, fund cards, tabbed journal and calculators. */
+#vehicle-card .fc-vehicle-card-head{display:flex;align-items:center;gap:8px;min-width:0}
+#vehicle-card .fc-vehicle-card-head .fc-card-title{min-width:0}
+#vehicle-card .fc-vehicle-head-settings{flex:0 0 36px;margin-left:auto;min-width:36px;min-height:36px;padding:0;display:grid;place-items:center}
+#vehicle-card .fc-vehicle-head-settings[hidden]{display:none!important}
+#vehicle-card #vehicle-summary:not([hidden]){display:block!important;visibility:visible!important}
+#vehicle-card #vehicle-workspace:not([hidden]){display:block!important;visibility:visible!important}
+#vehicle-card .fc-vehicle-fund[data-fund-name="Бензин"] .fc-vehicle-fund-actions{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-fund[data-fund-name="Бензин"] .fc-vehicle-fund-actions button{flex:0 0 auto;min-width:32px;white-space:nowrap}
+#vehicle-card .fc-vehicle-fund[data-fund-name="Бензин"] .fc-vehicle-fund-actions button.fc-vehicle-fund-plus{width:32px;padding:0;font-size:18px}
+
 #vehicle-card{grid-column:1/-1;min-width:0}
 #vehicle-card .fc-vehicle-overview{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--fc-border);border-radius:16px;background:var(--fc-surface-raised)}
 #vehicle-card .fc-vehicle-identity{display:grid;gap:4px;min-width:0}
