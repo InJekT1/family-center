@@ -64,7 +64,7 @@
     if(editDialog&&editHost&&form.parentElement!==editHost){editHost.append(form);slot.hidden=true;}
     if(!summary||!logs||!form||!slot||!workspace||!card)return;
     const vehicles=data.vehicles||[],v=data.vehicle;
-    summary.replaceChildren();
+    summary.replaceChildren();summary.hidden=false;summary.removeAttribute("hidden");
     const money=value=>Number(value||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+" ₽";
     const number=value=>Number(value||0).toLocaleString("ru-RU",{maximumFractionDigits:1});
     // Keep the tab selection while refreshing balances or journal rows.
@@ -85,10 +85,10 @@
       if(general)general.textContent="Общий бюджет: "+money(funds.general_budget_balance);
       const fuel=items.find(item=>item.name==="Бензин"),maintenance=items.find(item=>item.name==="ТО и ремонт");
       [fuel,maintenance].filter(Boolean).forEach(item=>{
-        const box=document.createElement("article");box.className="fc-vehicle-fund";
+        const box=document.createElement("article");box.className="fc-vehicle-fund";box.dataset.fundName=item.name;
         const name=document.createElement("span");name.textContent=item.name;
         const balance=document.createElement("strong");balance.textContent=money(item.balance);
-        const fundActions=document.createElement("div");fundActions.className="fc-vehicle-fund-actions";const topup=document.createElement("button");topup.type="button";topup.className="fc-small-button";topup.textContent="+ Пополнить";if(item.name==="Бензин"){const refuel=document.createElement("button");refuel.type="button";refuel.className="fc-small-button";refuel.textContent="Заправить";refuel.addEventListener("click",()=>{const details=$("vehicle-log-details"),logForm=$("vehicle-log-form");if(details){details.open=true;details.querySelector("summary")?.scrollIntoView({behavior:"smooth",block:"nearest"});}if(logForm){logForm.elements.log_type.value="fuel";logForm.elements.title.value="Заправка";logForm.elements.fund_source.value="fuel";logForm.elements.mileage.value=String(v.current_mileage||0);logForm.elements.amount.focus();}});fundActions.append(refuel);}fundActions.append(topup);
+        const fundActions=document.createElement("div");fundActions.className="fc-vehicle-fund-actions";const topup=document.createElement("button");topup.type="button";topup.className="fc-small-button"+(item.name==="Бензин"?" fc-vehicle-fund-plus":"");topup.textContent=item.name==="Бензин"?"＋":"+ Пополнить";topup.setAttribute("aria-label",item.name==="Бензин"?"Пополнить фонд «Бензин»":"Пополнить фонд «"+item.name+"»");if(item.name==="Бензин"){const refuel=document.createElement("button");refuel.type="button";refuel.className="fc-small-button";refuel.textContent="Заправить";refuel.addEventListener("click",()=>{const details=$("vehicle-log-details"),logForm=$("vehicle-log-form");if(details){details.open=true;details.querySelector("summary")?.scrollIntoView({behavior:"smooth",block:"nearest"});}if(logForm){logForm.elements.log_type.value="fuel";logForm.elements.title.value="Заправка";logForm.elements.fund_source.value="fuel";logForm.elements.mileage.value=String(v.current_mileage||0);logForm.elements.amount.focus();}});fundActions.append(refuel);}fundActions.append(topup);
         const editor=document.createElement("form");editor.className="fc-vehicle-fund-topup";editor.hidden=true;
         const amount=document.createElement("input");amount.type="number";amount.name="amount";amount.min="0.01";amount.step="0.01";amount.max="100000000";amount.placeholder="Сумма, ₽";amount.required=true;
         const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Перевести";
@@ -100,7 +100,7 @@
           event.preventDefault();const value=Number(amount.value);
           if(!Number.isFinite(value)||value<=0||Math.round(value*100)!==value*100){note("Введите сумму с точностью до копеек.");return;}
           save.disabled=true;
-          try{if(item.name==="Бензин")await smartVehicleFundTopup(value);else await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:item.name,amount:value})});await loadAll();await ctx.refresh?.();note("Фонд «"+item.name+"» пополнен.");}
+          try{if(item.name==="Бензин")await smartVehicleFundTopup(value);else await ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:item.name,amount:value})});await refreshVehicleData(false);note("Фонд «"+item.name+"» пополнен.");}
           catch(error){note(error.message);save.disabled=false;}
         });
         box.append(name,balance,fundActions,editor);fundWrap.append(box);
@@ -114,7 +114,7 @@
         const banner=document.createElement("aside");banner.className="fc-vehicle-rollover-banner";
         const copy=document.createElement("span");copy.textContent="Остаток бензина: "+money(fuel.balance)+". Перенести в «ТО и ремонт»?";
         const move=document.createElement("button");move.type="button";move.className="fc-small-button";move.textContent="Перенести";
-        move.addEventListener("click",async()=>{move.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();await ctx.refresh?.();note("Остаток перенесён в «ТО и ремонт».");}catch(error){note(error.message);move.disabled=false;}});
+        move.addEventListener("click",async()=>{move.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await refreshVehicleData(false);note("Остаток перенесён в «ТО и ремонт».");}catch(error){note(error.message);move.disabled=false;}});
         const dismiss=document.createElement("button");dismiss.type="button";dismiss.className="fc-icon-button";dismiss.textContent="×";dismiss.setAttribute("aria-label","Скрыть предложение до следующего месяца");dismiss.addEventListener("click",()=>{localStorage.setItem("fc-vehicle-rollover-dismissed-"+monthKey,"1");banner.remove();});
         banner.append(copy,move,dismiss);fundWrap.prepend(banner);
       }
@@ -124,23 +124,15 @@
       rollover?.addEventListener("click",async()=>{
         const funds=await ctx.apiRequest("/api/v2/vehicles/funds");const fuel=(funds.items||[]).find(item=>item.name==="Бензин");const balance=Number(fuel?.balance||0);if(balance<=0){note("В фонде «Бензин» нет остатка для переноса.");return;}
         const move=await vehicleChoiceModal("В «Бензине» остался остаток "+balance.toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+" ₽. Перенести его в «ТО и ремонт»?","Перенести","Оставить");if(!move)return;rollover.disabled=true;
-        try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();await ctx.refresh?.();note("Остаток фонда «Бензин» перенесён в «ТО и ремонт».");}
+        try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await refreshVehicleData(false);note("Остаток фонда «Бензин» перенесён в «ТО и ремонт».");}
         catch(error){note(error.message);rollover.disabled=false;}
       });
       fundWrap.dataset.initialized="true";
     }
-    ctx.apiRequest("/api/v2/vehicles/funds").then(funds=>{
-      // The dashboard payload already carries the same balances; use it as a
-      // resilient fallback if the dedicated funds endpoint returns an empty shape.
-      const fallback=dashboardSnapshot?.vehicle_funds;
-      const hasItems=Array.isArray(funds?.items)&&funds.items.length>0;
+    if(data.vehicleFunds){renderFunds(data.vehicleFunds);}else ctx.apiRequest("/api/v2/vehicles/funds").then(funds=>{
+      const fallback=dashboardSnapshot?.vehicle_funds;const hasItems=Array.isArray(funds?.items)&&funds.items.length>0;
       renderFunds(hasItems?funds:(fallback?.items?.length?fallback:funds));
-    }).catch(error=>{
-      const fallback=dashboardSnapshot?.vehicle_funds;
-      if(fallback?.items?.length)renderFunds(fallback);
-      else if(fundWrap)empty(fundWrap,"Фонды недоступны: "+error.message);
-      if(general&&!fallback?.items?.length)general.textContent="Общий бюджет: —";
-    });
+    }).catch(error=>{const fallback=dashboardSnapshot?.vehicle_funds;if(fallback?.items?.length)renderFunds(fallback);else if(fundWrap)empty(fundWrap,"Фонды недоступны: "+error.message);if(general&&!fallback?.items?.length)general.textContent="Общий бюджет: —";});
 
     if(form.elements.current_mileage&&!form.elements.current_mileage.dataset.oilSync){
       form.elements.current_mileage.addEventListener("input",()=>{
@@ -209,15 +201,14 @@
     identity.append(title,model,mileageQuick,mileageToggle,mileageEditor,oilProgress);overview.append(identity);
     const actions=document.createElement("div");actions.className="fc-vehicle-overview-actions";
     const edit=editDialog;
-    const editSummary=document.createElement("button");editSummary.type="button";editSummary.className="fc-icon-button fc-vehicle-edit-trigger";editSummary.textContent="⚙";editSummary.setAttribute("aria-label","Параметры авто");editSummary.title="Параметры авто";
-    editSummary.addEventListener("click",()=>{vehicleCreating=false;activeVehicleId=Number(v.id);setFormValues(v);const deleteAction=editHost?.querySelector(".fc-vehicle-delete");if(deleteAction)deleteAction.hidden=false;form.querySelector('button[type="submit"]').textContent="Сохранить изменения";if(editTitle)editTitle.textContent="Редактировать автомобиль";if(typeof edit?.showModal==="function")edit.showModal();else edit?.setAttribute("open","");form.elements.name.focus();});
+    const headGear=$("vehicle-head-settings");if(headGear){headGear.hidden=false;headGear.onclick=()=>{if(!v){prepareCreate();return;}vehicleCreating=false;activeVehicleId=Number(v.id);setFormValues(v);const deleteAction=editHost?.querySelector(".fc-vehicle-delete");if(deleteAction)deleteAction.hidden=false;form.querySelector('button[type="submit"]').textContent="Сохранить изменения";if(editTitle)editTitle.textContent="Редактировать автомобиль";if(typeof edit?.showModal==="function")edit.showModal();else edit?.setAttribute("open","");form.elements.name.focus();};}
     setFormValues(v);
     form.elements.plate.hidden=false;
     ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
       const el=form.elements[key];if(el)el.closest("label")?.removeAttribute("hidden");
     });
     form.querySelector('button[type="submit"]').textContent="Сохранить изменения";
-    actions.append(editSummary);overview.append(edit);
+    overview.append(edit);
     // The calculators are available only in the segmented tabs; avoid duplicate shortcuts.
     const openCalculator=(tabName,label)=>{
       const button=document.createElement("button");button.type="button";button.className="fc-text-button";button.textContent=label;
@@ -238,7 +229,7 @@
     remove.addEventListener("click",async()=>{const confirmDelete=await vehicleChoiceModal("Удалить автомобиль «"+v.name+"» и его профиль? Записи журнала также будут удалены.","Удалить автомобиль","Оставить");if(!confirmDelete)return;remove.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});activeVehicleId=null;await loadAll();note("Автомобиль удалён.");}catch(error){note(error.message);remove.disabled=false;}});
     const deleteAction=remove;editHost?.append(deleteAction);
     overview.append(actions);summary.append(overview);
-    workspace.hidden=false;
+    workspace.hidden=false;workspace.removeAttribute("hidden");
     $("vehicle-cost-summary")?.removeAttribute("hidden");
 
 
@@ -477,6 +468,16 @@
         const costPerKm=result.cost_per_km==null?"стоимость 1 км: недостаточно данных":"стоимость 1 км: "+money(result.cost_per_km)+"/км";
         costSummary.title="Учтено в бюджете: "+money(result.budgeted_amount)+" · Записей: "+Number(result.total_count||0)+" · ТО и ремонт за 12 месяцев: "+money(serviceSpend);if(Number(result.total_count||0)===0){costSummary.hidden=true;costSummary.textContent="";}else{costSummary.hidden=false;costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));}
       }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
+  }
+
+  async function refreshVehicleData(refreshLogs=false) {
+    if(!ctx?.apiRequest)return;
+    const [vehicleData,fundData]=await Promise.all([ctx.apiRequest("/api/v2/vehicles"),ctx.apiRequest("/api/v2/vehicles/funds")]);
+    const vehicles=vehicleData.items||[];
+    if(!vehicles.some(item=>Number(item.id)===Number(activeVehicleId)))activeVehicleId=vehicles[0]?.id??null;
+    const selected=vehicles.find(item=>Number(item.id)===Number(activeVehicleId))||null;
+    if(refreshLogs){const params=new URLSearchParams({limit:String(vehicleLogLimit),offset:"0"});const logs=selected?await ctx.apiRequest("/api/v2/vehicles/"+selected.id+"/logs?"+params.toString()):{items:[],total:0};vehicleLogs=logs.items||[];vehicleLogTotal=Number(logs.total||0);vehicleLogOffset=0;}
+    renderVehicle({vehicle:selected,logs:vehicleLogs,logTotal:vehicleLogTotal,vehicles,vehicleFunds:fundData});
   }
 
   function renderVehicleLogs() {
@@ -755,7 +756,7 @@
   $("vehicle-log-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
     const data=Object.fromEntries(new FormData(form));data.mileage=Number(data.mileage);data.amount=Number(data.amount||0);data.add_to_budget=data.amount>0;
-    try{const endpoint=activeVehicleId?"/api/v2/vehicles/"+activeVehicleId+"/logs":"/api/v2/vehicle/logs";await ctx.apiRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();note("Запись автомобиля добавлена.");}
+    try{const endpoint=activeVehicleId?"/api/v2/vehicles/"+activeVehicleId+"/logs":"/api/v2/vehicle/logs";await ctx.apiRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await refreshVehicleData(true);note("Запись автомобиля добавлена.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
   $("family-status-form")?.addEventListener("submit",async e=>{
