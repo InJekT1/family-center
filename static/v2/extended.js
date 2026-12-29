@@ -402,7 +402,7 @@
           banner.append(headline,noteText,shopping);maintenanceList.before(banner);
         }
         const osagoPrior=$("vehicle-osago-warning");if(osagoPrior)osagoPrior.remove();
-        if(v.osago_expires_on){const days=Math.ceil((new Date(v.osago_expires_on+"T00:00:00")-new Date(new Date().toLocaleDateString("sv-SE")+"T00:00:00"))/86400000);if(days<=14){const badge=document.createElement("div");badge.id="vehicle-osago-warning";badge.className="fc-vehicle-osago-warning";badge.textContent=days<0?"ОСАГО просрочено на "+Math.abs(days)+" дн.":"ОСАГО: продлить через "+days+" дн.";identity.append(badge);}} 
+        if(v.osago_expires_on){const days=Math.ceil((new Date(v.osago_expires_on+"T00:00:00")-new Date(new Date().toLocaleDateString("sv-SE")+"T00:00:00"))/86400000);if(days<=30){const badge=document.createElement("div");badge.id="vehicle-osago-warning";badge.className="fc-vehicle-osago-warning";badge.textContent=days<0?"ОСАГО: просрочено на "+Math.abs(days)+" дн.":"ОСАГО: через "+days+" дн.";identity.append(badge);}} 
         (result.items||[]).forEach(rule=>{
           const row=document.createElement("article");row.className="fc-vehicle-maintenance-row";
           const copy=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
@@ -475,14 +475,14 @@
         const serviceLabel=lastService?"Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км":"Последнее ТО: нет записей";
         const costPer=result.cost_per_100km==null?"стоимость на 100 км: недостаточно данных":"стоимость на 100 км: "+money(result.cost_per_100km)+" ("+Number(result.mileage_delta_km||0).toLocaleString("ru-RU")+" км)";
         const costPerKm=result.cost_per_km==null?"стоимость 1 км: недостаточно данных":"стоимость 1 км: "+money(result.cost_per_km)+"/км";
-        costSummary.title="Учтено в бюджете: "+money(result.budgeted_amount)+" · Записей: "+Number(result.total_count||0);costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));
+        costSummary.title="Учтено в бюджете: "+money(result.budgeted_amount)+" · Записей: "+Number(result.total_count||0);if(Number(result.total_count||0)===0){costSummary.hidden=true;costSummary.textContent="";}else{costSummary.hidden=false;costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));}
       }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
   }
 
   function renderVehicleLogs() {
     const logs=$("vehicle-log-list");if(!logs)return;logs.replaceChildren();
     const visible=vehicleLogs;
-    const count=$("vehicle-log-count");if(count)count.textContent="Показано "+(vehicleLogTotal?vehicleLogOffset+1:0)+"–"+(vehicleLogOffset+visible.length)+" из "+vehicleLogTotal;
+    const count=$("vehicle-log-count");if(count){count.hidden=vehicleLogTotal===0;count.textContent=vehicleLogTotal===0?"":"Показано "+(vehicleLogOffset+1)+"–"+(vehicleLogOffset+visible.length)+" из "+vehicleLogTotal;}const filterDetails=$("vehicle-filters-details");if(filterDetails)filterDetails.hidden=vehicleLogTotal<5;
     const prev=$("vehicle-log-prev"),next=$("vehicle-log-next");
     const pagination=logs.closest("#vehicle-panel-journal")?.querySelector(".fc-vehicle-pagination");if(pagination)pagination.hidden=vehicleLogTotal<=vehicleLogLimit;
     if(prev)prev.disabled=vehicleLogOffset<=0;
@@ -500,7 +500,7 @@
       });
       row.append(copy,amount,remove);logs.append(row);
     });
-    if(!visible.length)empty(logs,"Для выбранных фильтров записей нет.");
+    if(!visible.length)empty(logs,vehicleLogTotal===0?"Записей пока нет":"Для выбранных фильтров записей нет.");
   }
 
   async function loadVehicleLogPage() {
