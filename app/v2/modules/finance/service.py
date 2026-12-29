@@ -713,6 +713,10 @@ def list_accounts(*args, **kwargs):
     from .account_service import list_accounts as implementation
     return implementation(*args, **kwargs)
 
+def list_shopping_funds_snapshot(*args, **kwargs):
+    from .account_service import list_shopping_funds_snapshot as implementation
+    return implementation(*args, **kwargs)
+
 def ensure_shopping_funds(*args, **kwargs):
     from .account_service import ensure_shopping_funds as implementation
     return implementation(*args, **kwargs)
