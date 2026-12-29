@@ -73,21 +73,25 @@
     if(!v){
       vehicleCreating=false;
       if(settings){settings.hidden=false;settings.open=true;settings.append(form);}
-      slot.hidden=false;workspace.hidden=true;
+      slot.hidden=false;workspace.hidden=false;
       setFormValues(null);form.querySelector('button[type="submit"]').textContent="Сохранить автомобиль";
       form.elements.plate.hidden=true;
-      ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
+      ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","oil_warn_km","parts_note","osago_expires_on","is_shared"].forEach(key=>{
         const el=form.elements[key];if(el)el.closest("label")?.setAttribute("hidden","");
       });
       const intro=document.createElement("div");intro.className="fc-vehicle-empty-intro";
       const heading=document.createElement("strong");heading.textContent="Добавьте первый автомобиль";
-      const hint=document.createElement("p");hint.textContent="Укажите основные параметры — фонды и калькуляторы появятся после сохранения.";
+      const hint=document.createElement("p");hint.textContent="Укажите основные параметры автомобиля. Авто-фонды и калькуляторы доступны уже сейчас.";
       intro.append(heading,hint);summary.append(intro);
+      const journalTab=workspace.querySelector('[data-vehicle-tab="journal"]');if(journalTab)journalTab.hidden=true;
+      const journalPanel=$("vehicle-panel-journal");if(journalPanel)journalPanel.hidden=true;
+      activateTab("monthly");
       empty(logs,"Журнал появится после создания автомобиля.");
       $("vehicle-cost-summary")?.setAttribute("hidden","");
       return;
     }
     vehicleCreating=false;
+    const journalTab=workspace.querySelector('[data-vehicle-tab="journal"]');if(journalTab)journalTab.hidden=false;
     if(settings)settings.hidden=true;
     const overview=document.createElement("div");overview.className="fc-vehicle-overview";
     const identity=document.createElement("div");identity.className="fc-vehicle-identity";
