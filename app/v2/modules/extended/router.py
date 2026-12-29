@@ -29,6 +29,14 @@ def _add_months_to_date(value: date, months: int) -> date:
 
 
 
+def _can_manage_owned_workspace_record(user, record):
+    if record.owner_id == user.id:
+        return True
+    if getattr(user, "workspace_is_guest", False):
+        return False
+    return bool(getattr(user, "workspace_is_owner", False) or user.is_admin)
+
+
 def _family(user):
     if user.family_id is None and not getattr(user, "workspace_owner_id", None):
         raise HTTPException(status_code=409, detail="Личное пространство не определено")
