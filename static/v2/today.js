@@ -274,7 +274,8 @@
     });
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
-      throw new Error(data.detail || "Не удалось сохранить изменения.");
+      const method = String(options.method || "GET").toUpperCase();
+      throw new Error(data.detail || (method === "GET" ? "Не удалось загрузить данные." : "Не удалось сохранить изменения."));
     }
     return response.status === 204 ? null : response.json();
   };
