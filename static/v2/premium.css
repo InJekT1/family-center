@@ -1587,6 +1587,11 @@ html[data-fc-section="shopping"] #family-status-card {
 #vehicle-card .fc-vehicle-fund>span{font-size:12px;color:var(--fc-muted)}
 #vehicle-card .fc-vehicle-fund>strong{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #vehicle-card .fc-vehicle-fund-topup{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-fund-actions{display:flex;gap:5px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-journal-actions{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-journal-actions .fc-meal-tools{flex:0 0 auto;margin:7px 0}
+#vehicle-card .fc-vehicle-journal-actions summary{padding:7px 10px;min-height:34px}
+#vehicle-card .fc-vehicle-section-head #vehicle-rollover-fuel{flex:0 0 34px;margin:0;padding:0;min-height:34px}
 #vehicle-card .fc-vehicle-fund-topup input{flex:1 1 90px;min-width:0;width:100%;min-height:36px;padding:6px 8px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-text)}
 #vehicle-card #vehicle-rollover-fuel{margin-top:9px;padding:6px 0;color:var(--fc-accent)}
 #vehicle-card .fc-vehicle-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0;padding:4px;border-radius:12px;background:var(--fc-surface-soft)}
