@@ -1756,6 +1756,7 @@ html[data-fc-family-workspace] body { overflow: hidden; }
 .fc-vehicle-rollover-banner{display:flex;align-items:center;gap:8px;grid-column:1/-1;padding:10px;border:1px solid var(--fc-border);border-radius:13px;background:var(--fc-surface);color:var(--fc-text);font-size:13px}
 .fc-vehicle-rollover-banner>span{flex:1;min-width:0}
 .fc-vehicle-rollover-banner .fc-icon-button{width:30px;height:30px;flex:0 0 30px}
-#vehicle-card .fc-vehicle-trip-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-#vehicle-card .fc-vehicle-trip-results>*:last-child{grid-column:1/-1}
-@media(max-width:520px){#vehicle-edit-dialog.fc-vehicle-edit-dialog{padding:12px}#vehicle-edit-dialog>.fc-dialog-head{top:-12px;margin:-12px -12px 8px;padding:12px}#vehicle-card .fc-vehicle-overview{gap:8px}#vehicle-card .fc-vehicle-identity{min-width:0;flex:1}#vehicle-card .fc-vehicle-overview-actions{gap:4px}#vehicle-card .fc-vehicle-picker{max-width:110px}#vehicle-card .fc-vehicle-fund{padding:8px}#vehicle-card .fc-vehicle-fund>strong{font-size:16px}#vehicle-card .fc-vehicle-fund-actions{flex-wrap:wrap}#vehicle-card .fc-vehicle-trip-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#vehicle-card .fc-vehicle-calc-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#vehicle-card .fc-vehicle-calc-result>div{min-width:0;padding:10px;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface)}
+#vehicle-card .fc-vehicle-calc-result>div:last-child{grid-column:1/-1}
+@media(max-width:520px){#vehicle-edit-dialog.fc-vehicle-edit-dialog{padding:12px}#vehicle-edit-dialog>.fc-dialog-head{top:-12px;margin:-12px -12px 8px;padding:12px}#vehicle-card .fc-vehicle-overview{gap:8px}#vehicle-card .fc-vehicle-identity{min-width:0;flex:1}#vehicle-card .fc-vehicle-overview-actions{gap:4px}#vehicle-card .fc-vehicle-picker{max-width:110px}#vehicle-card .fc-vehicle-fund{padding:8px}#vehicle-card .fc-vehicle-fund>strong{font-size:16px}#vehicle-card .fc-vehicle-fund-actions{flex-wrap:wrap}#vehicle-card .fc-vehicle-calc-result{grid-template-columns:repeat(2,minmax(0,1fr))}}
