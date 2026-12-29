@@ -35,25 +35,64 @@ def build_engine(database_url: str):
 
 
 _VEHICLE_SCHEMA_COLUMNS = {
+    # Keep these definitions aligned with VehicleProfile in modules/extended/models.py.
+    # Include the original fields as well as later additions: production SQLite files
+    # may have been created by several historical versions of the app.
     "vehicle_profiles_v2": {
+        "family_id": "INTEGER",
         "workspace_owner_id": "INTEGER",
         "is_shared": "BOOLEAN NOT NULL DEFAULT 0",
+        "owner_id": "INTEGER",
+        "name": "VARCHAR(120) NOT NULL DEFAULT ''",
+        "make_model": "VARCHAR(160) NOT NULL DEFAULT ''",
+        "plate": "VARCHAR(24) NOT NULL DEFAULT ''",
+        "current_mileage": "INTEGER NOT NULL DEFAULT 0",
+        "oil_interval": "INTEGER NOT NULL DEFAULT 10000",
+        "last_oil_mileage": "INTEGER NOT NULL DEFAULT 0",
         "tank_volume": "FLOAT NOT NULL DEFAULT 55.0",
-        "avg_consumption": "FLOAT NOT NULL DEFAULT 0.0",
+        "avg_consumption": "FLOAT NOT NULL DEFAULT 9.5",
+        "fuel_price": "FLOAT NOT NULL DEFAULT 60.0",
         "work_days_per_month": "INTEGER NOT NULL DEFAULT 15",
         "commute_one_way_km": "FLOAT NOT NULL DEFAULT 0.0",
         "weekend_km_per_month": "FLOAT NOT NULL DEFAULT 0.0",
         "oil_warn_km": "INTEGER NOT NULL DEFAULT 1000",
         "parts_note": "VARCHAR(2000) NOT NULL DEFAULT ''",
         "osago_expires_on": "VARCHAR(10)",
+        "updated_at": "DATETIME",
     },
+    # Keep these definitions aligned with VehicleLog in modules/extended/models.py.
     "vehicle_logs_v2": {
+        "vehicle_id": "INTEGER",
         "finance_transaction_id": "INTEGER",
         "is_budgeted": "BOOLEAN NOT NULL DEFAULT 0",
         "fund_source": "VARCHAR(16) NOT NULL DEFAULT 'general'",
+        "family_id": "INTEGER",
+        "owner_id": "INTEGER",
         "workspace_owner_id": "INTEGER",
         "is_shared": "BOOLEAN NOT NULL DEFAULT 0",
+        "log_type": "VARCHAR(24) NOT NULL DEFAULT 'other'",
+        "title": "VARCHAR(180) NOT NULL DEFAULT ''",
+        "mileage": "INTEGER NOT NULL DEFAULT 0",
+        "amount": "FLOAT NOT NULL DEFAULT 0.0",
+        "event_date": "VARCHAR(10) NOT NULL DEFAULT '1970-01-01'",
+        "notes": "TEXT NOT NULL DEFAULT ''",
         "liters": "FLOAT",
+    },
+    # Maintenance rules are part of the same vehicle module and can also survive
+    # across deployments with an older, incomplete SQLite schema.
+    "vehicle_maintenance_rules_v2": {
+        "family_id": "INTEGER",
+        "vehicle_id": "INTEGER",
+        "owner_id": "INTEGER",
+        "workspace_owner_id": "INTEGER",
+        "is_shared": "BOOLEAN NOT NULL DEFAULT 0",
+        "item_name": "VARCHAR(160) NOT NULL DEFAULT ''",
+        "interval_km": "INTEGER",
+        "interval_months": "INTEGER",
+        "last_service_mileage": "INTEGER",
+        "last_service_date": "VARCHAR(10)",
+        "notes": "VARCHAR(1000) NOT NULL DEFAULT ''",
+        "is_active": "BOOLEAN NOT NULL DEFAULT 1",
     },
 }
 
