@@ -894,9 +894,8 @@
           </form>
         </div>
           <section class="fc-vehicle-funds">
-            <div class="fc-vehicle-section-head"><strong>Авто-фонды</strong><span id="vehicle-general-balance" class="fc-form-hint">Общий бюджет: —</span></div>
+            <div class="fc-vehicle-section-head"><strong>Авто-фонды</strong><span id="vehicle-general-balance" class="fc-form-hint">Общий бюджет: —</span><button type="button" class="fc-icon-button" id="vehicle-rollover-fuel" title="Перенести остаток бензина в ТО и ремонт" aria-label="Перенести остаток бензина в ТО и ремонт" hidden>⇄</button></div>
             <div id="vehicle-funds" class="fc-vehicle-funds-grid"><p class="fc-list-empty">Загружаем фонды…</p></div>
-            <button type="button" class="fc-text-button" id="vehicle-rollover-fuel" hidden>Перенести остаток бензина в ТО и ремонт</button>
           </section>
         <div id="vehicle-workspace" hidden>
 
@@ -906,8 +905,7 @@
             <button type="button" data-vehicle-tab="trip" role="tab" aria-selected="false">Дальняя поездка</button>
           </div>
           <section id="vehicle-panel-journal" class="fc-vehicle-panel">
-            <details class="fc-meal-tools" id="vehicle-edit-details"><summary>Редактировать авто</summary></details>
-            <details class="fc-meal-tools" id="vehicle-log-details"><summary>＋ Добавить запись</summary>
+            <div class="fc-vehicle-journal-actions"><details class="fc-meal-tools" id="vehicle-log-details"><summary>＋ Запись</summary>
               <form class="fc-meal-form" id="vehicle-log-form">
                 <select name="log_type" aria-label="Тип записи"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
                 <input name="title" maxlength="180" placeholder="Что сделано или куплено" required>
@@ -919,14 +917,14 @@
                 <button type="submit" class="fc-small-button">Добавить запись</button>
               </form>
             </details>
-            <details class="fc-meal-tools" id="vehicle-filters-details"><summary>Фильтры журнала</summary>
+            <details class="fc-meal-tools" id="vehicle-filters-details"><summary>Фильтры</summary>
               <div class="fc-calendar-task-tools">
                 <select id="vehicle-log-filter" aria-label="Тип записи автомобиля"><option value="all">Все записи</option><option value="fuel">Заправки</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
                 <label class="fc-form-hint">С даты <input id="vehicle-log-from" type="date" aria-label="Журнал автомобиля с даты"></label>
                 <label class="fc-form-hint">По дату <input id="vehicle-log-to" type="date" aria-label="Журнал автомобиля по дату"></label>
                 <select id="vehicle-log-page-size" aria-label="Количество записей на странице"><option value="20">20 на странице</option><option value="50">50 на странице</option><option value="100">100 на странице</option></select>
               </div>
-            </details>
+            </details></div>
             <section class="fc-vehicle-maintenance">
               <div class="fc-vehicle-section-head"><strong>Регламент ТО</strong><button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Добавить</button></div>
               <p class="fc-form-hint">Плановое обслуживание по пробегу и календарю.</p>
