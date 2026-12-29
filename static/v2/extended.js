@@ -320,12 +320,13 @@
       ctx.apiRequest("/api/v2/vehicles/"+v.id+"/maintenance").then(result=>{
         if(!maintenanceList.isConnected||Number(activeVehicleId)!==Number(v.id))return;
         maintenanceList.replaceChildren();
-        const activeDue=(result.items||[]).filter(rule=>rule.is_active&&rule.remaining_km!==null&&Number(rule.remaining_km)<=Number(v.oil_warn_km??1000));
+        const activeDue=(result.items||[]).filter(rule=>rule.is_active&&(rule.overdue||(rule.remaining_km!==null&&Number(rule.remaining_km)<=Number(v.oil_warn_km??1000))));
         const oilRemaining=Number(v.oil_remaining_km??(Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage)));
-        const dueCandidates=[...activeDue.map(rule=>Number(rule.remaining_km)),oilRemaining];
-        const dueKm=Math.min(...dueCandidates);
+        const dueCandidates=[...activeDue.map(rule=>rule.remaining_km===null?oilRemaining:Number(rule.remaining_km)),oilRemaining];
+        const dueKm=Math.min(...dueCandidates),hasOverdueRule=activeDue.some(rule=>rule.overdue);
+
         const priorBanner=$("vehicle-maintenance-warning");if(priorBanner)priorBanner.remove();
-        if(dueKm<=Number(v.oil_warn_km??1000)){
+        if(dueKm<=Number(v.oil_warn_km??1000)||hasOverdueRule){
           const banner=document.createElement("section");banner.id="vehicle-maintenance-warning";banner.className="fc-vehicle-maintenance-warning"+(dueKm<0?" is-overdue":"");
           const headline=document.createElement("strong");headline.textContent="До ТО осталось "+(dueKm<0?"просрочено на "+Math.abs(dueKm).toLocaleString("ru-RU"):dueKm.toLocaleString("ru-RU"))+" км — пора купить расходники";
           const noteText=document.createElement("p");noteText.textContent=String(v.parts_note||"").trim()||"Добавьте памятку по расходникам в настройках автомобиля.";
