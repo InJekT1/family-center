@@ -12,9 +12,9 @@
     const todayKey = snapshot.date || dateKey(new Date());
     const todayDate = new Date(todayKey + "T00:00:00");
     const weekEnd = new Date(todayDate); weekEnd.setDate(weekEnd.getDate()+7);
-    const taskItems = (snapshot.tasks?.items || []).filter(task => task.due_at && !task.is_archived);
+    const taskItems = (snapshot.tasks?.items || []).filter(task => task.due_at && !task.is_archived && !task.is_completed);
     const agenda = snapshot.priority_agenda || snapshot.calendar_agenda || {};
-    const events = (agenda.events || []).filter(event => event.starts_at);
+    const events = (agenda.events || []).filter(event => event.starts_at && !event.is_completed);
     const birthdays = (snapshot.birthdays?.items || []).filter(item => item.next_date || Number.isFinite(Number(item.days_until)));
     const rows = [];
     taskItems.forEach(task => rows.push({kind:"task",id:task.id,title:task.title,when:task.due_at,completed:Boolean(task.is_completed),detail:"Задача",source:task}));
