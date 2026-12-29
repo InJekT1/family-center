@@ -244,14 +244,18 @@
     // Keep the viewport stable during dashboard data refreshes.
   };
   document.getElementById("today-fund-balances")?.addEventListener("click", event => {
-    const chip = event.target.closest("[data-fund-target]");
-    if (!chip) return;
-    const target = chip.dataset.fundTarget;
-    if (target === "shopping") {
-      setSection("shopping");
-    } else if (target === "finance") {
-      setSection("finance");
-    } else if (target === "vehicle") {
+    const action = event.target.closest("[data-wallet-action]");
+    if (action) {
+      event.preventDefault();
+      event.stopPropagation();
+      openTodayWalletAction(action.dataset.walletAction);
+      return;
+    }
+    const opener = event.target.closest("[data-wallet-open]");
+    if (!opener) return;
+    const target = opener.dataset.walletOpen;
+    if (target === "shopping" || target === "finance") setSection(target);
+    else if (target === "vehicle") {
       setSection("family");
       document.querySelector('[data-family-hub-tile="vehicle"]')?.click();
     }
@@ -301,6 +305,127 @@
     return response.status === 204 ? null : response.json();
   };
 
+
+
+  const todayLocalDate = () => {
+    const d = new Date();
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  };
+  const showTodayDialog = id => {
+    const dialog=document.getElementById(id);
+    if(dialog && typeof dialog.showModal==="function") dialog.showModal();
+  };
+  const setTodayFormError = (id,message="") => {
+    const node=document.getElementById(id);if(node){node.textContent=message;node.hidden=!message;}
+  };
+  const todayFundAccount = name => {
+    const funds=[...(latestDashboardSnapshot?.shopping_funds?.items||[]),...(latestDashboardSnapshot?.vehicle_funds?.items||[])];
+    return funds.find(item=>item.name===name);
+  };
+  let todayVehicles=[];
+  const openTodayWalletAction = async action => {
+    if(action==="budget"){
+      const form=document.getElementById("today-budget-form");
+      form?.reset();
+      if(form?.elements.income_date)form.elements.income_date.value=todayLocalDate();
+      if(form?.elements.income_category)form.elements.income_category.value="Зарплата";
+      const select=document.getElementById("today-transfer-fund");
+      if(select){
+        select.replaceChildren();
+        const funds=[...(latestDashboardSnapshot?.shopping_funds?.items||[]),...(latestDashboardSnapshot?.vehicle_funds?.items||[])];
+        ["Продукты","Дом и быт","Бензин","ТО и ремонт"].forEach(name=>{const fund=funds.find(item=>item.name===name);if(fund)select.add(new Option(name,String(fund.id)));});
+      }
+      setTodayBudgetMode("income");setTodayFormError("today-budget-error");showTodayDialog("today-budget-dialog");
+    }else if(action==="fuel"){
+      setTodayFormError("today-fuel-error");
+      const form=document.getElementById("today-fuel-form");form?.reset();
+      try{
+        const result=await apiRequest("/api/v2/vehicles");
+        todayVehicles=result.items||[];
+        const vehicle=todayVehicles[0];
+        if(!vehicle)throw new Error("Сначала добавьте автомобиль в разделе «Семья и быт → Автомобиль».");
+        document.getElementById("today-fuel-price").value=vehicle.fuel_price||"";
+        document.getElementById("today-fuel-mileage").value=vehicle.current_mileage??0;
+        form.dataset.vehicleId=String(vehicle.id);
+        showTodayDialog("today-fuel-dialog");
+      }catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
+    }else if(action==="products"||action==="home"){
+      const fund=todayFundAccount(action==="products"?"Продукты":"Дом и быт");
+      if(!fund){const note=document.getElementById("dashboard-note");if(note)note.textContent="Не удалось загрузить нужный фонд. Обновите данные и попробуйте ещё раз.";return;}
+      const id=action==="products"?"today-products":"today-home";
+      document.getElementById(id+"-form")?.reset();setTodayFormError(id+"-error");showTodayDialog(id+"-dialog");
+    }
+  };
+  const setTodayBudgetMode = mode => {
+    const form=document.getElementById("today-budget-form");if(!form)return;
+    form.querySelectorAll("[data-budget-mode]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.budgetMode===mode)));
+    form.querySelectorAll("[data-budget-panel]").forEach(panel=>panel.hidden=panel.dataset.budgetPanel!==mode);
+  };
+  document.querySelectorAll("[data-dialog-close]").forEach(button=>button.addEventListener("click",()=>button.closest("dialog")?.close()));
+  document.querySelectorAll("[data-budget-mode]").forEach(button=>button.addEventListener("click",()=>setTodayBudgetMode(button.dataset.budgetMode)));
+  document.querySelectorAll("[data-income-category]").forEach(button=>button.addEventListener("click",()=>{const input=document.getElementById("today-income-category");if(input)input.value=button.dataset.incomeCategory;}));
+  document.getElementById("today-budget-form")?.addEventListener("submit",async event=>{
+    event.preventDefault();const form=event.currentTarget,values=new FormData(form);
+    const mode=form.querySelector("[data-budget-mode][aria-pressed=true]")?.dataset.budgetMode||"income";
+    const button=form.querySelector('button[type="submit"]');button.disabled=true;setTodayFormError("today-budget-error");
+    try{
+      if(mode==="transfer"){
+        const accountId=Number(values.get("fund_account_id")),amount=Number(values.get("transfer_amount"));
+        if(!accountId||!(amount>0))throw new Error("Выберите фонд и укажите сумму.");
+        await apiRequest("/api/v2/finance/accounts/shopping-funds/"+accountId+"/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"add",amount,comment:"Быстрый перевод с главного экрана"})});
+      }else{
+        const income=mode==="income",amount=Number(values.get(income?"income_amount":"expense_amount"));
+        const category=String(values.get(income?"income_category":"expense_category")||"").trim();
+        if(!(amount>0)||!category)throw new Error("Укажите сумму и категорию.");
+        const payload={entry_type:income?"income":"expense",category,amount,comment:String(values.get(income?"income_comment":"expense_comment")||""),occurred_on:income?(values.get("income_date")||todayLocalDate()):null,is_shared:Boolean(latestDashboardSnapshot?.family?.id)};
+        await apiRequest("/api/v2/finance/transactions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      }
+      document.getElementById("today-budget-dialog").close();await showDashboard();
+    }catch(error){setTodayFormError("today-budget-error",error.message);}
+    finally{button.disabled=false;}
+  });
+  const fuelLiters=document.getElementById("today-fuel-liters"),fuelPrice=document.getElementById("today-fuel-price"),fuelAmount=document.getElementById("today-fuel-amount");
+  let fuelLastEdited="liters";
+  fuelLiters?.addEventListener("input",()=>{fuelLastEdited="liters";const l=Number(fuelLiters.value),p=Number(fuelPrice.value);if(l>0&&p>0)fuelAmount.value=(l*p).toFixed(2);});
+  fuelPrice?.addEventListener("input",()=>{fuelLastEdited="price";const l=Number(fuelLiters.value),p=Number(fuelPrice.value);if(l>0&&p>0)fuelAmount.value=(l*p).toFixed(2);});
+  fuelAmount?.addEventListener("input",()=>{fuelLastEdited="amount";const l=Number(fuelLiters.value),a=Number(fuelAmount.value);if(l>0&&a>0)fuelPrice.value=(a/l).toFixed(2);});
+  document.getElementById("today-fuel-form")?.addEventListener("submit",async event=>{
+    event.preventDefault();const form=event.currentTarget,values=new FormData(form),button=form.querySelector('button[type="submit"]');
+    const vehicleId=Number(form.dataset.vehicleId),amount=Number(values.get("amount")),mileage=Number(values.get("mileage")),liters=Number(values.get("liters"));
+    setTodayFormError("today-fuel-error");button.disabled=true;
+    try{
+      if(!vehicleId||!(amount>0)||!Number.isFinite(mileage))throw new Error("Проверьте сумму и текущий пробег.");
+      await apiRequest("/api/v2/vehicles/"+vehicleId+"/logs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({log_type:"fuel",title:"Заправка",mileage,amount,liters:liters>0?liters:null,event_date:todayLocalDate(),notes:fuelPrice.value?"Цена за литр: "+Number(fuelPrice.value).toFixed(2)+" ₽":"",add_to_budget:true,fund_source:"fuel"})});
+      document.getElementById("today-fuel-dialog").close();await showDashboard();
+    }catch(error){setTodayFormError("today-fuel-error",error.message);}
+    finally{button.disabled=false;}
+  });
+  const submitFundSpend=async(kind,values)=>{
+    const fund=todayFundAccount(kind==="products"?"Продукты":"Дом и быт");
+    if(!fund)throw new Error("Фонд недоступен.");
+    const amount=Number(values.get("amount")),comment=String(values.get("comment")||"").trim();
+    if(!(amount>0)||!comment&&kind==="home")throw new Error("Укажите сумму"+(kind==="home"?" и что купили.":"."));
+    await apiRequest("/api/v2/finance/accounts/"+fund.id+"/spend",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"subtract",amount,comment:kind==="products"?(comment||String(values.get("store_name")||"Чек")):comment})});
+  };
+  for(const kind of ["products","home"]){
+    document.getElementById("today-"+kind+"-form")?.addEventListener("submit",async event=>{
+      event.preventDefault();const form=event.currentTarget,button=form.querySelector('button[type="submit"]');button.disabled=true;setTodayFormError("today-"+kind+"-error");
+      try{await submitFundSpend(kind,new FormData(form));document.getElementById("today-"+kind+"-dialog").close();await showDashboard();}
+      catch(error){setTodayFormError("today-"+kind+"-error",error.message);}finally{button.disabled=false;}
+    });
+  }
+  document.getElementById("today-quick-task")?.addEventListener("click",async()=>{
+    const input=document.getElementById("today-quick-text"),title=input?.value.trim();if(!title){input?.focus();return;}
+    const button=document.getElementById("today-quick-task");button.disabled=true;
+    try{await apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,due_at:todayLocalDate()+"T23:59:00",repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});input.value="";await showDashboard();}
+    catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}finally{button.disabled=false;}
+  });
+  document.getElementById("today-quick-shopping")?.addEventListener("click",async()=>{
+    const input=document.getElementById("today-quick-text"),title=input?.value.trim();if(!title){input?.focus();return;}
+    const button=document.getElementById("today-quick-shopping");button.disabled=true;
+    try{await apiRequest("/api/v2/shopping/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,quantity:"",store_name:"",notes:"",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});input.value="";await showDashboard();}
+    catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}finally{button.disabled=false;}
+  });
 
   let latestDashboardSnapshot = null;
   let showAllDashboardTasks = false;
@@ -411,7 +536,7 @@
 
   const renderDashboard = (snapshot) => {
     latestDashboardSnapshot = snapshot;
-    window.FCV2Priorities.render(snapshot);
+    window.FCV2Priorities.render(snapshot, { apiRequest, refresh: showDashboard });
     window.FCV2HealthContext = { apiRequest, refresh: showDashboard };
     window.FCV2HomeContext = { apiRequest, refresh: showDashboard };
     window.FCV2Extended?.render(snapshot, { apiRequest, refresh: showDashboard });
@@ -1333,7 +1458,10 @@
     const agendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(agendaStart)) +
       "&to_at=" + encodeURIComponent(formatLocalDateTime(agendaEnd)) +
       "&include_undated=" + (calendarViewMode === "week" ? "true" : "false");
-    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, financeForecast, shoppingStores, shoppingFunds, vehicleFunds, medicationCourses] = await Promise.all([
+    const priorityStart = new Date(currentDate + "T00:00:00");
+    const priorityEnd = new Date(priorityStart); priorityEnd.setDate(priorityEnd.getDate() + 6); priorityEnd.setHours(23,59,59,999);
+    const priorityAgendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(priorityStart)) + "&to_at=" + encodeURIComponent(formatLocalDateTime(priorityEnd)) + "&include_completed=true";
+    const [financeSummary, financeAccounts, financeMandatory, financeRuns, calendarAgenda, financeCycle, financeMandatoryOverview, financeForecast, shoppingStores, shoppingFunds, vehicleFunds, medicationCourses, priorityAgenda] = await Promise.all([
       apiRequest("/api/v2/finance/summary").catch(() => ({})),
       apiRequest("/api/v2/finance/accounts").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/mandatory").catch(() => ({ items: [] })),
@@ -1345,7 +1473,8 @@
       apiRequest("/api/v2/shopping/items/stores/summary").catch(() => ({ items: [] })),
       apiRequest("/api/v2/finance/accounts/shopping-funds").catch(() => ({ items: [] })),
       apiRequest("/api/v2/vehicles/funds").catch(() => ({ items: [], general_budget_balance: null })),
-      apiRequest("/api/v2/health/medication-courses").catch(() => ({ items: [] }))
+      apiRequest("/api/v2/health/medication-courses").catch(() => ({ items: [] })),
+      apiRequest("/api/v2/calendar/events/agenda" + priorityAgendaQuery).catch(() => ({events:[],tasks:[],items:[]}))
     ]);
     snapshot.shopping.stores = shoppingStores.items || [];
     snapshot.shopping_funds = shoppingFunds;
@@ -1355,6 +1484,7 @@
       mandatory: financeMandatory, mandatoryRuns: financeRuns, cycle: financeCycle,
       mandatoryOverview: financeMandatoryOverview, forecast: financeForecast };
     snapshot.calendar_agenda = calendarAgenda;
+    snapshot.priority_agenda = priorityAgenda;
     const title = document.getElementById("today-title");
     if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
     renderDashboard(snapshot);
