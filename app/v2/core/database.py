@@ -39,6 +39,7 @@ _VEHICLE_SCHEMA_COLUMNS = {
         "workspace_owner_id": "INTEGER",
         "is_shared": "BOOLEAN NOT NULL DEFAULT 0",
         "tank_volume": "FLOAT NOT NULL DEFAULT 55.0",
+        "avg_consumption": "FLOAT NOT NULL DEFAULT 0.0",
         "work_days_per_month": "INTEGER NOT NULL DEFAULT 15",
         "commute_one_way_km": "FLOAT NOT NULL DEFAULT 0.0",
         "weekend_km_per_month": "FLOAT NOT NULL DEFAULT 0.0",
