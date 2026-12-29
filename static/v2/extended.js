@@ -219,17 +219,18 @@
     mileageEditor.addEventListener("submit",async event=>{event.preventDefault();const next=Number(mileageInput.querySelector("input").value);if(!Number.isInteger(next)||next<Number(v.last_oil_mileage||0)||next>2000000){note("Пробег должен быть не меньше отметки замены масла.");return;}mileageOk.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/mileage",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({current_mileage:next})});await loadAll();note("Пробег обновлён.");}catch(error){note(error.message);mileageOk.disabled=false;}});
     identity.append(title,model,mileageQuick,mileageToggle,mileageEditor,oilProgress);overview.append(identity);
     const actions=document.createElement("div");actions.className="fc-vehicle-overview-actions";
-    const edit=document.createElement("details");edit.className="fc-meal-tools fc-vehicle-edit";
-    const editSummary=document.createElement("summary");editSummary.textContent="✎";editSummary.setAttribute("aria-label","Редактировать автомобиль");editSummary.title="Редактировать автомобиль";
-    edit.append(editSummary);
+    const edit=document.createElement("dialog");edit.className="fc-vehicle-edit-dialog";
+    const editSummary=document.createElement("button");editSummary.type="button";editSummary.className="fc-icon-button fc-vehicle-edit-trigger";editSummary.textContent="✎";editSummary.setAttribute("aria-label","Редактировать автомобиль");editSummary.title="Редактировать автомобиль";
+    editSummary.addEventListener("click",()=>{if(typeof edit.showModal==="function")edit.showModal();else edit.setAttribute("open","");form.elements.name.focus();});
+    const editClose=document.createElement("button");editClose.type="button";editClose.className="fc-small-button";editClose.textContent="Закрыть";editClose.addEventListener("click",()=>edit.close());
     setFormValues(v);
     form.elements.plate.hidden=false;
     ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
       const el=form.elements[key];if(el)el.closest("label")?.removeAttribute("hidden");
     });
     form.querySelector('button[type="submit"]').textContent="Сохранить изменения";
-    edit.append(form);slot.hidden=true;edit.addEventListener("toggle",()=>{if(edit.open)form.elements.name.focus();});
-    actions.append(edit);
+    edit.append(editClose,form);slot.hidden=true;edit.addEventListener("close",()=>{if(slot)slot.hidden=true;});
+    actions.append(editSummary);overview.append(edit);
     // The calculators are available only in the segmented tabs; avoid duplicate shortcuts.
     const openCalculator=(tabName,label)=>{
       const button=document.createElement("button");button.type="button";button.className="fc-text-button";button.textContent=label;
