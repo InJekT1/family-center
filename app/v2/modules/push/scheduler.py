@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 
 from ..identity.models import User
+from ..family.models import WorkspaceAccess
 from ..tasks.models import Task, TaskAssignee
 from ..calendar.models import CalendarEvent
 from ..extended.models import MedicationCourse, MedicationDose, VehicleProfile, ChatRoomV2, ChatMessageV2
@@ -18,12 +19,26 @@ _sent_keys: set[str] = set()
 
 
 def _workspace_users_for_record(db, user, model, record):
+    """Select recipients only from the same access scope as the underlying V2 record."""
+    owner_id = getattr(record, "workspace_owner_id", None) or getattr(record, "owner_id", None) or getattr(record, "created_by", None)
     if record.family_id is not None:
-        return db.scalars(select(User).where(User.family_id == record.family_id)).all()
-    owner = getattr(record, "workspace_owner_id", None) or getattr(record, "created_by", None) or getattr(record, "owner_id", None)
-    if owner is not None:
-        return db.scalars(select(User).where(User.id == owner)).all()
-    return [user]
+        family_users = db.scalars(select(User).where(User.family_id == record.family_id)).all()
+        if bool(getattr(record, "is_shared", False)):
+            return family_users
+        return [member for member in family_users if member.id == getattr(record, "owner_id", owner_id)]
+
+    recipients = set([owner_id] if owner_id is not None else [])
+    if bool(getattr(record, "is_shared", False)) and owner_id is not None:
+        access_flag = "can_auto" if model is VehicleProfile else "can_health"
+        grants = db.scalars(select(WorkspaceAccess).where(
+            WorkspaceAccess.owner_id == owner_id,
+            WorkspaceAccess.is_active.is_(True),
+            getattr(WorkspaceAccess, access_flag).is_(True),
+        )).all()
+        recipients.update(grant.member_id for grant in grants)
+    if not recipients:
+        return []
+    return db.scalars(select(User).where(User.id.in_(recipients))).all()
 
 
 def _send_once(db, key, targets, title, body, url, category):
