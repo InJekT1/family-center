@@ -124,6 +124,57 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
     }
 
 
+def list_shopping_funds_snapshot(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
+    """Read existing fund accounts without initializing accounts or reconciling balances."""
+    today = datetime.now(ZoneInfo(timezone_name)).date()
+    accounts = list_accounts(db, user)
+    by_name = {
+        account.name: account for account in accounts
+        if not user.family_id or account.is_shared
+    }
+    owner_id = workspace_owner_id(user)
+    schedules_query = db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id == user.family_id
+    ) if user.family_id is not None else db.query(FinanceIncomeSchedule).filter(
+        FinanceIncomeSchedule.family_id.is_(None),
+        FinanceIncomeSchedule.workspace_owner_id == owner_id,
+    )
+    configured_days = [
+        int(item.day_of_month) for item in schedules_query.all()
+        if 1 <= int(item.day_of_month) <= 31
+    ]
+    if not configured_days:
+        member = db.get(User, user.id if user.family_id is not None else owner_id)
+        salary_day = getattr(member, "salary_day", None) if member is not None else None
+        if isinstance(salary_day, int) and 1 <= salary_day <= 31:
+            configured_days = [salary_day]
+    candidates = []
+    for offset in (0, 1):
+        year = today.year + (1 if offset and today.month == 12 else 0)
+        month = 1 if offset and today.month == 12 else today.month + offset
+        for day in configured_days or [31]:
+            candidates.append(_month_day(year, month, day))
+    payout = min(item for item in candidates if item >= today)
+    days_left = max(1, (payout - today).days)
+    shopping_items = []
+    for name in SHOPPING_FUND_NAMES:
+        account = by_name.get(name)
+        if account is not None:
+            balance = round(float(account.balance), 2)
+            shopping_items.append({
+                "id": account.id, "name": name, "balance": balance,
+                "daily_limit": int(balance // days_left),
+                "status": "ok" if balance > 0 else "empty",
+            })
+    general = by_name.get("Общий бюджет")
+    return {
+        "days_until_salary": days_left,
+        "next_salary_date": payout.isoformat(),
+        "general_budget_balance": round(float(general.balance), 2) if general is not None else None,
+        "items": shopping_items,
+    }
+
+
 def transfer_general_budget_to_fund(
     db: Session, user: User, account_id: int, amount: float,
     timezone_name: str = "Europe/Moscow",
