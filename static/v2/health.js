@@ -58,7 +58,7 @@
           await renderGrowth(context);
           document.getElementById("dashboard-note").textContent = "Измерение сохранено.";
         } catch (error) {
-          document.getElementById("dashboard-note").textContent = error.message;
+          list.dataset.loadError = error.message;
         } finally { button.disabled = false; }
       });
     }
