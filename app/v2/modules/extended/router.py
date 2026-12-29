@@ -225,6 +225,7 @@ def build_extended_router(session_dependency):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
         vehicle_values = payload.model_dump()
+        vehicle_values["osago_expires_on"] = payload.osago_expires_on.isoformat() if payload.osago_expires_on else None
         if getattr(user, "workspace_is_guest", False):
             vehicle_values["is_shared"] = True
         item = VehicleProfile(family_id=user.family_id, owner_id=user.id,
@@ -261,6 +262,7 @@ def build_extended_router(session_dependency):
         if payload.last_oil_mileage > payload.current_mileage:
             raise HTTPException(status_code=422, detail="Пробег после замены масла не может быть больше текущего")
         vehicle_values = payload.model_dump()
+        vehicle_values["osago_expires_on"] = payload.osago_expires_on.isoformat() if payload.osago_expires_on else None
         if getattr(user, "workspace_is_guest", False):
             vehicle_values["is_shared"] = True
         for key, value in vehicle_values.items():
