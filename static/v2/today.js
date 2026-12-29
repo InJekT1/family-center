@@ -94,16 +94,16 @@
 // Family & household: compact launcher tiles with dedicated full-screen workspaces.
 (function initFamilyWorkspaces(){
   const grid=document.querySelector(".fc-grid"); if(!grid)return;
-  const sourceIds=["calendar-card","birthdays-card","vehicle-card","storage-card","medication-card"];
+  const sourceIds=["calendar-card","birthdays-card","vehicle-card","storage-card","medication-card","tasks-card"];
   const cards=Object.fromEntries(sourceIds.map(id=>[id,document.getElementById(id)]));
-  if(!cards["calendar-card"]||!cards["vehicle-card"]||!cards["storage-card"]||!cards["medication-card"])return;
+  if(!cards["calendar-card"]||!cards["vehicle-card"]||!cards["storage-card"]||!cards["medication-card"]||!cards["tasks-card"])return;
   const section=grid.querySelector('[data-section="family"]')?.parentElement;
   const hub=document.createElement("section");hub.className="fc-family-hub-grid";hub.dataset.section="family";hub.setAttribute("aria-label","Семья и быт");
   const specs=[
     {key:"calendar",title:"Календарь и дни рождения",icon:"▦",summary:"Ближайшие события и даты",ids:["calendar-card","birthdays-card"]},
     {key:"vehicle",title:"Автомобиль",icon:"⌁",summary:"Пробег, масло и фонды",ids:["vehicle-card"]},
     {key:"home",title:"Дом и вещи",icon:"⌂",summary:"Каталог, гарантии и обслуживание",ids:["storage-card"]},
-    {key:"medication",title:"Курсы лекарств",icon:"＋",summary:"Активные курсы на сегодня",ids:["medication-card"]}
+    {key:"medication",title:"Курсы лекарств",icon:"＋",summary:"Активные курсы на сегодня",ids:["medication-card"]},\n    {key:"tasks",title:"Задачи",icon:"✓",summary:"Текущие и предстоящие дела",ids:["tasks-card"]}
   ];
   const workspaces={};
   specs.forEach(spec=>{
@@ -115,10 +115,10 @@
     const back=document.createElement("button");back.type="button";back.textContent="← Семья и быт";back.addEventListener("click",()=>{ws.hidden=true;ws.style.setProperty("display","none","important");hub.hidden=false;hub.style.removeProperty("display");document.documentElement.removeAttribute("data-fc-family-workspace");});
     const heading=document.createElement("strong");heading.textContent=spec.title;head.append(back,heading);ws.append(head);
     spec.ids.forEach(id=>{const card=cards[id];if(card){card.dataset.section="family";ws.append(card);}});
-    workspaces[spec.key]=ws;tile.addEventListener("click",()=>{const preview=tile.querySelector("small");const getRows=(id)=>[...(document.getElementById(id)?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).slice(0,3).map(n=>(n.innerText||n.textContent||"").trim()).filter(Boolean);if(spec.key==="calendar"){const rows=[...getRows("calendar-list"),...getRows("birthdays-list")].slice(0,3);preview.textContent=rows.length?rows.join(" · "):"Ближайшие события и даты";}else if(spec.key==="vehicle"){const text=(document.getElementById("vehicle-summary")?.innerText||"").trim();preview.textContent=text?text.slice(0,170):"Автомобиль пока не добавлен";}else if(spec.key==="home"){const count=[...(document.getElementById("home-list")?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).length;preview.textContent=count?("Вещей в каталоге: "+count):"Каталог пока пуст";}else if(spec.key==="medication"){const count=[...(document.getElementById("medication-course-list")?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).length;preview.textContent=count?("Курсов в списке: "+count):"Активных курсов пока нет";}hub.hidden=true;Object.values(workspaces).forEach(w=>{w.hidden=true;w.style.setProperty("display","none","important");});spec.ids.forEach(id=>{const panel=cards[id];if(panel){panel.hidden=false;panel.style.removeProperty("display");}});if(spec.key==="calendar"){const firstTab=ws.querySelector('[data-family-calendar-tab="calendar"]');if(firstTab)firstTab.click();}ws.hidden=false;ws.removeAttribute("hidden");ws.style.setProperty("display","block","important");document.documentElement.dataset.fcFamilyWorkspace=spec.key;window.scrollTo({top:0,behavior:"instant"});});
+    workspaces[spec.key]=ws;tile.addEventListener("click",()=>{const preview=tile.querySelector("small");const getRows=(id)=>[...(document.getElementById(id)?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).slice(0,3).map(n=>(n.innerText||n.textContent||"").trim()).filter(Boolean);if(spec.key==="calendar"){const rows=[...getRows("calendar-list"),...getRows("birthdays-list")].slice(0,3);preview.textContent=rows.length?rows.join(" · "):"Ближайшие события и даты";}else if(spec.key==="vehicle"){const text=(document.getElementById("vehicle-summary")?.innerText||"").trim();preview.textContent=text?text.slice(0,170):"Автомобиль пока не добавлен";}else if(spec.key==="home"){const count=[...(document.getElementById("home-list")?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).length;preview.textContent=count?("Вещей в каталоге: "+count):"Каталог пока пуст";}else if(spec.key==="medication"){const count=[...(document.getElementById("medication-course-list")?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).length;preview.textContent=count?("Курсов в списке: "+count):"Активных курсов пока нет";}else if(spec.key==="tasks"){const count=Number(document.getElementById("task-open-count")?.textContent||0);preview.textContent=count?"Открытых задач: "+count:"Нет открытых задач";}hub.hidden=true;Object.values(workspaces).forEach(w=>{w.hidden=true;w.style.setProperty("display","none","important");});spec.ids.forEach(id=>{const panel=cards[id];if(panel){panel.hidden=false;panel.style.removeProperty("display");}});if(spec.key==="calendar"){const firstTab=ws.querySelector('[data-family-calendar-tab="calendar"]');if(firstTab)firstTab.click();}ws.hidden=false;ws.removeAttribute("hidden");ws.style.setProperty("display","block","important");document.documentElement.dataset.fcFamilyWorkspace=spec.key;window.scrollTo({top:0,behavior:"instant"});});
     hub.append(tile);document.body.append(ws);
   });
-  // Replace the family cards in the dashboard with a four-tile hub.
+  // Replace the family cards and the former home-screen task card with a compact hub.
   sourceIds.forEach(id=>cards[id]?.remove());
   grid.append(hub);
   // Calendar and birthdays share a single window, with explicit internal tabs.
