@@ -1,0 +1,119 @@
+"""Single-process V2 reminder scheduler; idempotency keys guard duplicate minute ticks."""
+import asyncio
+import json
+import logging
+from datetime import datetime, timedelta
+
+from sqlalchemy import select
+
+from ..identity.models import User
+from ..tasks.models import Task, TaskAssignee
+from ..calendar.models import CalendarEvent
+from ..extended.models import MedicationCourse, MedicationDose, VehicleProfile, ChatRoomV2, ChatMessageV2
+from ..core.workspaces import personal_workspace_scope
+from .models import PushSubscriptionV2
+from .service import send_push_to_user
+
+logger = logging.getLogger(__name__)
+_sent_keys: set[str] = set()
+
+
+def _workspace_users_for_record(db, user, model, record):
+    if record.family_id is not None:
+        return db.scalars(select(User).where(User.family_id == record.family_id)).all()
+    owner = getattr(record, "workspace_owner_id", None) or getattr(record, "created_by", None) or getattr(record, "owner_id", None)
+    if owner is not None:
+        return db.scalars(select(User).where(User.id == owner)).all()
+    return [user]
+
+
+def _send_once(db, key, targets, title, body, url, category):
+    if key in _sent_keys:
+        return
+    _sent_keys.add(key)
+    for target_id in set(targets):
+        send_push_to_user(db, target_id, title, body, url, category)
+
+
+def run_push_scheduler_tick(session_factory, timezone_name="Europe/Moscow"):
+    now = datetime.now()
+    minute = now.replace(second=0, microsecond=0)
+    window_end = minute + timedelta(minutes=1)
+    with session_factory() as db:
+        # Tasks: deliver when due_at enters the current minute to creator and assigned users.
+        tasks = db.scalars(select(Task).where(Task.is_completed.is_(False), Task.is_archived.is_(False),
+            Task.due_at >= minute, Task.due_at < window_end)).all()
+        for task in tasks:
+            assigned = db.scalars(select(TaskAssignee.user_id).where(TaskAssignee.task_id == task.id)).all()
+            recipients = set(assigned or [task.created_by])
+            _send_once(db, f"task:{task.id}:{minute.isoformat()}", recipients,
+                       "📋 Срок задачи", task.title, "/?section=tasks", "tasks")
+
+        events = db.scalars(select(CalendarEvent).where(CalendarEvent.is_completed.is_(False),
+            CalendarEvent.starts_at >= minute, CalendarEvent.starts_at < window_end)).all()
+        for event in events:
+            recipients = [u.id for u in _workspace_users_for_record(db, None, CalendarEvent, event)]
+            _send_once(db, f"event:{event.id}:{minute.isoformat()}", recipients,
+                       "📅 Событие календаря", event.title, "/?section=calendar", "calendar")
+
+        # Medication course slots: skip if the user already recorded a taken/skipped dose.
+        today = minute.strftime("%Y-%m-%d")
+        time_slot = minute.strftime("%H:%M")
+        courses = db.scalars(select(MedicationCourse).where(MedicationCourse.is_active.is_(True),
+            MedicationCourse.start_date <= today,
+            (MedicationCourse.end_date == "") | (MedicationCourse.end_date >= today))).all()
+        for course in courses:
+            if time_slot not in json.loads(course.schedule_json or "[]"):
+                continue
+            scheduled = f"{today}T{time_slot}"
+            recorded = db.scalar(select(MedicationDose.id).where(
+                MedicationDose.course_id == course.id, MedicationDose.scheduled_at == scheduled))
+            if recorded:
+                continue
+            recipients = [u.id for u in _workspace_users_for_record(db, None, MedicationCourse, course)]
+            _send_once(db, f"med:{course.id}:{scheduled}", recipients,
+                       "💊 Время приёма лекарства", f"{course.member_name}: {course.medicine_name}",
+                       "/?section=health", "health")
+
+        # OSAGO expiry: daily alert in the seven-day lead window (one alert per vehicle/day).
+        today_date = minute.date()
+        vehicles = db.scalars(select(VehicleProfile).where(VehicleProfile.osago_expires_on.is_not(None))).all()
+        for vehicle in vehicles:
+            try:
+                expiry = datetime.strptime(vehicle.osago_expires_on, "%Y-%m-%d").date()
+            except (TypeError, ValueError):
+                continue
+            days_left = (expiry - today_date).days
+            if 0 <= days_left <= 7 and minute.hour == 9:
+                recipients = [u.id for u in _workspace_users_for_record(db, None, VehicleProfile, vehicle)]
+                _send_once(db, f"osago:{vehicle.id}:{today_date.isoformat()}", recipients,
+                           "🚗 Скоро закончится ОСАГО", f"{vehicle.name}: осталось {days_left} дн.",
+                           "/?section=auto", "finance")
+
+        # Chat: notify room members about messages created in the last minute, excluding sender.
+        messages = db.scalars(select(ChatMessageV2).where(
+            ChatMessageV2.created_at >= minute, ChatMessageV2.created_at < window_end)).all()
+        for message in messages:
+            room = db.get(ChatRoomV2, message.room_id)
+            if room is None:
+                continue
+            try:
+                members = set(json.loads(room.member_ids_json or "[]"))
+            except (TypeError, ValueError):
+                members = set()
+            if room.room_type == "family" and room.family_id:
+                members.update(u.id for u in db.scalars(select(User).where(User.family_id == room.family_id)).all())
+            members.discard(message.sender_id)
+            _send_once(db, f"chat:{message.id}", members,
+                       "💬 Новое сообщение", message.body[:180], "/?section=chat", "chat")
+
+
+async def push_scheduler_loop(session_factory, timezone_name):
+    while True:
+        try:
+            await asyncio.to_thread(run_push_scheduler_tick, session_factory, timezone_name)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("V2 push scheduler tick failed")
+        await asyncio.sleep(30)
