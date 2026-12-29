@@ -289,3 +289,11 @@ No test suite, migration rehearsal, browser test, iPhone test, production databa
 - [ ] Release gates remain separate: real iPhone Safari verification and Amvera preview require explicit user approval. No deployment has been performed.
 
 The earlier dated implementation notes above record the state at their respective checkpoints. This section and the current authoritative status at the top supersede older statements that the comprehensive regression had not yet been run.
+
+### Stage 4 ACL hardening — 2026-12-29
+
+- [x] A new workspace invitation must grant at least one explicit module permission; an empty permission set is rejected by API validation and the settings form explains what must be selected.
+- [x] Clearing every module permission on an existing member now deactivates the ACL instead of leaving an active but unusable workspace membership. The ACL row remains for history and can be reactivated by a later invitation with explicit permissions.
+- [x] The settings UI distinguishes a normal permission update from closing all workspace access.
+- [x] Added API regression coverage for empty invitation rejection, permission removal, immediate workspace disappearance/access denial, and re-invitation with a fresh minimal permission set.
+- [ ] The focused test and full CI suite have not yet been run; they remain part of the planned comprehensive regression checkpoint.
