@@ -43,11 +43,25 @@
       const keyResponse = await fetch("/api/v2/push/vapid-key", { credentials: "same-origin" });
       if (!keyResponse.ok) throw new Error("Не удалось получить VAPID-ключ (HTTP " + keyResponse.status + ")");
       const { public_key } = await keyResponse.json();
+      const expectedApplicationKey = decodeKey(public_key);
       let subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        // A browser may retain a subscription created with a previous VAPID key.
+        // Recreate it so the server's current private key can deliver to it.
+        const existingApplicationKey = subscription.options?.applicationServerKey;
+        const existingKeyBytes = existingApplicationKey ? new Uint8Array(existingApplicationKey) : null;
+        const matchesCurrentKey = existingKeyBytes &&
+          existingKeyBytes.length === expectedApplicationKey.length &&
+          expectedApplicationKey.every((value, index) => value === existingKeyBytes[index]);
+        if (!matchesCurrentKey) {
+          await subscription.unsubscribe();
+          subscription = null;
+        }
+      }
       if (!subscription) {
         subscription = await registration.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: decodeKey(public_key)
+          applicationServerKey: expectedApplicationKey
         });
       }
       await post("/api/v2/push/subscribe", { subscription: subscription.toJSON() });
