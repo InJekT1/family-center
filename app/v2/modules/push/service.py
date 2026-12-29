@@ -11,7 +11,7 @@ from pywebpush import WebPushException, webpush
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ...identity.models import User
+from ..identity.models import User
 from ..extended.models import NotificationPreference
 from .models import PushSubscriptionV2
 
