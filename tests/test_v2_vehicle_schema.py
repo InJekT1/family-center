@@ -3,56 +3,56 @@ import unittest
 from pathlib import Path
 
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.orm import Session
 
 from app.v2.core.database import build_engine, ensure_vehicle_schema
+from app.v2.modules.extended.models import VehicleLog, VehicleMaintenanceRule, VehicleProfile
 
 
 class V2VehicleSchemaMigrationTests(unittest.TestCase):
-    def test_adds_missing_vehicle_columns_and_is_idempotent(self):
+    def test_migration_covers_every_mapped_vehicle_column_and_is_idempotent(self):
         engine = create_engine("sqlite://")
         try:
             with engine.begin() as connection:
+                # Simulate the oldest deployed tables, before later vehicle fields
+                # were introduced. Existing data must survive additive migration.
                 connection.exec_driver_sql(
                     'CREATE TABLE "vehicle_profiles_v2" (id INTEGER PRIMARY KEY, name VARCHAR(120) NOT NULL)'
                 )
                 connection.exec_driver_sql(
+                    'INSERT INTO "vehicle_profiles_v2" (id, name) VALUES (1, \'Legacy car\')'
+                )
+                connection.exec_driver_sql(
                     'CREATE TABLE "vehicle_logs_v2" (id INTEGER PRIMARY KEY)'
+                )
+                connection.exec_driver_sql(
+                    'CREATE TABLE "vehicle_maintenance_rules_v2" (id INTEGER PRIMARY KEY)'
                 )
 
             ensure_vehicle_schema(engine)
             ensure_vehicle_schema(engine)
 
             inspector = inspect(engine)
-            profile_columns = {column["name"] for column in inspector.get_columns("vehicle_profiles_v2")}
-            log_columns = {column["name"] for column in inspector.get_columns("vehicle_logs_v2")}
-            self.assertTrue({
-                "workspace_owner_id",
-                "is_shared",
-                "tank_volume",
-                "avg_consumption",
-                "work_days_per_month",
-                "commute_one_way_km",
-                "weekend_km_per_month",
-                "oil_warn_km",
-                "parts_note",
-                "osago_expires_on",
-            }.issubset(profile_columns))
-            self.assertTrue({"finance_transaction_id", "is_budgeted", "fund_source", "workspace_owner_id", "is_shared", "liters"}.issubset(log_columns))
+            expected = {
+                "vehicle_profiles_v2": set(VehicleProfile.__table__.columns.keys()) - {"id"},
+                "vehicle_logs_v2": set(VehicleLog.__table__.columns.keys()) - {"id"},
+                "vehicle_maintenance_rules_v2": set(VehicleMaintenanceRule.__table__.columns.keys()) - {"id"},
+            }
+            for table_name, mapped_columns in expected.items():
+                actual = {column["name"] for column in inspector.get_columns(table_name)}
+                self.assertTrue(
+                    mapped_columns.issubset(actual),
+                    f"{table_name} is missing mapped columns: {sorted(mapped_columns - actual)}",
+                )
 
             with engine.begin() as connection:
-                connection.execute(
-                    text('INSERT INTO "vehicle_profiles_v2" (id, name) VALUES (1, :name)'),
-                    {"name": "Test vehicle"},
-                )
-                row = connection.execute(
-                    text(
-                        'SELECT tank_volume, avg_consumption, is_shared, work_days_per_month, commute_one_way_km, weekend_km_per_month, '
-                        'oil_warn_km, parts_note, osago_expires_on, avg_consumption '
-                        'FROM "vehicle_profiles_v2" WHERE id = 1'
-                    )
-                ).mappings().one()
+                row = connection.execute(text(
+                    'SELECT tank_volume, avg_consumption, is_shared, work_days_per_month, '
+                    'commute_one_way_km, weekend_km_per_month, oil_warn_km, parts_note, '
+                    'osago_expires_on, updated_at FROM "vehicle_profiles_v2" WHERE id = 1'
+                )).mappings().one()
             self.assertEqual(row["tank_volume"], 55.0)
-            self.assertEqual(row["avg_consumption"], 0.0)
+            self.assertEqual(row["avg_consumption"], 9.5)
             self.assertEqual(row["is_shared"], 0)
             self.assertEqual(row["work_days_per_month"], 15)
             self.assertEqual(row["commute_one_way_km"], 0.0)
@@ -60,10 +60,40 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
             self.assertEqual(row["oil_warn_km"], 1000)
             self.assertEqual(row["parts_note"], "")
             self.assertIsNone(row["osago_expires_on"])
+            self.assertIsNotNone(row["updated_at"])
+
+            # ORM SELECTs must work against the migrated legacy schema, not just
+            # raw SQL column checks.
+            with Session(engine) as db:
+                car = db.get(VehicleProfile, 1)
+                self.assertEqual(car.name, "Legacy car")
+                self.assertEqual(car.avg_consumption, 9.5)
         finally:
             engine.dispose()
 
-    def test_build_engine_applies_vehicle_schema_to_an_existing_database(self):
+    def test_migration_repairs_zero_consumption_from_previous_bad_default(self):
+        engine = create_engine("sqlite://")
+        try:
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    'CREATE TABLE "vehicle_profiles_v2" ('
+                    'id INTEGER PRIMARY KEY, name VARCHAR(120) NOT NULL, '
+                    'tank_volume FLOAT NOT NULL DEFAULT 55.0, '
+                    'avg_consumption FLOAT NOT NULL DEFAULT 0.0)'
+                )
+                connection.exec_driver_sql(
+                    'INSERT INTO "vehicle_profiles_v2" (id, name) VALUES (1, \'Old default\')'
+                )
+            ensure_vehicle_schema(engine)
+            with engine.connect() as connection:
+                value = connection.execute(text(
+                    'SELECT avg_consumption FROM "vehicle_profiles_v2" WHERE id = 1'
+                )).scalar_one()
+            self.assertEqual(value, 9.5)
+        finally:
+            engine.dispose()
+
+    def test_build_engine_applies_vehicle_schema_to_existing_database(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             database_path = Path(temp_dir) / "old-vehicle-schema.db"
             old_engine = create_engine(f"sqlite:///{database_path}")
@@ -75,22 +105,30 @@ class V2VehicleSchemaMigrationTests(unittest.TestCase):
                     connection.exec_driver_sql(
                         'CREATE TABLE "vehicle_logs_v2" (id INTEGER PRIMARY KEY)'
                     )
+                    connection.exec_driver_sql(
+                        'CREATE TABLE "vehicle_maintenance_rules_v2" (id INTEGER PRIMARY KEY)'
+                    )
             finally:
                 old_engine.dispose()
 
             migrated_engine = build_engine(f"sqlite:///{database_path}")
             try:
-                profile_columns = {
-                    column["name"] for column in inspect(migrated_engine).get_columns("vehicle_profiles_v2")
-                }
-                log_columns = {
-                    column["name"] for column in inspect(migrated_engine).get_columns("vehicle_logs_v2")
-                }
-                self.assertIn("tank_volume", profile_columns)
-                self.assertIn("avg_consumption", profile_columns)
-                self.assertIn("osago_expires_on", profile_columns)
-                self.assertIn("fund_source", log_columns)
-                self.assertIn("liters", log_columns)
+                inspector = inspect(migrated_engine)
+                self.assertTrue(
+                    (set(VehicleProfile.__table__.columns.keys()) - {"id"}).issubset(
+                        {column["name"] for column in inspector.get_columns("vehicle_profiles_v2")}
+                    )
+                )
+                self.assertTrue(
+                    (set(VehicleLog.__table__.columns.keys()) - {"id"}).issubset(
+                        {column["name"] for column in inspector.get_columns("vehicle_logs_v2")}
+                    )
+                )
+                self.assertTrue(
+                    (set(VehicleMaintenanceRule.__table__.columns.keys()) - {"id"}).issubset(
+                        {column["name"] for column in inspector.get_columns("vehicle_maintenance_rules_v2")}
+                    )
+                )
             finally:
                 migrated_engine.dispose()
 
