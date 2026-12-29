@@ -1808,3 +1808,16 @@ html[data-fc-family-workspace] body { overflow: hidden; }
 .fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-trip-stops{margin:5px 0;padding:7px;font-size:11px}
 .fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-trip-stops ol{gap:3px;margin:4px 0 0}
 @media(max-width:420px){.fc-family-workspace[data-family-workspace="vehicle"]{padding-left:9px;padding-right:9px}.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-fund-actions .fc-small-button{font-size:9px}.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-tabs button{font-size:9px}}
+
+/* Journal blank states and maintenance empty line are intentionally low-height. */
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-maintenance{margin:6px 0;padding:7px;border:0;background:transparent}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-maintenance .fc-vehicle-section-head{margin-bottom:3px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-maintenance-empty{margin:3px 0;padding:4px 0;border:0;background:transparent;font-size:11px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-list .fc-list-empty{margin:6px 0;padding:8px 0;border:0;background:transparent;font-size:12px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-cost-summary[hidden],
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-count[hidden]{display:none!important}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-filters-details[hidden]{display:none!important}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-details>summary.fc-primary-button{min-height:32px;padding:6px 10px;font-size:11px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-details{margin:3px 0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-journal-actions #vehicle-filters-details{margin:3px 0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-journal-actions #vehicle-filters-details>summary{min-height:32px;padding:6px 9px;font-size:11px}
