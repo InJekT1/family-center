@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
   <meta name="theme-color" content="#10141c">
   <title>Сегодня · Family Center</title>
-  <link rel="stylesheet" href="/assets/v2/family-center.css">
-  <link rel="stylesheet" href="/assets/v2/premium.css">
+  <link rel="stylesheet" href="/assets/v2/family-center.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/assets/v2/premium.css?v={{ asset_version }}">
 </head>
 <body>
   <main class="fc-app">
@@ -1098,21 +1098,21 @@
     <button class="fc-nav-item" type="button" data-section-target="finance"><span aria-hidden="true">₽</span><span>Финансы</span></button>
     <button class="fc-nav-item" type="button" data-section-target="development"><span aria-hidden="true">✧</span><span>Сервисы</span></button>
   </nav>
-  <script src="/assets/v2/settings.js" defer></script>
-  <script src="/assets/v2/extended.js" defer></script>
-  <script src="/assets/v2/calendar.js" defer></script>
-  <script src="/assets/v2/finance.js" defer></script>
-  <script src="/assets/v2/priorities.js" defer></script>
-  <script src="/assets/v2/birthdays.js" defer></script>
-  <script src="/assets/v2/health.js" defer></script>
-  <script src="/assets/v2/home.js" defer></script>
+  <script src="/assets/v2/settings.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/extended.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/calendar.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/finance.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/priorities.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/birthdays.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/health.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/home.js?v={{ asset_version }}" defer></script>
   <!-- English is loaded on demand; keep dependency order in english_loader.js:
        english_a1_full.js, english_grammar_a1.js, imported/english_vocabulary_registry.js,
        english_content_a2.js, english_content_b1.js, english_content_b2.js, english_content_c1.js, english_content_c2.js,
        english_practice.js, english_practice_levels.js, english.js, english_assessment.js, english_study_plan.js, english_sync.js
   -->
-  <script src="/assets/v2/english_loader.js" defer></script>
-  <script src="/assets/v2/today.js" defer></script>
-  <script src="/assets/v2/dashboard_customizer.js" defer></script>
+  <script src="/assets/v2/english_loader.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/today.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/dashboard_customizer.js?v={{ asset_version }}" defer></script>
 </body>
 </html>
