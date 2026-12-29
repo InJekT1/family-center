@@ -229,6 +229,45 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=404, detail="Целевой фонд не найден")
         return result
 
+    @router.post("/accounts/{account_id}/spend")
+    def spend_fund_and_record_expense(
+        request: Request, account_id: int, payload: FinanceAccountAdjust,
+        _csrf=Depends(require_csrf), user: User = Depends(current_user),
+        db: Session = Depends(session_dependency),
+    ):
+        if payload.action != "subtract":
+            raise HTTPException(status_code=422, detail="Для покупки доступно только списание")
+        account = next((item for item in service.list_accounts(db, user)
+                        if item.id == account_id and item.name in {"Продукты", "Дом и быт"}), None)
+        if account is None:
+            raise HTTPException(status_code=404, detail="Фонд покупок не найден")
+        balance = service.spend_shopping_fund(
+            db, user, account.id, payload.amount, payload.comment
+        )
+        if balance is None:
+            db.rollback()
+            raise HTTPException(status_code=409, detail="Недостаточно средств в фонде «" + account.name + "»")
+        try:
+            transaction = service.create_transaction(
+                db, user,
+                FinanceTransactionCreate(
+                    entry_type="expense", category=account.name,
+                    amount=payload.amount, comment=payload.comment,
+                    is_shared=account.is_shared,
+                ),
+                request.app.state.settings.timezone_name,
+                commit=False,
+            )
+            db.commit()
+        except ValueError as exc:
+            db.rollback()
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {
+            "account_id": account.id, "account_name": account.name,
+            "balance": round(float(balance), 2),
+            "transaction": serialize_transaction(transaction),
+        }
+
     @router.post("/accounts/transfer")
     def post_account_transfer(payload: FinanceAccountTransferCreate, _csrf=Depends(require_csrf),
                               user: User = Depends(current_user), db: Session = Depends(session_dependency)):
