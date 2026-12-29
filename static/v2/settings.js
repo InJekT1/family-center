@@ -304,6 +304,11 @@
     const values = new FormData(form);
     const payload = { username: String(values.get("username") || "").trim() };
     workspacePermissionFields.forEach(([field]) => { payload[field] = values.get(field) === "on"; });
+    if (!workspacePermissionFields.some(([field]) => payload[field])) {
+      document.getElementById("dashboard-note").textContent =
+        "Выберите хотя бы один раздел. Чтобы полностью закрыть доступ, используйте кнопку «Отозвать доступ».";
+      return;
+    }
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
