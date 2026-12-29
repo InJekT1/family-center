@@ -60,7 +60,7 @@
   }
   function renderVehicle(data) {
     const summary=$("vehicle-summary"),logs=$("vehicle-log-list"),form=$("vehicle-form");
-    const slot=$("vehicle-form-slot"),workspace=$("vehicle-workspace"),card=$("vehicle-card"),editDialog=$("vehicle-edit-dialog"),editHost=$("vehicle-edit-form-host"),editTitle=$("vehicle-edit-title");
+    const slot=$("vehicle-form-slot"),workspace=$("vehicle-workspace"),card=$("vehicle-card"),editDialog=$("vehicle-edit-details"),editHost=$("vehicle-edit-form-host"),editTitle=$("vehicle-edit-title");
     if(editDialog&&editHost&&form.parentElement!==editHost){editHost.append(form);slot.hidden=true;}
     if(!summary||!logs||!form||!slot||!workspace||!card)return;
     const vehicles=data.vehicles||[],v=data.vehicle;
@@ -475,7 +475,7 @@
         const serviceLabel=lastService?"Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км":"Последнее ТО: нет записей";
         const costPer=result.cost_per_100km==null?"стоимость на 100 км: недостаточно данных":"стоимость на 100 км: "+money(result.cost_per_100km)+" ("+Number(result.mileage_delta_km||0).toLocaleString("ru-RU")+" км)";
         const costPerKm=result.cost_per_km==null?"стоимость 1 км: недостаточно данных":"стоимость 1 км: "+money(result.cost_per_km)+"/км";
-        costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));
+        costSummary.title="Учтено в бюджете: "+money(result.budgeted_amount)+" · Записей: "+Number(result.total_count||0);costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));
       }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
   }
 
