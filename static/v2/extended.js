@@ -226,8 +226,13 @@
     monthlyIds.forEach(id=>{const el=$(id);if(el&&!el.dataset.bound){el.addEventListener("input",calculateMonth);el.dataset.bound="true";}});
     calculateMonth();
     const saveMonth=$("vehicle-month-save-topup");
+    if(saveMonth){
+      saveMonth.hidden=!activeVehicleId;
+      saveMonth.disabled=!activeVehicleId;
+    }
     if(saveMonth&&!saveMonth.dataset.bound){
       saveMonth.addEventListener("click",async()=>{
+        if(!activeVehicleId){note("Сначала добавьте автомобиль, чтобы сохранить параметры и пополнить фонд.");return;}
         const calc=calculateMonth();
         if(!Number.isFinite(calc.total)||calc.total<=0){note("Заполните параметры месячного пробега и расхода.");return;}
         const button=saveMonth;button.disabled=true;
