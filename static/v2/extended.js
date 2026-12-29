@@ -105,6 +105,22 @@
         box.append(name,balance,topup,editor);fundWrap.append(box);
       });
       if(rollover){rollover.hidden=!fuel||Number(fuel.balance)<=0;rollover.disabled=false;}
+      const now=new Date(),day=now.getDate(),lastDay=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+      const monthKey=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+      const showRolloverBanner=Boolean(fuel&&Number(fuel.balance)>0&&(day>=lastDay-1||day===1));
+      const dismissed=localStorage.getItem("fc-vehicle-rollover-dismissed-"+monthKey)==="1";
+      if(showRolloverBanner&&!dismissed){
+        const banner=document.createElement("aside");banner.className="fc-vehicle-rollover-banner";
+        const copy=document.createElement("div");copy.className="fc-vehicle-rollover-copy";
+        const heading=document.createElement("strong");heading.textContent="Остаток бензина за период";
+        const description=document.createElement("span");description.textContent="Перенести "+money(fuel.balance)+" в фонд «ТО и ремонт»?";
+        copy.append(heading,description);
+        const move=document.createElement("button");move.type="button";move.className="fc-small-button";move.textContent="Перенести";
+        move.addEventListener("click",async()=>{move.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/funds/rollover-fuel",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});await loadAll();note("Остаток бензина перенесён в «ТО и ремонт».");}catch(error){note(error.message);move.disabled=false;}});
+        const dismiss=document.createElement("button");dismiss.type="button";dismiss.className="fc-vehicle-rollover-dismiss";dismiss.setAttribute("aria-label","Скрыть предложение");dismiss.textContent="×";
+        dismiss.addEventListener("click",()=>{localStorage.setItem("fc-vehicle-rollover-dismissed-"+monthKey,"1");banner.remove();});
+        banner.append(copy,move,dismiss);fundWrap.append(banner);
+      }
       if(!items.length)empty(fundWrap,"Автомобильные фонды пока недоступны.");
     };
     if(fundWrap&&!fundWrap.dataset.initialized){
