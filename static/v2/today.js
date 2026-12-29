@@ -116,7 +116,7 @@
     const back=document.createElement("button");back.type="button";back.textContent="← Семья и быт";back.addEventListener("click",()=>{ws.hidden=true;ws.style.setProperty("display","none","important");hub.hidden=false;hub.style.removeProperty("display");document.documentElement.removeAttribute("data-fc-family-workspace");});
     const heading=document.createElement("strong");heading.textContent=spec.title;head.append(back,heading);ws.append(head);
     spec.ids.forEach(id=>{const card=cards[id];if(card){card.dataset.section="family";ws.append(card);}});
-    workspaces[spec.key]=ws;tile.addEventListener("click",()=>{const preview=tile.querySelector("small");const getRows=(id)=>[...(document.getElementById(id)?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).slice(0,3).map(n=>(n.innerText||n.textContent||"").trim()).filter(Boolean);if(spec.key==="calendar"){const rows=[...getRows("calendar-list"),...getRows("birthdays-list")].slice(0,3);preview.textContent=rows.length?rows.join(" · "):"Ближайшие события и даты";}else if(spec.key==="vehicle"){const text=(document.getElementById("vehicle-summary")?.innerText||"").trim();preview.textContent=text?text.slice(0,170):"Автомобиль пока не добавлен";}else if(spec.key==="home"){const count=[...(document.getElementById("home-list")?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).length;preview.textContent=count?("Вещей в каталоге: "+count):"Каталог пока пуст";}else if(spec.key==="medication"){const count=[...(document.getElementById("medication-course-list")?.children||[])].filter(n=>!n.classList.contains("fc-list-empty")).length;preview.textContent=count?("Курсов в списке: "+count):"Активных курсов пока нет";}else if(spec.key==="tasks"){const count=Number(document.getElementById("task-open-count")?.textContent||0);preview.textContent=count?"Открытых задач: "+count:"Нет открытых задач";}hub.hidden=true;Object.values(workspaces).forEach(w=>{w.hidden=true;w.style.setProperty("display","none","important");});spec.ids.forEach(id=>{const panel=cards[id];if(panel){panel.hidden=false;panel.style.removeProperty("display");}});if(spec.key==="calendar"){const firstTab=ws.querySelector('[data-family-calendar-tab="calendar"]');if(firstTab)firstTab.click();}ws.hidden=false;ws.removeAttribute("hidden");ws.style.setProperty("display","block","important");document.documentElement.dataset.fcFamilyWorkspace=spec.key;window.scrollTo({top:0,behavior:"instant"});});
+    workspaces[spec.key]=ws;tile.addEventListener("click",()=>{if(latestDashboardSnapshot)updateFamilyHubSummaries(latestDashboardSnapshot);hub.hidden=true;Object.values(workspaces).forEach(w=>{w.hidden=true;w.style.setProperty("display","none","important");});spec.ids.forEach(id=>{const panel=cards[id];if(panel){panel.hidden=false;panel.style.removeProperty("display");}});if(spec.key==="calendar"){const firstTab=ws.querySelector('[data-family-calendar-tab="calendar"]');if(firstTab)firstTab.click();}ws.hidden=false;ws.removeAttribute("hidden");ws.style.setProperty("display","block","important");document.documentElement.dataset.fcFamilyWorkspace=spec.key;window.scrollTo({top:0,behavior:"instant"});});
     hub.append(tile);document.body.append(ws);
   });
   // Cards were moved into their workspace above. Do not remove them again:
@@ -342,15 +342,20 @@
       setTodayFormError("today-fuel-error");
       const form=document.getElementById("today-fuel-form");form?.reset();
       try{
-        const result=await apiRequest("/api/v2/vehicles");
-        todayVehicles=result.items||[];
+        const cachedVehicles=latestDashboardSnapshot?.vehicles?.items||latestDashboardSnapshot?.vehicle?.items||[];
+        if(Array.isArray(cachedVehicles)&&cachedVehicles.length){
+          todayVehicles=cachedVehicles;
+        }else{
+          const result=await apiRequest("/api/v2/vehicles");
+          todayVehicles=result.items||[];
+        }
         const vehicle=todayVehicles[0];
-        if(!vehicle)throw new Error("Сначала добавьте автомобиль в разделе «Семья и быт → Автомобиль».");
+        if(!vehicle)throw new Error("Автомобиль ещё не создан. Откройте «Семья и быт → Автомобиль» и сохраните автомобиль.");
         document.getElementById("today-fuel-price").value=vehicle.fuel_price||"";
         document.getElementById("today-fuel-mileage").value=vehicle.current_mileage??0;
         form.dataset.vehicleId=String(vehicle.id);
         showTodayDialog("today-fuel-dialog");
-      }catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
+      }catch(error){setTodayFormError("today-fuel-error",error.message);const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
     }else if(action==="products"||action==="home"){
       const fund=todayFundAccount(action==="products"?"Продукты":"Дом и быт");
       if(!fund){const note=document.getElementById("dashboard-note");if(note)note.textContent="Не удалось загрузить нужный фонд. Обновите данные и попробуйте ещё раз.";return;}
