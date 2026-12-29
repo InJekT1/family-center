@@ -125,7 +125,7 @@
   const cal=workspaces.calendar,birth=cards["birthdays-card"],calendar=cards["calendar-card"];
   if(cal&&birth&&calendar){
     const tabs=document.createElement("nav");tabs.className="fc-family-inner-tabs";
-    [["calendar","События"],["birthdays","Дни рождения"]].forEach(([key,label])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.familyCalendarTab=key;b.addEventListener("click",()=>{calendar.hidden=key!=="calendar";birth.hidden=key!=="birthdays";tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));});tabs.append(b);});
+    [["calendar","События"],["birthdays","Дни рождения"]].forEach(([key,label])=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",String(key==="calendar"));b.textContent=label;b.dataset.familyCalendarTab=key;b.addEventListener("click",()=>{calendar.hidden=key!=="calendar";birth.hidden=key!=="birthdays";tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));});tabs.append(b);});
     cal.querySelector(".fc-family-workspace-head").after(tabs);calendar.hidden=false;birth.hidden=true;
     const tools=document.getElementById("calendar-task-tools");if(tools){const d=document.createElement("details");d.className="fc-family-filters";const summary=document.createElement("summary");summary.textContent="Фильтры";d.append(summary,tools);calendar.querySelector(".fc-calendar-head")?.after(d);}
     const date=document.getElementById("calendar-task-reschedule-date");if(date){date.hidden=true;const count=document.getElementById("calendar-task-selected-count");const update=()=>{date.hidden=!(count&&Number((count.textContent.match(/\\d+/)||[])[0])>0);};new MutationObserver(update).observe(count||date,{childList:true,subtree:true,characterData:true});}
@@ -197,6 +197,8 @@
   };
   const setSection = (section) => {
     if (!sectionTargets.has(section)) return;
+    document.querySelectorAll(".fc-family-workspace").forEach(ws => ws.hidden = true);
+    document.documentElement.removeAttribute("data-fc-family-workspace");
     const targetButton = document.querySelector('[data-section-target="' + section + '"]');
     if (section !== "today" && targetButton?.hidden) section = "today";
     activeSection = section;
