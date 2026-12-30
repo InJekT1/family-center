@@ -50,6 +50,14 @@ jobs:
       - name: Compile V2 Python modules
         run: python -m compileall -q app/v2 migrations
 
+      - name: Import V2 independently and verify deployment routes
+        env:
+          FC_ENV: test
+          FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
+          FC_DATABASE_URL: sqlite:///:memory:
+          FC_TIMEZONE: Europe/Moscow
+        run: python scripts/check_v2_smoke.py
+
       - name: Run Today, vehicle UI and schema regressions
         env:
           FC_ENV: test
