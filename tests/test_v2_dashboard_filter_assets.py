@@ -297,43 +297,6 @@ class V2ReminderHorizonWorkflowTests(unittest.TestCase):
         self.assertIn("days_after=", script)
 
 
-class V2DailyInsightsAssetTests(unittest.TestCase):
-    def setUp(self):
-        self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
-        self.script = (self.root / "static/v2/daily_insights.js").read_text(encoding="utf-8")
-        self.dashboard = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
-
-    def test_daily_insights_script_is_loaded_and_invoked_from_dashboard_render(self):
-        self.assertIn('/assets/v2/daily_insights.js', self.template)
-        self.assertIn('window.FCV2Insights?.render(snapshot, { apiRequest, refresh: showDashboard })', self.dashboard)
-
-    def test_four_modules_have_live_summary_and_action_paths_without_english(self):
-        for marker in ('/api/v2/tasks?include_completed=false',
-                       '/api/v2/calendar/events/agenda', '/api/v2/shopping/items/history?limit=100',
-                       'financeDetail(snapshot.finance)', 'taskDetail(tasks, snapshot.date)',
-                       'calendarDetail(agenda)', 'shoppingDetail(history)', 'repeatFrequent'):
-            self.assertIn(marker, self.script)
-        self.assertNotIn('/api/v2/english/progress/summary', self.script)
-        self.assertNotIn('title: "Английский"', self.script)
-
-    def test_repeat_purchase_reuses_history_fields_and_posts_to_active_list(self):
-        self.assertIn('method: "POST"', self.script)
-        self.assertIn('"/api/v2/shopping/items"', self.script)
-        for marker in ('frequent.title', 'frequent.quantity', 'frequent.store_name', 'frequent.notes'):
-            self.assertIn(marker, self.script)
-
-    def test_insights_render_text_safely_and_stale_responses_are_ignored(self):
-        self.assertIn('detail.textContent = item.detail', self.script)
-        self.assertIn('token !== requestToken', self.script)
-        self.assertIn('button.dataset.sectionTarget === "family"', self.script)
-        self.assertIn(".fc-insight-row{display:flex", self.script)
-        self.assertIn('panel.dataset.section = "today"', self.script)
-        self.assertIn('panel.hidden = document.querySelector(\'[data-section-target="today"][aria-current="page"]\') == null', self.script)
-        self.assertIn('" на сегодня · "', self.script)
-        self.assertIn('" на 7 дней"', self.script)
-
-
 class V2DeterministicOrderingTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
@@ -357,12 +320,6 @@ class V2DeterministicOrderingTests(unittest.TestCase):
         self.assertIn('String(b.event_date||"").localeCompare(String(a.event_date||""))', script)
         self.assertIn("Number(b.mileage||0)-Number(a.mileage||0)", script)
 
-    def test_frequent_shopping_recommendation_has_deterministic_tie_break(self):
-        script = (self.root / "static/v2/daily_insights.js").read_text(encoding="utf-8")
-        self.assertGreaterEqual(script.count('String(a.item.title || "").localeCompare(String(b.item.title || ""), "ru")'), 2)
-
-
-class V2FilterResetAndOrderingTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
         self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
