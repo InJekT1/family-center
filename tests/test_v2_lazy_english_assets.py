@@ -30,7 +30,10 @@ class LazyEnglishAssetsTests(unittest.TestCase):
         positions = [self.loader.index(name) for name in expected]
         self.assertEqual(positions, sorted(positions))
         self.assertIn("const loaded = new Set()", self.loader)
-        self.assertIn("if (!loaded.has(src)) await loadScript(src)", self.loader)
+        self.assertIn("sources.filter((src) => !loaded.has(src)).map(loadScript)", self.loader)
+        self.assertIn("deferredSources.filter((src) => !loaded.has(src)).map(loadScript)", self.loader)
+        self.assertIn("if (ready) return Promise.resolve();", self.loader)
+        self.assertIn("if (loading) return loading;", self.loader)
         self.assertIn("script.async = false", self.loader)
 
     def test_loader_has_retry_and_accessible_failure_feedback(self):
@@ -56,7 +59,7 @@ class LazyEnglishAssetsTests(unittest.TestCase):
     def test_browser_smoke_matches_the_intentional_essential_layout(self):
         self.assertIn('page.locator("#english-card").wait_for(state="hidden")', self.e2e)
         self.assertIn('page.locator("#today-priority-list").wait_for(state="attached")', self.e2e)
-        self.assertIn('not url.endswith("/english_loader.js")', self.e2e)
+        self.assertIn('page.locator(\'script[data-fc-english-module="true"]\').count() == 0', self.e2e)
 
 
 if __name__ == "__main__":
