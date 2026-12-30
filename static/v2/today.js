@@ -142,9 +142,9 @@
 // Family & household: compact launcher tiles with dedicated full-screen workspaces.
 (function initFamilyWorkspaces(){
   const grid=document.querySelector(".fc-grid"); if(!grid)return;
-  const sourceIds=["calendar-card","birthdays-card","vehicle-card","storage-card","medication-card","tasks-card"];
+  const sourceIds=["calendar-card","birthdays-card","vehicle-card","storage-card","medication-card"];
   const cards=Object.fromEntries(sourceIds.map(id=>[id,document.getElementById(id)]));
-  if(!cards["calendar-card"]||!cards["vehicle-card"]||!cards["storage-card"]||!cards["medication-card"]||!cards["tasks-card"])return;
+  if(!cards["calendar-card"]||!cards["vehicle-card"]||!cards["storage-card"]||!cards["medication-card"])return;
   const section=grid.querySelector('[data-section="family"]')?.parentElement;
   const hub=document.createElement("section");hub.className="fc-family-hub-grid";hub.dataset.section="family";hub.setAttribute("aria-label","Семья и быт");
   const specs=[
@@ -152,7 +152,7 @@
     {key:"vehicle",title:"Автомобиль",icon:"⌁",summary:"Пробег, масло и фонды",ids:["vehicle-card"]},
     {key:"home",title:"Дом и вещи",icon:"⌂",summary:"Каталог, гарантии и обслуживание",ids:["storage-card"]},
     {key:"medication",title:"Курсы лекарств",icon:"＋",summary:"Активные курсы на сегодня",ids:["medication-card"]},
-    {key:"tasks",title:"Задачи",icon:"✓",summary:"Текущие и предстоящие дела",ids:["tasks-card"]}
+
   ];
   const workspaces={};
   specs.forEach(spec=>{
@@ -500,17 +500,83 @@
       catch(error){setTodayFormError("today-"+kind+"-error",error.message);}finally{button.disabled=false;}
     });
   }
+  const quickTodoInput=document.getElementById("today-quick-text");
+  const quickTodoListMode=document.getElementById("today-todo-list-mode");
+  const quickTodoVoiceButton=document.getElementById("today-todo-voice");
+  const quickTodoVoiceStop=document.getElementById("today-todo-voice-stop");
+  const quickTodoVoicePanel=document.getElementById("today-todo-voice-panel");
+  const quickTodoVoiceStatus=document.getElementById("today-todo-voice-status");
+  let quickTodoRecognition=null,quickTodoListEnabled=false,quickTodoVoiceText="";
+  quickTodoListMode?.addEventListener("click",()=>{
+    quickTodoListEnabled=!quickTodoListEnabled;
+    quickTodoListMode.setAttribute("aria-pressed",String(quickTodoListEnabled));
+    quickTodoInput?.classList.toggle("is-list-mode",quickTodoListEnabled);
+    if(quickTodoInput){quickTodoInput.rows=quickTodoListEnabled?4:1;quickTodoInput.placeholder=quickTodoListEnabled?"Каждое дело с новой строки или через запятую…":"Дело или покупка…";}
+  });
+  const stopTodoRecognition=()=>{
+    if(!quickTodoRecognition)return;
+    const recognition=quickTodoRecognition;quickTodoRecognition=null;
+    try{recognition.stop();}catch(_){}
+    if(quickTodoVoicePanel)quickTodoVoicePanel.hidden=true;
+    if(quickTodoVoiceButton)quickTodoVoiceButton.hidden=false;
+    if(quickTodoVoiceStop)quickTodoVoiceStop.hidden=true;
+  };
+  quickTodoVoiceButton?.addEventListener("click",()=>{
+    const SpeechAPI=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SpeechAPI){if(quickTodoVoiceStatus)quickTodoVoiceStatus.textContent="Голосовой ввод не поддерживается. Введите дела текстом.";return;}
+    const recognition=new SpeechAPI();quickTodoRecognition=recognition;quickTodoVoiceText="";
+    recognition.lang="ru-RU";recognition.interimResults=true;recognition.continuous=true;recognition.maxAlternatives=1;
+    recognition.onresult=event=>{
+      let interim="";
+      for(let index=event.resultIndex;index<event.results.length;index++){
+        const result=event.results[index],transcript=result[0]?.transcript||"";
+        if(result.isFinal)quickTodoVoiceText+=" "+transcript;else interim+=" "+transcript;
+      }
+      const text=(quickTodoVoiceText+" "+interim).trim();
+      if(quickTodoInput&&text)quickTodoInput.value=text;
+      if(quickTodoVoiceStatus)quickTodoVoiceStatus.textContent=text||"Слушаю вас…";
+    };
+    recognition.onerror=event=>{
+      if(quickTodoVoiceStatus)quickTodoVoiceStatus.textContent=event.error==="not-allowed"?"Микрофон запрещён. Проверьте доступы устройства в настройках.":"Ошибка распознавания: "+event.error;
+    };
+    recognition.onend=()=>{
+      if(quickTodoRecognition===recognition)quickTodoRecognition=null;
+      if(quickTodoVoicePanel)quickTodoVoicePanel.hidden=true;
+      if(quickTodoVoiceButton)quickTodoVoiceButton.hidden=false;
+      if(quickTodoVoiceStop)quickTodoVoiceStop.hidden=true;
+      if(quickTodoInput&&quickTodoVoiceText.trim())quickTodoInput.value=quickTodoVoiceText.trim();
+    };
+    if(quickTodoVoicePanel)quickTodoVoicePanel.hidden=false;
+    if(quickTodoVoiceButton)quickTodoVoiceButton.hidden=true;
+    if(quickTodoVoiceStop)quickTodoVoiceStop.hidden=false;
+    if(quickTodoVoiceStatus)quickTodoVoiceStatus.textContent="Слушаю вас…";
+    try{recognition.start();}catch(error){quickTodoRecognition=null;if(quickTodoVoicePanel)quickTodoVoicePanel.hidden=true;if(quickTodoVoiceButton)quickTodoVoiceButton.hidden=false;if(quickTodoVoiceStatus)quickTodoVoiceStatus.textContent="Не удалось запустить микрофон: "+error.message;}
+  });
+  quickTodoVoiceStop?.addEventListener("click",stopTodoRecognition);
+  const parseQuickTodos=value=>(window.FCV2Todos?.parseTodoUtterance(String(value||""),{listMode:quickTodoListEnabled})||[])
+    .map(item=>({title:item.title,due_at:item.time?todayLocalDate()+"T"+item.time+":00":null})).filter(item=>item.title);
   document.getElementById("today-quick-task")?.addEventListener("click",async()=>{
-    const input=document.getElementById("today-quick-text"),title=input?.value.trim();if(!title){input?.focus();return;}
-    const button=document.getElementById("today-quick-task");button.disabled=true;
-    try{await apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,due_at:todayLocalDate()+"T23:59:00",repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});input.value="";await showDashboard();}
-    catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}finally{button.disabled=false;}
+    const input=quickTodoInput,raw=input?.value.trim();if(!raw){input?.focus();return;}
+    const todos=parseQuickTodos(raw);
+    if(!todos.length){if(quickTodoVoiceStatus)quickTodoVoiceStatus.textContent="Не удалось распознать дела. Разделите их запятыми или строками.";return;}
+    const button=document.getElementById("today-quick-task");button.disabled=true;let added=0;
+    try{
+      for(const item of todos){await apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...item,repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});added++;}
+      input.value="";await showDashboard();
+      const note=document.getElementById("dashboard-note");if(note&&todos.length>1)note.textContent="Добавлено дел: "+added+".";
+    }catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
+    finally{button.disabled=false;}
   });
   document.getElementById("today-quick-shopping")?.addEventListener("click",async()=>{
-    const input=document.getElementById("today-quick-text"),title=input?.value.trim();if(!title){input?.focus();return;}
-    const button=document.getElementById("today-quick-shopping");button.disabled=true;
-    try{await apiRequest("/api/v2/shopping/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,quantity:"",store_name:"",notes:"",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});input.value="";await showDashboard();}
-    catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}finally{button.disabled=false;}
+    const input=quickTodoInput,raw=input?.value.trim();if(!raw){input?.focus();return;}
+    const products=(quickTodoListEnabled||/[,;\n]/.test(raw)?raw.split(/[,;\n]+/):[raw]).map(value=>value.trim()).filter(Boolean);
+    const button=document.getElementById("today-quick-shopping");button.disabled=true;let added=0;
+    try{
+      for(const title of products){await apiRequest("/api/v2/shopping/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,quantity:"",store_name:"",notes:"",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});added++;}
+      input.value="";await showDashboard();
+      const note=document.getElementById("dashboard-note");if(note&&products.length>1)note.textContent="Добавлено покупок: "+added+".";
+    }catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+products.length+". "+error.message;}
+    finally{button.disabled=false;}
   });
 
   let latestDashboardSnapshot = null;
@@ -546,7 +612,7 @@
       .sort((a,b) => Number(a.days_until)-Number(b.days_until));
     const upcomingTotal = eventCount + upcomingTasks;
     if (upcomingTotal) {
-      setSummary("calendar", "На 7 дней: " + number(eventCount) + " событий · " + number(upcomingTasks) + " задач");
+      setSummary("calendar", "На 7 дней: " + number(eventCount) + " событий · " + number(upcomingTasks) + " дел");
     } else if (birthdayItems.length) {
       const birthday = birthdayItems[0];
       setSummary("calendar", "День рождения: " + (birthday.person_name || "скоро") +
@@ -675,7 +741,7 @@
       if (!items.length) {
         const empty = document.createElement("p");
         empty.className = "fc-list-empty";
-        empty.textContent = "Для выбранного исполнителя открытых задач нет.";
+        empty.textContent = "Для выбранного исполнителя открытых дел нет.";
         tasksList.append(empty);
       }
       const ordered = [...items].sort((a, b) => {
@@ -695,7 +761,7 @@
         taskToggle.textContent = showAllDashboardTasks ? "Свернуть список" : "Показать все (" + ordered.length + ")";
         taskToggle.setAttribute("aria-expanded", String(showAllDashboardTasks));
       }
-      if (taskCount) taskCount.textContent = ordered.length ? "Совпадений: " + ordered.length + " · показано " + visibleTasks.length : "Задачи не найдены";
+      if (taskCount) taskCount.textContent = ordered.length ? "Совпадений: " + ordered.length + " · показано " + visibleTasks.length : "Дела не найдены";
       visibleTasks.forEach((task) => {
         const row = document.createElement("label");
         row.className = "fc-data-row";
@@ -745,6 +811,74 @@
         tasksList.append(row);
       });
     };
+    const renderTodayTodos=()=>{
+      const list=document.getElementById("today-todos-list");
+      const completedList=document.getElementById("today-todos-completed-list");
+      const completedWrap=document.getElementById("today-todos-completed");
+      if(!list||!completedList||!completedWrap)return;
+      const todayKey=snapshot.date||todayLocalDate();
+      const all=snapshot.tasks?.items||[];
+      const relevant=all.filter(task=>{
+        if(!task.due_at)return true;
+        const due=new Date(task.due_at);if(!Number.isFinite(due.getTime()))return false;
+        const key=due.getFullYear()+"-"+String(due.getMonth()+1).padStart(2,"0")+"-"+String(due.getDate()).padStart(2,"0");
+        return key<=todayKey;
+      });
+      const active=relevant.filter(task=>!task.is_completed).sort((a,b)=>{
+        const da=a.due_at?new Date(a.due_at):null,db=b.due_at?new Date(b.due_at):null;
+        const ta=da&&Number.isFinite(da.getTime())?da.getHours()*60+da.getMinutes():Infinity;
+        const tb=db&&Number.isFinite(db.getTime())?db.getHours()*60+db.getMinutes():Infinity;
+        return ta-tb||String(a.title||"").localeCompare(String(b.title||""),"ru");
+      });
+      const done=relevant.filter(task=>task.is_completed).sort((a,b)=>Number(b.id||0)-Number(a.id||0));
+      const timingButton=document.getElementById("today-todos-timing");
+      const timing=timingButton?.getAttribute("aria-pressed")==="true";
+      const makeRow=(task,isDone)=>{
+        const row=document.createElement("div");row.className="fc-todo-row"+(isDone?" is-completed":"");
+        const check=document.createElement("input");check.type="checkbox";check.checked=Boolean(task.is_completed);check.setAttribute("aria-label",isDone?"Вернуть дело в активные":"Отметить дело выполненным");
+        check.addEventListener("change",async()=>{
+          check.disabled=true;
+          try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_completed:check.checked})});await showDashboard();}
+          catch(error){check.checked=!check.checked;check.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
+        });
+        const content=document.createElement("div");content.className="fc-todo-copy";
+        const title=document.createElement("span");title.className="fc-todo-title";title.textContent=task.title||"Без названия";content.append(title);
+        if(task.due_at){
+          const due=new Date(task.due_at),sameDay=due.getFullYear()+"-"+String(due.getMonth()+1).padStart(2,"0")+"-"+String(due.getDate()).padStart(2,"0")===todayKey;
+          const overdue=!isDone&&due.getTime()<Date.now();
+          const badge=document.createElement("small");badge.className="fc-todo-time-badge"+(overdue?" is-overdue":"");
+          badge.textContent=overdue?"Просрочено · "+due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):(sameDay?due.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}));
+          content.append(badge);
+        }
+        row.append(check,content);
+        if(timing&&!isDone){
+          const time=document.createElement("input");time.type="time";time.className="fc-todo-time-input";time.setAttribute("aria-label","Время выполнения дела");
+          if(task.due_at){const due=new Date(task.due_at);time.value=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");}
+          time.addEventListener("change",async()=>{
+            time.disabled=true;const dueAt=time.value?todayKey+"T"+time.value+":00":null;
+            try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:dueAt})});await showDashboard();}
+            catch(error){time.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
+          });
+          row.append(time);
+        }
+        return row;
+      };
+      list.replaceChildren();
+      if(!active.length){const empty=document.createElement("p");empty.className="fc-list-empty";empty.textContent="На сегодня пока нет активных дел.";list.append(empty);}
+      active.forEach(task=>list.append(makeRow(task,false)));
+      completedList.replaceChildren();done.forEach(task=>completedList.append(makeRow(task,true)));
+      completedWrap.hidden=!done.length;
+      const count=document.getElementById("today-todos-completed-count");if(count)count.textContent=String(done.length);
+    };
+    renderTodayTodos();
+    const timingToggle=document.getElementById("today-todos-timing");
+    if(timingToggle&&!timingToggle.dataset.initialized){
+      timingToggle.addEventListener("click",()=>{
+        const enabled=timingToggle.getAttribute("aria-pressed")!=="true";
+        timingToggle.setAttribute("aria-pressed",String(enabled));renderTodayTodos();
+      });
+      timingToggle.dataset.initialized="true";
+    }
     const taskSearch = document.getElementById("task-search-filter");
     if (taskSearch && !taskSearch.dataset.initialized) {
       taskSearch.addEventListener("input", () => {
@@ -1968,7 +2102,7 @@
       const customNextAt = form.elements.custom_next_at?.value || null;
       if (repeatInterval !== "once" && !dueAt) {
         dueInput.reportValidity();
-        document.getElementById("dashboard-note").textContent = "Для повторяющейся задачи укажите срок.";
+        document.getElementById("dashboard-note").textContent = "Для повторяющейся дела укажите срок.";
         return;
       }
       if (repeatInterval === "custom" && (!customNextAt || Date.parse(customNextAt) <= Date.parse(dueAt))) {
