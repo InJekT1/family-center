@@ -93,6 +93,11 @@ jobs:
             fi
           done
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Check V2 JavaScript syntax
         run: |
           for file in static/v2/*.js; do
@@ -109,7 +114,3 @@ jobs:
         timeout-minutes: 10
         run: python scripts/v2_browser_e2e.py
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
