@@ -1933,3 +1933,51 @@ body:has(dialog[open]){overflow:hidden}
 #vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{flex:1 1 0;width:auto;min-width:0;padding:0 4px;font-size:16px}
 #vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls #vehicle-rollover-fuel[hidden]{display:none!important}
 @media(max-width:390px){#vehicle-card .fc-vehicle-hero-card .fc-vehicle-overview{padding:8px 9px 7px}#vehicle-card .fc-vehicle-hero-card .fc-vehicle-funds{padding:7px 8px 9px}#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls{gap:4px}#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls button{padding:0 3px;font-size:10px}#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund>strong{font-size:16px}}
+
+
+/* iPhone 375–390px: stable vehicle hero, compact controls and dedicated refuel sheet. */
+#vehicle-card,#vehicle-card .fc-vehicle-hero-card,#vehicle-card .fc-vehicle-overview,#vehicle-card .fc-vehicle-identity,#vehicle-card .fc-vehicle-identity-line,#vehicle-card .fc-vehicle-funds,#vehicle-card .fc-vehicle-funds-grid,#vehicle-card .fc-vehicle-fund{box-sizing:border-box;min-width:0;max-width:100%}
+#vehicle-card{overflow:hidden}
+#vehicle-card .fc-vehicle-overview{display:block;width:100%;padding:9px 10px 8px}
+#vehicle-card .fc-vehicle-identity{display:block;width:100%}
+#vehicle-card .fc-vehicle-identity-line{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;min-width:0;overflow:visible;white-space:nowrap}
+#vehicle-card .fc-vehicle-title,#vehicle-card .fc-vehicle-title-picker{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:750}
+#vehicle-card .fc-vehicle-title-picker{width:1px;padding:0;border:0;background:transparent;color:var(--fc-text);appearance:none}
+#vehicle-card .fc-vehicle-osago{flex:0 1 auto;max-width:116px;min-width:0;margin:0;padding:5px 6px;font-size:10px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vehicle-card .fc-vehicle-overview-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto;min-width:max-content;margin:0 0 0 auto;gap:5px;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-add-link{height:32px;min-height:32px;padding:0 7px;margin:0;font-size:11px;line-height:1;white-space:nowrap}
+#vehicle-card .fc-vehicle-summary-settings{width:32px;height:32px;min-height:32px;flex:0 0 32px;padding:0;margin:0}
+#vehicle-card .fc-vehicle-oil-progress{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;width:100%;min-width:0;margin:7px 0 0}
+#vehicle-card .fc-vehicle-oil{display:block;width:100%;min-width:0;margin:0;padding:0;font-size:11px;line-height:1.25;white-space:normal}
+#vehicle-card .fc-vehicle-oil-track{display:block;width:100%;height:5px;margin:0;overflow:hidden}
+#vehicle-card .fc-vehicle-funds{width:100%;min-width:0;padding:8px 9px 9px}
+#vehicle-card .fc-vehicle-funds-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;min-width:0}
+#vehicle-card .fc-vehicle-fund{display:flex!important;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:10px 12px;border-radius:12px;background:var(--fc-surface-soft);border:1px solid var(--fc-border);min-width:0;overflow:hidden}
+#vehicle-card .fc-vehicle-fund>span{display:block;max-width:100%;font-size:11px!important;line-height:1.2;color:var(--fc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vehicle-card .fc-vehicle-fund>strong{display:block;max-width:100%;font-size:16px!important;font-weight:700;line-height:1.2;white-space:nowrap;letter-spacing:-.02em}
+#vehicle-card .fc-vehicle-fund-controls{display:grid!important;grid-template-columns:1.2fr 1fr auto;gap:8px;align-items:stretch;width:100%;min-width:0;margin:8px 0 0}
+#vehicle-card .fc-vehicle-fund-controls button{box-sizing:border-box;width:100%;min-width:0;height:40px;min-height:40px;max-height:40px;margin:0!important;padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1;font-size:11px}
+#vehicle-card .fc-vehicle-fund-controls #vehicle-fund-manage{margin:0!important}
+#vehicle-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{width:auto;min-width:40px;padding:0 8px;font-size:16px}
+#vehicle-card .fc-vehicle-fund-controls #vehicle-rollover-fuel[hidden]{display:none!important}
+#vehicle-refuel-dialog{width:min(420px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:min(84dvh,620px);box-sizing:border-box;overflow:auto;margin:auto;padding:14px;border:1px solid var(--fc-border);border-radius:18px;background:var(--fc-surface);color:var(--fc-text)}
+#vehicle-refuel-dialog::backdrop{background:rgba(0,0,0,.56);backdrop-filter:blur(5px)}
+#vehicle-refuel-dialog .fc-dialog-head{position:sticky;top:-14px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-14px -14px 12px;padding:12px 14px;background:var(--fc-surface);border-bottom:1px solid var(--fc-border)}
+#vehicle-refuel-dialog .fc-dialog-head h2{margin:0;font-size:16px}
+#vehicle-refuel-form{display:grid;gap:10px;min-width:0}
+#vehicle-refuel-form label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--fc-muted)}
+#vehicle-refuel-form input,#vehicle-refuel-form select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:15px}
+#vehicle-refuel-form button[type=submit]{width:100%;min-height:44px;margin-top:3px}
+@media(max-width:390px){
+ #vehicle-card .fc-vehicle-overview{padding:8px 8px 7px}
+ #vehicle-card .fc-vehicle-identity-line{gap:5px}
+ #vehicle-card .fc-vehicle-title,#vehicle-card .fc-vehicle-title-picker{font-size:14px}
+ #vehicle-card .fc-vehicle-osago{max-width:104px;padding:5px;font-size:9px}
+ #vehicle-card .fc-vehicle-overview-actions{gap:4px}
+ #vehicle-card .fc-vehicle-add-link{height:30px;min-height:30px;padding:0 5px;font-size:10px}
+ #vehicle-card .fc-vehicle-summary-settings{width:30px;height:30px;min-height:30px;flex-basis:30px}
+ #vehicle-card .fc-vehicle-fund-controls{gap:8px}
+ #vehicle-card .fc-vehicle-fund-controls button{font-size:10px;padding:0 5px}
+ #vehicle-card .fc-vehicle-fund{padding:9px 10px}
+ #vehicle-card .fc-vehicle-fund>strong{font-size:16px!important}
+}
