@@ -236,6 +236,13 @@
     $("vehicle-cost-summary")?.removeAttribute("hidden");
 
 
+    const monthDialog=$("vehicle-month-dialog"),tripDialog=$("vehicle-trip-dialog");
+    const openDialog=(dialog)=>{if(dialog&&!dialog.open)dialog.showModal();};
+    $("vehicle-month-open")?.addEventListener("click",()=>openDialog(monthDialog));
+    $("vehicle-trip-open")?.addEventListener("click",()=>openDialog(tripDialog));
+    document.querySelectorAll("[data-dialog-close]").forEach(button=>button.addEventListener("click",()=>button.closest("dialog")?.close()));
+    const tripPresetButtons=document.querySelectorAll("#vehicle-trip-dialog [data-trip-distance]");
+    tripPresetButtons.forEach(button=>button.addEventListener("click",()=>{const input=$("vehicle-trip-distance");if(input){input.value=button.dataset.tripDistance;input.dispatchEvent(new Event("input",{bubbles:true}));}}));
     // Monthly fuel calculator.
     const monthlyIds=["vehicle-month-days","vehicle-month-commute","vehicle-month-weekend","vehicle-month-consumption","vehicle-month-price"];
     const monthlyValues=[v.work_days_per_month??15,v.commute_one_way_km??0,v.weekend_km_per_month??0,v.avg_consumption??9.5,v.fuel_price??60];
@@ -497,7 +504,7 @@
     visible.forEach(item=>{
       const row=document.createElement("div");row.className="fc-finance-row";
       const copy=document.createElement("span"),name=document.createElement("strong"),meta=document.createElement("small");
-      name.textContent=item.title;const sources={fuel:"фонд «Бензин»",maintenance:"фонд «ТО и ремонт»",general:"общий бюджет"};meta.textContent=(labels[item.log_type]||"Запись")+" · "+dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км"+(item.is_budgeted?" · списано: "+(sources[item.fund_source]||"бюджет"):"")+(item.notes?" · "+item.notes:"");
+      name.textContent=item.title;const sources={fuel:"фонд «Бензин»",maintenance:"фонд «ТО и ремонт»",general:"общий бюджет"};meta.textContent=((item.title||"").trim().toLowerCase()===(labels[item.log_type]||"Запись").trim().toLowerCase()?"":(labels[item.log_type]||"Запись")+" · ")+dateLabel(item.event_date)+" · "+Number(item.mileage).toLocaleString("ru-RU")+" км"+(item.is_budgeted?" · списано: "+(sources[item.fund_source]||"бюджет"):"")+(item.notes?" · "+item.notes:"");
       copy.append(name,meta);const amount=document.createElement("strong");amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";
       const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить";remove.setAttribute("aria-label","Удалить запись: "+item.title);
       bindTwoStepDelete(remove,async()=>{
