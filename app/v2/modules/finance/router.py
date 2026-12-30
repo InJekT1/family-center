@@ -432,6 +432,17 @@ def build_finance_router(session_dependency):
         return {"id": item.id, "title": item.title, "expected_amount": item.expected_amount,
                 "due_day": item.due_day, "category": item.category, "is_shared": item.is_shared}
 
+    @router.get("/periods/archive")
+    def get_closed_periods_archive(user: User = Depends(current_user),
+                                   db: Session = Depends(session_dependency),
+                                   limit: int = Query(default=100, ge=1, le=100),
+                                   offset: int = Query(default=0, ge=0)):
+        try:
+            items = service.list_closed_periods_archive(db, user, limit=limit, offset=offset)
+            return {"items": [service.serialize_period(item) for item in items]}
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors(include_context=False)) from exc
+
     @router.get("/period/close-preview")
     def get_close_preview(request: Request, user: User = Depends(current_user),
                           db: Session = Depends(session_dependency)):
