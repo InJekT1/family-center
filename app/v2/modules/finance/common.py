@@ -26,27 +26,29 @@ def get_or_create_current_period(db: Session, family_id: int, today: date | None
     return period
 
 def get_or_create_transaction_period(db: Session, user: User, entry_type: str, occurred_on: date,
-                                     timezone_name: str = "Europe/Moscow") -> FinancePeriod:
-    """Assign an income to its calendar-month cycle or an expense to its shifted window."""
-    close_day, cycle_mode = configured_cycle_settings(
-        db, family_id=user.family_id, owner_id=workspace_owner_id(user)
-    )
+                                     timezone_name: str = "Europe/Moscow",
+                                     use_scope_override: bool = False,
+                                     scope_family_id: int | None = None,
+                                     scope_workspace_owner_id: int | None = None) -> FinancePeriod:
+    """Assign a transaction date to its configured period within the selected workspace scope."""
+    family_id = scope_family_id if use_scope_override else user.family_id
+    owner_id = scope_workspace_owner_id if use_scope_override else workspace_owner_id(user)
+    close_day, cycle_mode = configured_cycle_settings(db, family_id=family_id, owner_id=owner_id)
     if entry_type == "income" and cycle_mode == "salary_overlap":
         start = month_day(occurred_on.year, occurred_on.month, close_day) + timedelta(days=1)
         next_year, next_month = (occurred_on.year + 1, 1) if occurred_on.month == 12 else (occurred_on.year, occurred_on.month + 1)
         end = month_day(next_year, next_month, close_day)
     else:
         start, end = period_bounds(occurred_on, close_day)
-    owner_id = workspace_owner_id(user)
     query = db.query(FinancePeriod)
-    if user.family_id is not None:
-        query = query.filter(FinancePeriod.family_id == user.family_id)
+    if family_id is not None:
+        query = query.filter(FinancePeriod.family_id == family_id)
     else:
         query = query.filter(FinancePeriod.family_id.is_(None), FinancePeriod.workspace_owner_id == owner_id)
     period = query.filter(FinancePeriod.start_date == start, FinancePeriod.end_date == end).first()
     if period is None:
         period = FinancePeriod(
-            family_id=user.family_id, workspace_owner_id=owner_id if user.family_id is None else None,
+            family_id=family_id, workspace_owner_id=owner_id if family_id is None else None,
             start_date=start, end_date=end, status="open",
         )
         db.add(period)
