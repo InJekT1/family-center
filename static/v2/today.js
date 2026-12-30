@@ -564,7 +564,7 @@
       for(const item of todos){await apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...item,repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});added++;}
       input.value="";await showDashboard();
       const note=document.getElementById("dashboard-note");if(note&&todos.length>1)note.textContent="Добавлено дел: "+added+".";
-    }catch(error){if(added)input.value=todos.slice(added).map(item=>item.due_at?item.title+" в "+item.due_at.slice(11,16):item.title).join(quickTodoListEnabled?"\\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
+    }catch(error){if(added)input.value=todos.slice(added).map(item=>item.due_at?item.title+" в "+item.due_at.slice(11,16):item.title).join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
     finally{button.disabled=false;}
   });
   document.getElementById("today-quick-shopping")?.addEventListener("click",async()=>{
@@ -575,7 +575,7 @@
       for(const title of products){await apiRequest("/api/v2/shopping/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,quantity:"",store_name:"",notes:"",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});added++;}
       input.value="";await showDashboard();
       const note=document.getElementById("dashboard-note");if(note&&products.length>1)note.textContent="Добавлено покупок: "+added+".";
-    }catch(error){if(added)input.value=products.slice(added).join(quickTodoListEnabled?"\\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+products.length+". "+error.message;}
+    }catch(error){if(added)input.value=products.slice(added).join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+products.length+". "+error.message;}
     finally{button.disabled=false;}
   });
 
