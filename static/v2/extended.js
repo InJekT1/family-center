@@ -30,7 +30,7 @@
   }
   let ctx=null, dashboardSnapshot=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
   let workspaceIsGuest=false, canViewFamilyStatus=false;
-  let vehicleLogs=[], activeVehicleId=null, vehiclePreviousId=null, vehicleCreating=false, vehicleActiveTab="journal", vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="", chatPollTimer=null, chatPollPending=false;
+  let vehicleLogs=[], activeVehicleId=null, vehiclePreviousId=null, vehicleCreating=false, vehicleActiveTab="journal", vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, vehicleCatalog=[], tripSelectedCar=null, tripCustomSelected=false, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="", chatPollTimer=null, chatPollPending=false;
 
   function vehicleChoiceModal(message, acceptLabel, declineLabel) {
     return new Promise(resolve => {
@@ -58,12 +58,15 @@
     }
     return ctx.apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:"Бензин",amount})});
   }
+  const plannedTripsRead=()=>{try{return JSON.parse(localStorage.getItem("fc-v2-planned-vehicle-trips")||"[]").filter(item=>item&&item.id);}catch(_){return [];}};
+  let plannedVehicleTrips=plannedTripsRead();
+  const plannedTripsWrite=()=>{try{localStorage.setItem("fc-v2-planned-vehicle-trips",JSON.stringify(plannedVehicleTrips));}catch(_){note("Не удалось сохранить план поездок на этом устройстве.");}};
   function renderVehicle(data) {
     const summary=$("vehicle-summary"),logs=$("vehicle-log-list"),form=$("vehicle-form");
     const slot=$("vehicle-form-slot"),workspace=$("vehicle-workspace"),card=$("vehicle-card"),editDialog=$("vehicle-edit-details"),editHost=$("vehicle-edit-form-host"),editTitle=$("vehicle-edit-title");
     if(editDialog&&editHost&&form.parentElement!==editHost){editHost.append(form);slot.hidden=true;}
     if(!summary||!logs||!form||!slot||!workspace||!card)return;
-    const vehicles=data.vehicles||[],v=data.vehicle;
+    const vehicles=data.vehicles||[],v=data.vehicle;vehicleCatalog=vehicles;
     summary.replaceChildren();summary.hidden=false;summary.removeAttribute("hidden");
     const money=value=>Number(value||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+" ₽";
     const number=value=>Number(value||0).toLocaleString("ru-RU",{maximumFractionDigits:1});
@@ -255,8 +258,10 @@
       if($("vehicle-month-litres"))$("vehicle-month-litres").textContent=number(litres)+" л";
       if($("vehicle-month-base"))$("vehicle-month-base").textContent=money(base);
       if($("vehicle-month-total"))$("vehicle-month-total").textContent=money(total);
+      const summary=$("vehicle-month-summary");if(summary)summary.textContent=number(distance)+" км/мес · "+number(litres)+" л · "+money(total)+" с запасом +10%";
       return {days,commute,weekend,consumption,price,distance,litres,base,total};
     };
+    const monthCarSelect=$("vehicle-month-car-select");if(monthCarSelect){const prior=monthCarSelect.value;monthCarSelect.replaceChildren();vehicles.forEach(car=>monthCarSelect.append(new Option(car.name||car.make_model||("Автомобиль "+car.id),String(car.id))));monthCarSelect.value=vehicles.some(car=>String(car.id)===prior)?prior:String(activeVehicleId||"");if(!monthCarSelect.dataset.bound){monthCarSelect.addEventListener("change",()=>{const car=vehicleCatalog.find(item=>String(item.id)===monthCarSelect.value);if(!car)return;const vals=[car.work_days_per_month??15,car.commute_one_way_km??0,car.weekend_km_per_month??0,car.avg_consumption??9.5,car.fuel_price??60];monthlyIds.forEach((id,index)=>{if($(id))$(id).value=String(vals[index]);});calculateMonth();});monthCarSelect.dataset.bound="true";}}
     monthlyIds.forEach(id=>{const el=$(id);if(el&&!el.dataset.bound){el.addEventListener("input",calculateMonth);el.dataset.bound="true";}});
     calculateMonth();
     const saveMonth=$("vehicle-month-save-topup");
@@ -271,13 +276,12 @@
         if(!Number.isFinite(calc.total)||calc.total<=0){note("Заполните параметры месячного пробега и расхода.");return;}
         const button=saveMonth;button.disabled=true;
         try{
-          const values=Object.fromEntries(new FormData(form));
+          const targetVehicleId=Number($("vehicle-month-car-select")?.value||activeVehicleId);const chosenVehicle=vehicleCatalog.find(item=>Number(item.id)===targetVehicleId)||v;const values=Object.fromEntries(new FormData(form));
           const defaults={oil_interval:10000,tank_volume:55,avg_consumption:9.5,fuel_price:60,oil_warn_km:1000};
           Object.entries(defaults).forEach(([key,value])=>{const raw=String(values[key]??"").trim();values[key]=raw&&Number(raw)!==0?Number(raw):value;});
           ["current_mileage","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(key=>values[key]=Number(String(values[key]??"").trim()||0));
-          values.work_days_per_month=calc.days;values.commute_one_way_km=calc.commute;values.weekend_km_per_month=calc.weekend;
-          values.avg_consumption=calc.consumption;values.fuel_price=calc.price;values.is_shared=Boolean(form.elements.is_shared?.checked);
-          await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
+          values.name=chosenVehicle.name;values.make_model=chosenVehicle.make_model||"";values.current_mileage=Number(chosenVehicle.current_mileage||0);values.last_oil_mileage=Number(chosenVehicle.last_oil_mileage||0);values.oil_interval=Number(chosenVehicle.oil_interval||10000);values.tank_volume=Number(chosenVehicle.tank_volume||55);values.oil_warn_km=Number(chosenVehicle.oil_warn_km||1000);values.plate=chosenVehicle.plate||"";values.osago_expires_on=chosenVehicle.osago_expires_on||null;values.parts_note=chosenVehicle.parts_note||"";values.is_shared=Boolean(chosenVehicle.is_shared);values.work_days_per_month=calc.days;values.commute_one_way_km=calc.commute;values.weekend_km_per_month=calc.weekend;values.avg_consumption=calc.consumption;values.fuel_price=calc.price;
+          await ctx.apiRequest("/api/v2/vehicles/"+targetVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
           await smartVehicleFundTopup(Number(calc.total.toFixed(2)));
           await loadAll();await ctx.refresh?.();note("Параметры сохранены, фонд «Бензин» пополнен на "+money(calc.total)+".");
         }catch(error){note(error.message);}
