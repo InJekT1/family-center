@@ -1,18 +1,19 @@
 """Shared finance repository helpers for periods, transactions, and workspace scopes."""
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment
-from .period_rules import period_bounds, configured_close_day
+from .period_rules import period_bounds, configured_cycle_settings, transaction_bounds
 
 def get_or_create_current_period(db: Session, family_id: int, today: date | None = None,
                                 timezone_name: str = "Europe/Moscow") -> FinancePeriod:
     today = today or datetime.now(ZoneInfo(timezone_name)).date()
-    start, end = period_bounds(today, configured_close_day(db, family_id))
+    close_day, cycle_mode = configured_cycle_settings(db, family_id=family_id)
+    start, end = period_bounds(today, close_day)
     period = db.query(FinancePeriod).filter(
         FinancePeriod.family_id == family_id,
         FinancePeriod.start_date == start,
@@ -30,9 +31,7 @@ def get_or_create_user_period(db: Session, user: User, today: date | None = None
     if user.family_id is not None:
         return get_or_create_current_period(db, user.family_id, today=today, timezone_name=timezone_name)
     today = today or datetime.now(ZoneInfo(timezone_name)).date()
-    close_day = getattr(user, "salary_day", None)
-    if not isinstance(close_day, int) or not 1 <= close_day <= 31:
-        close_day = 9
+    close_day, cycle_mode = configured_cycle_settings(db, owner_id=workspace_owner_id(user))
     start, end = period_bounds(today, close_day)
     owner_id = workspace_owner_id(user)
     period = db.query(FinancePeriod).filter(
@@ -69,7 +68,15 @@ def list_transactions(db: Session, user: User, period_id: int | None = None):
     else:
         query = query.filter(personal_scope)
     if period_id is not None:
-        query = query.filter(FinanceTransaction.period_id == period_id)
+        period = db.get(FinancePeriod, period_id)
+        if period is None:
+            return []
+        _, cycle_mode = configured_cycle_settings(db, family_id=period.family_id, owner_id=period.workspace_owner_id)
+        income_start, income_end = transaction_bounds(period.start_date, period.end_date, "income", cycle_mode)
+        expense_start, expense_end = transaction_bounds(period.start_date, period.end_date, "expense", cycle_mode)
+        income_filter = and_(FinanceTransaction.entry_type == "income", FinanceTransaction.occurred_at >= datetime.combine(income_start, datetime.min.time()), FinanceTransaction.occurred_at < datetime.combine(income_end + timedelta(days=1), datetime.min.time()))
+        expense_filter = and_(FinanceTransaction.entry_type == "expense", FinanceTransaction.occurred_at >= datetime.combine(expense_start, datetime.min.time()), FinanceTransaction.occurred_at < datetime.combine(expense_end + timedelta(days=1), datetime.min.time()))
+        query = query.filter(or_(income_filter, expense_filter))
     return query.order_by(FinanceTransaction.occurred_at.desc(), FinanceTransaction.id.desc()).all()
 
 def serialize_period(period: FinancePeriod):
