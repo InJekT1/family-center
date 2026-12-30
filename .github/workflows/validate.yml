@@ -59,7 +59,7 @@ jobs:
             module="${module//\//.}"
             echo "=== Running ${module} ==="
             if [[ "$file" == "tests/test_v2_migrations.py" ]]; then
-              FC_DATABASE_URL="" python -m unittest "${module}" -v
+              FC_DATABASE_URL="" timeout 180s timeout 120s python -m unittest "${module}" -v
             else
               python -m unittest "${module}" -v
             fi
