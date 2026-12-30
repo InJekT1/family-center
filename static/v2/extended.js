@@ -329,7 +329,7 @@
       };
       syncLogType();
       if(!logForm.dataset.typeBound){logForm.elements.log_type.addEventListener("change",syncLogType);logForm.dataset.typeBound="true";}
-      const openLog=$("vehicle-add-log-open");if(openLog&&!openLog.dataset.bound){openLog.addEventListener("click",()=>{logForm.elements.mileage.value=String(v.current_mileage);if(logForm.elements.event_date&&!logForm.elements.event_date.value)logForm.elements.event_date.value=new Date().toLocaleDateString("sv-SE");logDialog?.showModal();});openLog.dataset.bound="true";}
+      const openLog=$("vehicle-add-log-open");if(openLog&&!openLog.dataset.bound){openLog.addEventListener("click",()=>{const currentVehicle=vehicleCatalog.find(item=>Number(item.id)===Number(activeVehicleId));logForm.elements.mileage.value=String(currentVehicle?.current_mileage??v.current_mileage);if(logForm.elements.event_date&&!logForm.elements.event_date.value)logForm.elements.event_date.value=new Date().toLocaleDateString("sv-SE");logDialog?.showModal();});openLog.dataset.bound="true";}
     }
 
     // Maintenance rules and completion editor.
