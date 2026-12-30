@@ -3,7 +3,7 @@ name: V2 Today and Vehicle regressions
 on:
   push:
     branches:
-      - rewrite/family-center-v2
+      - main
   pull_request:
     branches:
       - main
