@@ -5,10 +5,10 @@ from sqlalchemy import and_, update, func, or_
 from sqlalchemy.orm import Session
 from ..identity.models import User
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
-from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun
-from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate
+from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun, FinanceCycleSettings, PeriodCloseSnapshot
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate, FinancePeriodClose
 
-from .period_rules import month_day as _month_day, period_bounds, configured_close_day
+from .period_rules import month_day as _month_day, period_bounds, configured_close_day, configured_cycle_settings
 from .constants import SHOPPING_FUND_NAMES
 from .account_access import account_visibility_scope as _account_visibility_scope
 
@@ -418,6 +418,15 @@ def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
         if any(item.user_id != user.id for item in payload.income_dates):
             raise ValueError("В личном пространстве можно настроить поступления только своего пользователя")
         owner_id = workspace_owner_id(user)
+        cycle_settings = db.query(FinanceCycleSettings).filter(
+            FinanceCycleSettings.family_id.is_(None),
+            FinanceCycleSettings.workspace_owner_id == owner_id,
+        ).first()
+        if cycle_settings is None:
+            cycle_settings = FinanceCycleSettings(family_id=None, workspace_owner_id=owner_id)
+            db.add(cycle_settings)
+        cycle_settings.close_day = payload.close_day
+        cycle_settings.cycle_mode = payload.cycle_mode
         db.query(FinanceIncomeSchedule).filter(
             FinanceIncomeSchedule.family_id.is_(None),
             FinanceIncomeSchedule.workspace_owner_id == owner_id,
@@ -434,6 +443,14 @@ def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
         return cycle_summary(db, user)
     if not user.is_admin:
         raise PermissionError("Настраивать даты поступлений может администратор семьи")
+    cycle_settings = db.query(FinanceCycleSettings).filter(
+        FinanceCycleSettings.family_id == user.family_id
+    ).first()
+    if cycle_settings is None:
+        cycle_settings = FinanceCycleSettings(family_id=user.family_id, workspace_owner_id=None)
+        db.add(cycle_settings)
+    cycle_settings.close_day = payload.close_day
+    cycle_settings.cycle_mode = payload.cycle_mode
     members = {member.id: member for member in db.query(User).filter(User.family_id == user.family_id).all()}
     if any(item.user_id not in members for item in payload.income_dates):
         raise ValueError("В списке есть участник не из этой семьи")
@@ -476,7 +493,8 @@ def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow")
                 "day_of_month": member.salary_day, "title": "Основное поступление",
             })
         return {
-            "close_day": member.salary_day if member and member.salary_day else 9,
+            "close_day": configured_cycle_settings(db, family_id=user.family_id)[0],
+            "cycle_mode": configured_cycle_settings(db, family_id=user.family_id)[1],
             "contributors": [{
                 "user_id": owner_id,
                 "display_name": (member.display_name if member else None) or (member.username if member else "Владелец"),
@@ -507,7 +525,8 @@ def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow")
                 "day_of_month": member.salary_day, "title": "Основное поступление",
             })
         return {
-            "close_day": 9,
+            "close_day": configured_cycle_settings(db, owner_id=owner_id)[0],
+            "cycle_mode": configured_cycle_settings(db, owner_id=owner_id)[1],
             "contributors": [{
                 "user_id": owner_id,
                 "display_name": (member.display_name if member else None) or (member.username if member else "Владелец"),
@@ -532,7 +551,8 @@ def cycle_summary(db: Session, user: User, timezone_name: str = "Europe/Moscow")
                 "id": None, "day_of_month": member.salary_day, "title": "Основное поступление",
             }]
     return {
-        "close_day": configured_close_day(db, user.family_id),
+        "close_day": configured_cycle_settings(db, family_id=user.family_id)[0],
+        "cycle_mode": configured_cycle_settings(db, family_id=user.family_id)[1],
         "contributors": [{
             "user_id": member.id, "display_name": member.display_name,
             "income_dates": by_user.get(member.id, []),
