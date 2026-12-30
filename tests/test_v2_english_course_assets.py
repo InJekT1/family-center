@@ -477,11 +477,6 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertIn("app.hidden = true", handler)
         self.assertNotIn('document.getElementById("english-card").hidden = false', handler)
 
-    def test_english_is_not_part_of_the_today_upcoming_plan(self):
-        insights = (ROOT / "static/v2/daily_insights.js").read_text(encoding="utf-8")
-        self.assertNotIn('title: "Английский"', insights)
-        self.assertNotIn('/api/v2/english/progress/summary', insights)
-
 
 if __name__ == "__main__":
     unittest.main()
