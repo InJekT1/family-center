@@ -1942,7 +1942,7 @@ body:has(dialog[open]){overflow:hidden}
 #vehicle-card .fc-vehicle-identity{display:block;width:100%}
 #vehicle-card .fc-vehicle-identity-line{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;min-width:0;overflow:visible;white-space:nowrap}
 #vehicle-card .fc-vehicle-title,#vehicle-card .fc-vehicle-title-picker{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:750}
-#vehicle-card .fc-vehicle-title-picker{width:1px;padding:0;border:0;background:transparent;color:var(--fc-text);appearance:none}
+#vehicle-card .fc-vehicle-title-picker{width:auto;max-width:38%;flex:0 1 auto;padding:0 14px 0 0;border:0;background:transparent;color:var(--fc-text);appearance:auto}
 #vehicle-card .fc-vehicle-osago{flex:0 1 auto;max-width:116px;min-width:0;margin:0;padding:5px 6px;font-size:10px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #vehicle-card .fc-vehicle-overview-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto;min-width:max-content;margin:0 0 0 auto;gap:5px;flex-wrap:nowrap}
 #vehicle-card .fc-vehicle-add-link{height:32px;min-height:32px;padding:0 7px;margin:0;font-size:11px;line-height:1;white-space:nowrap}
