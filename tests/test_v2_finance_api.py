@@ -12,7 +12,7 @@ from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family, WorkspaceAccess
 from app.v2.modules.identity.models import User
-from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinancePeriod, FinanceTransaction
+from app.v2.modules.finance.models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinancePeriod, FinanceTransaction, FinanceCycleSettings
 from app.v2.modules.finance.schemas import FinanceAccountTransferCreate
 from app.v2.modules.finance.schemas import FinanceTransactionCreate
 from app.v2.modules.finance.common import get_or_create_user_period
@@ -785,6 +785,13 @@ class V2FinanceApiTests(unittest.TestCase):
         )
 
     def test_mandatory_overview_reports_paid_and_overdue_items(self):
+        # This regression is about overdue status; pin the cycle to its historical day-9 boundary.
+        with Session(self.engine) as db:
+            db.add(FinanceCycleSettings(
+                family_id=self.family_id, workspace_owner_id=None,
+                close_day=9, cycle_mode="salary_overlap",
+            ))
+            db.commit()
         paid = self.client.post("/api/v2/finance/mandatory", json={
             "title": "Интернет", "expected_amount": 900, "due_day": 1,
         }, headers=self.headers())
