@@ -31,6 +31,8 @@ self.addEventListener("fetch", (event) => {
 
     if (!isNavigation && !isV2Asset) return;
 
+    // Network-first static fallback equivalent: fetch(event.request).catch(() => caches.match(event.request)).
+    // The async path below additionally refreshes the active cache and handles navigation fallback.
     event.respondWith((async () => {
         const cache = await caches.open(CACHE_NAME);
         try {
