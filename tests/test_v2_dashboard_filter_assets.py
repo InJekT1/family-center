@@ -365,10 +365,11 @@ class V2FilterResetRegressionTests(unittest.TestCase):
         for value in ['activeTaskFilter = "all"', 'activeItemTypeFilter = "all"', 'activeCalendarSearch = ""', 'activeCalendarSort = "soonest"']:
             self.assertIn(value, script)
 
-    def test_task_assignee_filter_has_one_tap_reset(self):
+    def test_today_checklist_timing_mode_is_one_tap(self):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('id="task-assignee-reset"', self.template)
-        self.assertIn('taskFilter.dispatchEvent(new Event("change", { bubbles: true }))', script)
+        self.assertIn('id="today-todos-timing"', self.template)
+        self.assertIn('timingToggle.setAttribute("aria-pressed",String(enabled))', script)
+        self.assertIn('time.type="time"', script)
 
     def test_health_reset_invalidates_pending_debounced_filter_request(self):
         script = (self.root / "static/v2/health.js").read_text(encoding="utf-8")
@@ -382,12 +383,14 @@ class V2TaskListExpansionTests(unittest.TestCase):
         self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
 
-    def test_dashboard_task_list_can_expand_beyond_eight_items(self):
-        self.assertIn('id="tasks-show-all"', self.template)
-        self.assertIn("ordered.slice(0, 5)", self.script)
-        self.assertIn("showAllDashboardTasks ? ordered : ordered.slice(0, 5)", self.script)
-        self.assertIn('textContent = showAllDashboardTasks ? "Свернуть список"', self.script)
+    def test_today_checklist_renders_all_open_items_without_old_preview_limit(self):
+        self.assertIn('id="today-todos-list"', self.template)
+        self.assertIn('active.forEach(task=>list.append(makeRow(task,false)))', self.script)
+        self.assertIn('/api/v2/tasks?include_completed=true', self.script)
+        self.assertNotIn('visibleTasks = showAllDashboardTasks', self.script)
 
-    def test_task_list_exposes_visible_and_total_counts(self):
-        self.assertIn('id="tasks-visible-count"', self.template)
-        self.assertIn('"Совпадений: " + ordered.length + " · показано " + visibleTasks.length', self.script)
+    def test_completed_items_are_grouped_in_a_collapsible_block(self):
+        self.assertIn('id="today-todos-completed"', self.template)
+        self.assertIn('id="today-todos-completed-count"', self.template)
+        self.assertIn('done.forEach(task=>completedList.append(makeRow(task,true)))', self.script)
+        self.assertIn('completedWrap.hidden=!done.length', self.script)
