@@ -32,7 +32,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn("@media (prefers-reduced-motion: reduce)", self.css)
 
     def test_dashboard_feature_regions_exist(self):
-        for element_id in ("today-priority-list", "tasks-list", "shopping-list", "meal-week-list", "finance-income"):
+        for element_id in ("today-priority-list", "today-todos-list", "shopping-list", "meal-week-list", "finance-income"):
             with self.subTest(element_id=element_id):
                 self.assertIn(f'id="{element_id}"', self.template)
 
@@ -113,11 +113,22 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn("summary.unique_words_learned", english)
         self.assertIn("summary.completed_lessons", english)
 
-    def test_tasks_can_be_filtered_by_family_assignee(self):
-        self.assertIn('id="task-assignee-filter"', self.template)
-        self.assertIn('"/api/v2/tasks?include_completed=false&assignee_id="', self.script)
-        self.assertIn("snapshot.family?.members", self.script)
-        self.assertIn("latestDashboardSnapshot?.tasks?.items", self.script)
+    def test_today_checklist_replaces_the_legacy_tasks_card(self):
+        self.assertNotIn('id="tasks-card"', self.template)
+        self.assertIn('id="today-todos-card"', self.template)
+        self.assertIn('id="today-todos-list"', self.template)
+        self.assertIn('id="today-todos-completed"', self.template)
+        self.assertIn('id="today-todos-timing"', self.template)
+        self.assertIn('/api/v2/tasks?include_completed=true', self.script)
+        self.assertIn('body:JSON.stringify({due_at:dueAt})', self.script)
+
+    def test_today_quick_composer_supports_voice_list_and_null_deadlines(self):
+        self.assertIn('placeholder="Дело или покупка…"', self.template)
+        self.assertIn('id="today-todo-list-mode"', self.template)
+        self.assertIn('id="today-todo-voice"', self.template)
+        self.assertIn('id="today-todo-voice-stop"', self.template)
+        self.assertIn('parseTodoUtterance', self.script)
+        self.assertIn('due_at:item.time?todayLocalDate()+"T"+item.time+":00":null', self.script)
 
     def test_recipe_library_supports_search_and_category_filter(self):
         self.assertIn('id="recipe-search"', self.template)
