@@ -42,22 +42,6 @@
 </head>
 <body>
   <main class="fc-app">
-    <header class="fc-topbar">
-      <div class="fc-brand">
-        <div class="fc-brand-mark" aria-hidden="true">F</div>
-        <div>
-          <div class="fc-brand-name">FAMILY CENTER</div>
-          <div class="fc-brand-caption">Семейное пространство</div>
-        </div>
-      </div>
-      <div class="fc-top-actions">
-        <label class="fc-workspace-switch-label" for="workspace-switch">Пространство</label>
-        <select id="workspace-switch" class="fc-workspace-switch" aria-label="Выбрать пространство" hidden><option value="">Личное пространство</option></select>
-        <button class="fc-icon-button" type="button" id="refresh-button" aria-label="Обновить данные" title="Обновить данные">↻</button>
-        <button class="fc-icon-button" type="button" id="theme-toggle" aria-label="Переключить тему" title="Переключить тему">◐</button>
-        <button class="fc-icon-button" type="button" id="logout-button" hidden aria-label="Выйти" title="Выйти">↪</button>
-      </div>
-    </header>
 
       <div class="fc-offline-banner" id="offline-banner" role="status" aria-live="polite" hidden>Нет соединения с сервером. Изменения могут не сохраниться.</div>
     <section class="fc-login-card" id="fc-auth-loading" role="status" aria-live="polite">
@@ -108,7 +92,7 @@
         <h1 id="today-title" tabindex="-1">Сегодня</h1>
         <p>Самое важное о семье — на одном экране.</p>
       </div>
-      <div class="fc-date-chip">{{ current_date }}</div>
+      <div class="fc-heading-tools"><div class="fc-date-chip">{{ current_date }}</div><label class="fc-workspace-switch-label" for="workspace-switch">Пространство</label><select id="workspace-switch" class="fc-workspace-switch" aria-label="Выбрать пространство" hidden><option value="">Личное пространство</option></select><button class="fc-icon-button" type="button" id="refresh-button" aria-label="Обновить данные" title="Обновить данные">↻</button></div>
     </section>
 
     <section class="fc-grid" aria-label="Сводка семьи">
@@ -921,7 +905,7 @@
           <div id="vehicle-edit-form-host"></div>
         </dialog>
           <section class="fc-vehicle-funds">
-            <div class="fc-vehicle-section-head"><strong>Авто-фонды</strong><span id="vehicle-general-balance" class="fc-form-hint">Общий бюджет: —</span><button type="button" class="fc-icon-button" id="vehicle-rollover-fuel" title="Перенести остаток бензина в ТО и ремонт" aria-label="Перенести остаток бензина в ТО и ремонт" hidden>⇄</button></div>
+            <div class="fc-vehicle-section-head"><strong>Авто-фонды</strong><span id="vehicle-general-balance" class="fc-form-hint">Общий бюджет: —</span></div><div class="fc-vehicle-fund-controls"><button type="button" class="fc-primary-button" id="vehicle-refuel-shortcut">Заправить</button><button type="button" class="fc-small-button" id="vehicle-fund-manage">Пополнить / Списать</button><button type="button" class="fc-icon-button" id="vehicle-rollover-fuel" title="Перенести остаток бензина в ТО и ремонт" aria-label="Перенести остаток бензина в ТО и ремонт" hidden>⇄</button></div>
             <div id="vehicle-funds" class="fc-vehicle-funds-grid"><p class="fc-list-empty">Загружаем фонды…</p></div>
           </section>
         <div id="vehicle-workspace" hidden>
@@ -963,7 +947,7 @@
             <p id="vehicle-cost-summary" class="fc-form-hint" aria-live="polite"></p>
           </section>
           <section id="vehicle-panel-monthly" class="fc-vehicle-panel" hidden>
-            <h3>Калькулятор расходов на месяц</h3>
+            <h3>Калькулятор на месяц</h3><div class="fc-vehicle-calculator-summary" id="vehicle-month-summary">Расчёт текущего авто</div><button type="button" class="fc-primary-button" id="vehicle-month-open">Рассчитать и пополнить «Бензин»</button><dialog class="fc-vehicle-calc-dialog" id="vehicle-month-dialog"><div class="fc-dialog-head"><h2>Расходы на месяц</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div>
             <div class="fc-vehicle-calc-grid">
               <label>Рабочих дней<input id="vehicle-month-days" type="number" min="0" max="31" step="1"></label>
               <label>До работы в одну сторону, км<input id="vehicle-month-commute" type="number" min="0" max="1000" step="0.1"></label>
@@ -976,9 +960,9 @@
               <div class="is-total"><span>С запасом +10%</span><strong id="vehicle-month-total">—</strong></div>
             </div>
             <button type="button" class="fc-small-button" id="vehicle-month-save-topup">Сохранить параметры и пополнить фонд «Бензин»</button>
-          </section>
+          </dialog></section>
           <section id="vehicle-panel-trip" class="fc-vehicle-panel" hidden>
-            <h3>Калькулятор дальней поездки</h3>
+            <h3>Дальняя поездка</h3><button type="button" class="fc-primary-button" id="vehicle-trip-open">＋ Рассчитать поездку</button><div id="vehicle-trip-planned-list" class="fc-data-list"><p class="fc-list-empty">Запланированных поездок пока нет.</p></div><dialog class="fc-vehicle-calc-dialog" id="vehicle-trip-dialog"><div class="fc-dialog-head"><h2>Расчёт поездки</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div>
             <div class="fc-vehicle-presets">
               <button type="button" data-trip-distance="710">Москва — СПб · 710 км</button>
               <button type="button" data-trip-distance="380">Поездка · 380 км</button>
@@ -996,7 +980,7 @@
               <div class="fc-vehicle-range-combined"><span>Запас хода и заправки</span><strong>Запас хода: <span id="vehicle-trip-range">—</span></strong></div>
             </div>
             <div id="vehicle-trip-stops" class="fc-vehicle-trip-stops">Введите параметры поездки.</div>
-          </section>
+          </dialog></section>
         </div>
       </article>
       <article class="fc-card fc-card-half" id="family-status-card" data-section="development">
@@ -1025,7 +1009,7 @@
           <span class="fc-card-link">Личное и семейное</span>
         </div>
         <details class="fc-meal-tools">
-          <summary>Мой профиль</summary>
+          <summary>Мой профиль</summary><div class="fc-settings-account-actions"><button type="button" class="fc-small-button" id="theme-toggle" aria-label="Переключить тему" title="Переключить тему">◐ Оформление: сменить тему</button><button type="button" class="fc-small-button" id="logout-button" hidden aria-label="Выйти" title="Выйти">↪ Выйти из аккаунта</button><button type="button" class="fc-small-button" id="settings-period-archive">Архив закрытых периодов</button></div>
           <form class="fc-meal-form" id="profile-form">
             <input name="display_name" maxlength="60" placeholder="Как к вам обращаться" aria-label="Имя" required>
             <div class="fc-meal-form-row">
