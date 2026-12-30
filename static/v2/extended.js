@@ -147,15 +147,21 @@
     if(settings)settings.hidden=true;
     const overview=document.createElement("div");overview.className="fc-vehicle-overview";
     const identity=document.createElement("div");identity.className="fc-vehicle-identity";
+    const identityLine=document.createElement("div");identityLine.className="fc-vehicle-identity-line";
     const title=document.createElement("strong");title.textContent=v.name;
     const model=document.createElement("span");model.textContent=[v.make_model].filter(Boolean).join(" · ")||"Автомобиль";
+    identityLine.append(title,model);
     const mileage=document.createElement("span");mileage.className="fc-vehicle-mileage";mileage.textContent=Number(v.current_mileage).toLocaleString("ru-RU")+" км";
     const left=Number(v.oil_remaining_km??(Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage)));
     const overdue=Boolean(v.oil_overdue)||left<0,dueSoon=Boolean(v.oil_due_soon)||(!overdue&&left<=Number(v.oil_warn_km??1000));
     const oil=document.createElement("span");oil.className="fc-vehicle-oil"+(overdue?" is-overdue":dueSoon?" is-warning":"");
     oil.textContent=overdue?"Замена масла просрочена на "+Math.abs(left).toLocaleString("ru-RU")+" км":dueSoon?"Скоро замена масла · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км":"До замены масла · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км";
     const mileageToggle=document.createElement("button");mileageToggle.type="button";mileageToggle.className="fc-small-button fc-vehicle-mileage-button";mileageToggle.textContent="✎";mileageToggle.setAttribute("aria-label","Изменить текущий пробег");mileageToggle.title="Обновить пробег";
-    const mileageQuick=document.createElement("div");mileageQuick.className="fc-vehicle-mileage-quick";mileageQuick.append(mileage,mileageToggle);
+    const mileageQuick=document.createElement("div");mileageQuick.className="fc-vehicle-mileage-quick";
+    const mileageBadge=document.createElement("button");mileageBadge.type="button";mileageBadge.className="fc-vehicle-mileage-badge";mileageBadge.append(mileage,mileageToggle);mileageQuick.append(mileageBadge);
+    const osago=document.createElement("span");osago.className="fc-vehicle-osago";
+    if(v.osago_expires_on){const expiry=new Date(v.osago_expires_on+"T00:00:00");const todayDate=new Date();todayDate.setHours(0,0,0,0);const days=Math.ceil((expiry-todayDate)/86400000);osago.textContent=days<0?"ОСАГО: просрочено "+Math.abs(days)+" дн.":"ОСАГО до "+expiry.toLocaleDateString("ru-RU");osago.classList.toggle("is-overdue",days<0);osago.classList.toggle("is-warning",days>=0&&days<=30);}else{osago.textContent="ОСАГО: не указано";osago.classList.add("is-empty");}
+    const mileageOsagoRow=document.createElement("div");mileageOsagoRow.className="fc-vehicle-mileage-osago-row";mileageOsagoRow.append(mileageQuick,osago);
     const oilProgress=document.createElement("div");oilProgress.className="fc-vehicle-oil-progress";
     const oilTrack=document.createElement("div");oilTrack.className="fc-vehicle-oil-track";
     const oilFill=document.createElement("span");oilFill.style.width=Math.max(0,Math.min(100,(Number(v.oil_interval||1)-Math.max(0,left))/Number(v.oil_interval||1)*100))+"%";oilTrack.append(oilFill);
@@ -166,10 +172,12 @@
     const mileageOk=document.createElement("button");mileageOk.type="submit";mileageOk.className="fc-small-button";mileageOk.textContent="ОК";mileageEditor.append(mileageInput,mileageOk);
     mileageToggle.addEventListener("click",()=>{mileageEditor.hidden=!mileageEditor.hidden;if(!mileageEditor.hidden)mileageInput.querySelector("input").focus();});
     mileageEditor.addEventListener("submit",async event=>{event.preventDefault();const next=Number(mileageInput.querySelector("input").value);if(!Number.isInteger(next)||next<Number(v.last_oil_mileage||0)||next>2000000){note("Пробег должен быть не меньше отметки замены масла.");return;}mileageOk.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id+"/mileage",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({current_mileage:next})});await loadAll();note("Пробег обновлён.");}catch(error){note(error.message);mileageOk.disabled=false;}});
-    identity.append(title,model,mileageQuick,mileageEditor,oilProgress);overview.append(identity);
+    identity.append(identityLine,mileageOsagoRow,mileageEditor,oilProgress);overview.append(identity);
     const actions=document.createElement("div");actions.className="fc-vehicle-overview-actions";
     const edit=editDialog;
-    const headGear=$("vehicle-head-settings");if(headGear){headGear.hidden=false;headGear.onclick=()=>{if(!v){prepareCreate();return;}vehicleCreating=false;activeVehicleId=Number(v.id);setFormValues(v);const deleteAction=editHost?.querySelector(".fc-vehicle-delete");if(deleteAction)deleteAction.hidden=false;form.querySelector('button[type="submit"]').textContent="Сохранить изменения";if(editTitle)editTitle.textContent="Редактировать автомобиль";if(typeof edit?.showModal==="function")edit.showModal();else edit?.setAttribute("open","");form.elements.name.focus();};}
+    const headGear=$("vehicle-head-settings");if(headGear){headGear.hidden=true;headGear.onclick=null;}
+    const settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="fc-icon-button fc-vehicle-summary-settings";settingsButton.textContent="⚙";settingsButton.setAttribute("aria-label","Настройки автомобиля");settingsButton.title="Настройки автомобиля";
+    settingsButton.addEventListener("click",()=>{if(!v){prepareCreate();return;}vehicleCreating=false;activeVehicleId=Number(v.id);setFormValues(v);const deleteAction=editHost?.querySelector(".fc-vehicle-delete");if(deleteAction)deleteAction.hidden=false;form.querySelector('button[type="submit"]').textContent="Сохранить изменения";if(editTitle)editTitle.textContent="Редактировать автомобиль";if(typeof edit?.showModal==="function")edit.showModal();else edit?.setAttribute("open","");form.elements.name.focus();});
     setFormValues(v);
     form.elements.plate.hidden=false;
     ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
@@ -191,7 +199,7 @@
       vehicles.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=item.name;picker.append(option);});
       picker.value=String(v.id);picker.addEventListener("change",()=>{activeVehicleId=Number(picker.value);loadAll();});actions.append(picker);
     }
-    const add=document.createElement("button");add.type="button";add.className="fc-text-button fc-vehicle-add-link";add.textContent="＋ Авто";add.title="Добавить автомобиль";add.addEventListener("click",prepareCreate);actions.append(add);
+    const add=document.createElement("button");add.type="button";add.className="fc-text-button fc-vehicle-add-link";add.textContent="＋ Авто";add.title="Добавить автомобиль";add.addEventListener("click",prepareCreate);actions.append(add,settingsButton);
     const remove=document.createElement("button");remove.type="button";remove.className="fc-small-button fc-vehicle-delete";remove.textContent="Удалить автомобиль";
     remove.addEventListener("click",async()=>{const confirmDelete=await vehicleChoiceModal("Удалить автомобиль «"+v.name+"» и его профиль? Записи журнала также будут удалены.","Удалить автомобиль","Оставить");if(!confirmDelete)return;remove.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});activeVehicleId=null;await loadAll();note("Автомобиль удалён.");}catch(error){note(error.message);remove.disabled=false;}});
     const existingDelete=editHost?.querySelector(".fc-vehicle-delete");if(existingDelete)existingDelete.remove();
