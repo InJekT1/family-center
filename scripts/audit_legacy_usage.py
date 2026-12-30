@@ -113,7 +113,7 @@ def main() -> int:
                 asset_name = candidate.removeprefix("static/")
                 if candidate in content or f"/assets/{asset_name}" in content or f"/static/{asset_name}" in content:
                     reasons.append("static_asset_reference")
-                if re.search(r"filename\\s*=\\s*['\\\"]" + re.escape(asset_name) + r"['\\\"]", content):
+                if f"filename='{asset_name}'" in content or f'filename="{asset_name}"' in content:
                     reasons.append("static_asset_reference")
             else:
                 if basename in content:
