@@ -47,7 +47,7 @@
   });
   const workspacePermissionFields = [
     ["can_shopping", "Покупки"], ["can_recipes", "Рецепты"],
-    ["can_finance", "Финансы"], ["can_tasks", "Задачи и календарь"],
+    ["can_finance", "Финансы"], ["can_tasks", "Дела и календарь"],
     ["can_auto", "Автомобиль"], ["can_home", "Дом и вещи"],
     ["can_health", "Здоровье"], ["can_chat", "Чат"]
   ];
