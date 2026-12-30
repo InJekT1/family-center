@@ -842,9 +842,18 @@ def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow",
             allocation_details.append({"source_account_id": source.id, "source_name": source.name,
                 "amount": amount, "action": action, "destination_account_id": destination.id,
                 "destination_name": destination.name, "transfer_id": transfer.id})
+        close_day, cycle_mode = configured_cycle_settings(
+            db, family_id=period.family_id, owner_id=period.workspace_owner_id
+        )
+        income_window_start, income_window_end = transaction_bounds(
+            period.start_date, period.end_date, "income", cycle_mode
+        )
         snapshot = {
             "period_id": period.id, "start_date": period.start_date.isoformat(),
-            "end_date": period.end_date.isoformat(), "income": income,
+            "end_date": period.end_date.isoformat(), "close_day": close_day,
+            "cycle_mode": cycle_mode,
+            "income_start_date": income_window_start.isoformat(),
+            "income_end_date": income_window_end.isoformat(), "income": income,
             "expense": expense, "balance": round(income - expense, 2),
             "category_totals": category_totals,
             "income_by_member": [
