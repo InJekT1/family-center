@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Import V2 independently and verify the public deployment route registry."""
+"""Import V2 independently and verify the public deployment route registry.
+
+This check deliberately does not import the legacy app package.
+"""
 from app.v2.main import app
 
 
