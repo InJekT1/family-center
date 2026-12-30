@@ -30,3 +30,12 @@ jobs:
           FC_DATABASE_URL: "sqlite:///:memory:"
           FC_TIMEZONE: Europe/Moscow
         run: python scripts/check_v2_smoke.py
+
+      - name: Run complete V2 Python regression suite
+        run: python -m unittest discover -s tests -p "test_v2*.py" -v
+
+      - name: Check all V2 JavaScript syntax
+        run: |
+          for file in static/v2/*.js; do
+            node --check "$file"
+          done
