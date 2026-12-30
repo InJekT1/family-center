@@ -113,6 +113,7 @@
       if(form.elements.is_shared)form.elements.is_shared.checked=Boolean(item?.is_shared);
     };
     const prepareCreate=()=>{
+      vehicleFormError("");
       vehiclePreviousId=activeVehicleId;activeVehicleId=null;vehicleCreating=true;setFormValues(null);
       form.querySelector('button[type="submit"]').textContent="Сохранить автомобиль";form.elements.plate.hidden=false;
       ["fuel_price","oil_interval","tank_volume","avg_consumption","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","oil_warn_km","parts_note","osago_expires_on","is_shared"].forEach(key=>{const el=form.elements[key];if(el)el.closest("label")?.removeAttribute("hidden");});
@@ -154,12 +155,14 @@
     const overdue=Boolean(v.oil_overdue)||left<0,dueSoon=Boolean(v.oil_due_soon)||(!overdue&&left<=Number(v.oil_warn_km??1000));
     const oil=document.createElement("span");oil.className="fc-vehicle-oil"+(overdue?" is-overdue":dueSoon?" is-warning":"");
     oil.textContent=overdue?"Замена масла просрочена на "+Math.abs(left).toLocaleString("ru-RU")+" км":dueSoon?"Скоро замена масла · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км":"До замены масла · осталось "+Math.max(0,left).toLocaleString("ru-RU")+" км";
-    const osago=document.createElement("span");osago.className="fc-vehicle-osago";
+    const osago=document.createElement(v.osago_expires_on?"span":"button");
+    osago.className="fc-vehicle-osago";
+    if(!v.osago_expires_on){osago.type="button";osago.textContent="＋ ОСАГО";osago.classList.add("is-empty","fc-vehicle-osago-action");}
     if(v.osago_expires_on){
       const expiry=new Date(v.osago_expires_on+"T00:00:00");const todayDate=new Date();todayDate.setHours(0,0,0,0);const days=Math.ceil((expiry-todayDate)/86400000);
       osago.textContent=days<0?"ОСАГО: -"+Math.abs(days)+" дн.":"ОСАГО до "+expiry.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit"});
       osago.classList.toggle("is-overdue",days<0);osago.classList.toggle("is-warning",days>=0&&days<=30);
-    }else{osago.textContent="ОСАГО: —";osago.classList.add("is-empty");}
+    }
     const oilProgress=document.createElement("div");oilProgress.className="fc-vehicle-oil-progress";
     const oilTrack=document.createElement("div");oilTrack.className="fc-vehicle-oil-track";
     const oilFill=document.createElement("span");oilFill.style.width=Math.max(0,Math.min(100,(Number(v.oil_interval||1)-Math.max(0,left))/Number(v.oil_interval||1)*100))+"%";oilTrack.append(oilFill);
@@ -167,9 +170,20 @@
 
     const actions=document.createElement("div");actions.className="fc-vehicle-overview-actions";
     const edit=editDialog;
+    const openVehicleSettings=(focusOsago=false)=>{
+      vehicleFormError("");
+      vehicleCreating=false;activeVehicleId=Number(v.id);setFormValues(v);
+      const deleteAction=editHost?.querySelector(".fc-vehicle-delete");if(deleteAction)deleteAction.hidden=false;
+      form.querySelector('button[type="submit"]').textContent="Сохранить изменения";
+      if(editTitle)editTitle.textContent="Редактировать автомобиль";
+      if(typeof edit?.showModal==="function")edit.showModal();else edit?.setAttribute("open","");
+      const target=focusOsago?form.elements.osago_expires_on:form.elements.name;
+      target?.focus();
+    };
+    if(!v.osago_expires_on)osago.addEventListener("click",()=>openVehicleSettings(true));
     const headGear=$("vehicle-head-settings");if(headGear){headGear.hidden=true;headGear.onclick=null;}
     const settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="fc-icon-button fc-vehicle-summary-settings";settingsButton.textContent="⚙";settingsButton.setAttribute("aria-label","Настройки автомобиля");settingsButton.title="Настройки автомобиля · Обновить пробег";
-    settingsButton.addEventListener("click",()=>{if(!v){prepareCreate();return;}vehicleCreating=false;activeVehicleId=Number(v.id);setFormValues(v);const deleteAction=editHost?.querySelector(".fc-vehicle-delete");if(deleteAction)deleteAction.hidden=false;form.querySelector('button[type="submit"]').textContent="Сохранить изменения";if(editTitle)editTitle.textContent="Редактировать автомобиль";if(typeof edit?.showModal==="function")edit.showModal();else edit?.setAttribute("open","");form.elements.name.focus();});
+    settingsButton.addEventListener("click",()=>{if(!v){prepareCreate();return;}openVehicleSettings(false);});
     setFormValues(v);
     form.elements.plate.hidden=false;
     ["fuel_price","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","is_shared"].forEach(key=>{
@@ -708,7 +722,10 @@
     node.textContent=message;node.hidden=!message;
   };
   $("vehicle-form")?.addEventListener("submit",async e=>{
-    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
+    e.preventDefault();
+    const form=e.currentTarget,b=form.querySelector("button[type=submit]");
+    const editDialog=$("vehicle-edit-details"),editHost=$("vehicle-edit-form-host");
+    b.disabled=true;
     vehicleFormError();
     const data=Object.fromEntries(new FormData(form));
     data.osago_expires_on=String(data.osago_expires_on||"").trim()||null;
