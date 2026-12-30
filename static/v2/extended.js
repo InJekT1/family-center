@@ -744,11 +744,11 @@
     const liters=Number(refuelLiters.value),price=Number(refuelPrice.value),amount=Number(refuelAmount.value);
     if(source==="liters"&&refuelLiters.value.trim()!==""&&price>0){
       refuelAmount.value=(liters*price).toFixed(2);
-    }else if(source==="amount"&&refuelLiters.value.trim()===""&&refuelAmount.value.trim()!==""&&price>0){
+    }else if(source==="amount"&&refuelLiters.value.trim()===""&&refuelAmount.value.trim()!==""&&amount>0&&price>0){
       refuelLiters.value=(amount/price).toFixed(2);
     }else if(source==="price"){
       if(refuelLiters.value.trim()!==""&&price>0)refuelAmount.value=(liters*price).toFixed(2);
-      else if(refuelAmount.value.trim()!==""&&price>0)refuelLiters.value=(amount/price).toFixed(2);
+      else if(refuelAmount.value.trim()!==""&&amount>0&&price>0)refuelLiters.value=(amount/price).toFixed(2);
     }
   };
   if(refuelForm&&!refuelForm.dataset.bound){
@@ -764,7 +764,7 @@
       const liters=litersRaw===""?null:Number(litersRaw),amount=amountRaw===""?0:Number(amountRaw);
       if(liters!==null&&(!Number.isFinite(liters)||liters<=0)){note("Укажите корректное количество литров.");return;}
       if(!Number.isFinite(amount)||amount<0){note("Укажите корректную сумму заправки.");return;}
-      if(liters===null&&amount<=0){note("Укажите литры или сумму заправки.");return;}
+      if(liters===null&&amountRaw===""){note("Укажите литры или сумму заправки.");return;}
       const button=refuelForm.querySelector('button[type="submit"]');button.disabled=true;
       try{
         await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
