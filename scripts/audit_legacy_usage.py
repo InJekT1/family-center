@@ -109,6 +109,12 @@ def main() -> int:
                     imported = imports_by_file.get(source_path, set())
                     if module_name in imported:
                         reasons.append("python_import")
+            elif candidate.startswith("static/"):
+                asset_name = candidate.removeprefix("static/")
+                if candidate in content or f"/assets/{asset_name}" in content or f"/static/{asset_name}" in content:
+                    reasons.append("static_asset_reference")
+                if re.search(r"filename\\s*=\\s*['\\\"]" + re.escape(asset_name) + r"['\\\"]", content):
+                    reasons.append("static_asset_reference")
             else:
                 if basename in content:
                     reasons.append("filename")
