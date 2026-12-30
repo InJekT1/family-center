@@ -955,10 +955,15 @@
             <button type="button" data-vehicle-tab="trip" role="tab" aria-selected="false">Дальняя поездка</button>
           </div>
           <section id="vehicle-panel-journal" class="fc-vehicle-panel">
-            <div class="fc-vehicle-journal-actions"><details class="fc-meal-tools" id="vehicle-log-details"><summary class="fc-primary-button">＋ Запись</summary>
+            <div class="fc-vehicle-journal-actions">
+              <button type="button" class="fc-primary-button" id="vehicle-add-log-open">＋ Запись</button>
+              <button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Регламент ТО</button>
+            </div>
+            <dialog id="vehicle-log-dialog" class="fc-vehicle-calc-dialog" aria-labelledby="vehicle-log-dialog-title">
+              <div class="fc-dialog-head"><h2 id="vehicle-log-dialog-title">Новая запись</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div>
               <form class="fc-meal-form" id="vehicle-log-form">
-                <select name="log_type" aria-label="Тип записи"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
-                <input name="title" maxlength="180" placeholder="Что сделано или куплено" required>
+                <label>Тип операции<select name="log_type"><option value="fuel">Заправка</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select></label>
+                <label>Название / что сделано<input name="title" maxlength="180" placeholder="АЗС или вид топлива" required></label>
                 <div class="fc-meal-form-row"><label>Пробег, км<input name="mileage" type="number" min="0" max="2000000" required></label><label>Сумма, ₽<input name="amount" type="number" min="0" step="0.01" value="0" required></label></div>
                 <label id="vehicle-liters-field">Литры при заправке<input name="liters" type="number" min="0.01" max="1000" step="0.01" placeholder="Объём заправки"></label>
                 <label>Источник списания<select name="fund_source"><option value="fuel" selected>Фонд «Бензин»</option><option value="maintenance">Фонд «ТО и ремонт»</option><option value="general">Общий бюджет</option></select></label>
@@ -966,13 +971,16 @@
                 <textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea>
                 <button type="submit" class="fc-small-button">Добавить запись</button>
               </form>
-            </details><button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Регламент ТО</button>
-            </div>
+            </dialog>
+            <dialog id="vehicle-maintenance-dialog" class="fc-vehicle-calc-dialog" aria-labelledby="vehicle-maintenance-dialog-title">
+              <div class="fc-dialog-head"><h2 id="vehicle-maintenance-dialog-title">Регламент ТО</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div>
+              <div id="vehicle-maintenance-editor"></div>
+            </dialog>
             <section class="fc-vehicle-maintenance">
               <div class="fc-vehicle-section-head"><strong>Регламент ТО</strong></div>
-              <div id="vehicle-maintenance-editor"></div>
               <div id="vehicle-maintenance-list" class="fc-data-list"></div>
             </section>
+            <section id="vehicle-recent-logs" class="fc-vehicle-recent-logs" aria-label="Последние записи"><div class="fc-vehicle-section-head"><strong>Последние записи</strong></div><div id="vehicle-recent-logs-list" class="fc-data-list"></div></section>
             <div class="fc-vehicle-month-spend"><strong id="vehicle-month-spend-label">Траты за текущий месяц: — (— записей)</strong><button type="button" class="fc-small-button" id="vehicle-month-spend-open">Все траты за месяц</button></div><dialog id="vehicle-month-spend-dialog" class="fc-vehicle-calc-dialog"><div class="fc-dialog-head"><h2>Траты автомобиля за месяц</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div><details class="fc-meal-tools" id="vehicle-filters-details"><summary>Фильтры</summary>
               <div class="fc-calendar-task-tools">
                 <select id="vehicle-log-filter" aria-label="Тип записи автомобиля"><option value="all">Все записи</option><option value="fuel">Заправки</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
