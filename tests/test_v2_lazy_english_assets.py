@@ -16,16 +16,16 @@ class LazyEnglishAssetsTests(unittest.TestCase):
 
     def test_english_payload_is_not_downloaded_during_initial_page_load(self):
         english_tags = re.findall(r'<script[^>]+src=["\']([^"\']*english[^"\']*)["\']', self.template)
-        self.assertEqual(english_tags, ["/assets/v2/english_loader.js"])
+        self.assertEqual(english_tags, ["/assets/v2/english_loader.js?v={{ asset_version }}"])
         self.assertIn('id="english-loader-status"', self.template)
 
     def test_loader_preserves_dependency_order_and_loads_only_once(self):
         expected = [
             "english_a1_full.js", "english_grammar_a1.js", "english_vocabulary_registry.js",
             "english_content_a2.js", "english_content_b1.js", "english_content_b2.js",
-            "english_content_c1.js", "english_content_c2.js", "english_practice.js",
-            "english_practice_levels.js", "english.js", "english_assessment.js",
-            "english_study_plan.js", "english_sync.js",
+            "english_practice.js", "english_practice_levels.js", "english.js",
+            "english_assessment.js", "english_study_plan.js", "english_sync.js",
+            "english_content_c1.js", "english_content_c2.js",
         ]
         positions = [self.loader.index(name) for name in expected]
         self.assertEqual(positions, sorted(positions))
@@ -54,8 +54,8 @@ class LazyEnglishAssetsTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion", self.css)
 
     def test_browser_smoke_matches_the_intentional_essential_layout(self):
-        self.assertIn('page.locator("#meals-card").wait_for(state="hidden")', self.e2e)
-        self.assertIn("first-visit essential layout deliberately hides", self.e2e)
+        self.assertIn('page.locator("#english-card").wait_for(state="hidden")', self.e2e)
+        self.assertIn('page.locator("#today-priority-list").wait_for(state="attached")', self.e2e)
         self.assertIn('not url.endswith("/english_loader.js")', self.e2e)
 
 
