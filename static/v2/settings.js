@@ -158,7 +158,7 @@
       if (profileForm.elements[key]) profileForm.elements[key].checked = Boolean(value);
     });
     const sectionVisibility = {
-      show_tasks: "tasks-card",
+      show_tasks: ["today-todos-card", "today-quick-task"],
       show_budget: "finance-card",
       show_shopping: "shopping-card",
       show_recipes: "meals-card",
