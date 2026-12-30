@@ -21,6 +21,14 @@ jobs:
   v2-quality:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      FC_ENV: test
+      FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
+      FC_DATABASE_URL: "sqlite:///:memory:"
+      FC_TIMEZONE: Europe/Moscow
+      FC_COOKIE_SECURE: "0"
+      SESSION_SECRET: ci-only-session-secret
+      VOICE_UPLOAD_DIR: /tmp/family-center-voice
     steps:
       - name: Checkout
         uses: actions/checkout@v4
