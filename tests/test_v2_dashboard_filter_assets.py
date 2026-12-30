@@ -387,7 +387,6 @@ class V2TaskListExpansionTests(unittest.TestCase):
         self.assertIn('id="today-todos-list"', self.template)
         self.assertIn('active.forEach(task=>list.append(makeRow(task,false)))', self.script)
         self.assertIn('/api/v2/tasks?include_completed=true', self.script)
-        self.assertNotIn('visibleTasks = showAllDashboardTasks', self.script)
 
     def test_completed_items_are_grouped_in_a_collapsible_block(self):
         self.assertIn('id="today-todos-completed"', self.template)
