@@ -25,7 +25,7 @@ class V2MigrationTests(unittest.TestCase):
             config = Config(str(root / "alembic.ini"))
             config.set_main_option("script_location", str(root / "migrations"))
             config.set_main_option("sqlalchemy.url", url)
-            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0054_v2_push_subscriptions"])
+            self.assertEqual(ScriptDirectory.from_config(config).get_heads(), ["0055_finance_cycle_settings_and_close_snapshots"])
             command.upgrade(config, "head")
             created = set(inspect(engine).get_table_names())
             self.assertTrue({
@@ -38,7 +38,8 @@ class V2MigrationTests(unittest.TestCase):
                 "finance_mandatory_payment_runs_v2", "finance_account_transfers_v2",
                 "legacy_record_maps_v2", "workspace_access_v2", "birthdays_v2", "health_records_v2", "home_items_v2", "english_progress_v2", "vehicle_profiles_v2", "vehicle_logs_v2", "family_statuses_v2",
                 "chat_rooms_v2", "chat_messages_v2", "notification_preferences_v2", "vehicle_maintenance_rules_v2",
-                "medication_courses_v2", "medication_doses_v2", "child_measurements_v2", "alembic_version",
+                "medication_courses_v2", "medication_doses_v2", "child_measurements_v2",
+                "finance_cycle_settings_v2", "finance_period_close_snapshots_v2", "alembic_version",
             }.issubset(created))
             account_columns = {column["name"] for column in inspect(engine).get_columns("finance_accounts_v2")}
             self.assertTrue({"sub_tag", "is_main", "months_to_goal", "allocation_percent", "is_manual_percent", "allowed_users"}.issubset(account_columns))
@@ -61,6 +62,10 @@ class V2MigrationTests(unittest.TestCase):
             self.assertTrue({"author_name", "is_archived"} <= finance_transaction_columns)
             finance_period_columns = {column["name"] for column in inspect(engine).get_columns("finance_periods_v2")}
             self.assertIn("close_snapshot_json", finance_period_columns)
+            cycle_settings_columns = {column["name"] for column in inspect(engine).get_columns("finance_cycle_settings_v2")}
+            self.assertTrue({"family_id", "workspace_owner_id", "close_day", "cycle_mode"} <= cycle_settings_columns)
+            close_snapshot_columns = {column["name"] for column in inspect(engine).get_columns("finance_period_close_snapshots_v2")}
+            self.assertTrue({"period_id", "family_id", "workspace_owner_id", "closed_by", "allocation_json", "snapshot_json", "created_at"} <= close_snapshot_columns)
             home_columns = {column["name"] for column in inspect(engine).get_columns("home_items_v2")}
             self.assertTrue({"family_id", "owner_id", "item_name", "category", "room", "storage_location", "brand_model", "serial_number", "purchase_date", "warranty_until", "maintenance_date", "notes", "is_shared"} <= home_columns)
             home_family_column = next(column for column in inspect(engine).get_columns("home_items_v2") if column["name"] == "family_id")
