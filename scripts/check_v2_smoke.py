@@ -3,6 +3,12 @@
 
 This check deliberately does not import the legacy app package.
 """
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
 from app.v2.main import app
 
 
