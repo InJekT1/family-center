@@ -1825,12 +1825,13 @@
         new Intl.NumberFormat("ru-RU", {style:"currency",currency:"RUB",maximumFractionDigits:2})
           .format(Number(preview.period_free_budget_balance || 0));
       const accounts = preview.accounts || [];
-      if (!accounts.length) {
+      const sourceAccounts = preview.positive_accounts || accounts.filter(item => Number(item.balance || 0) > 0);
+      if (!sourceAccounts.length) {
         const empty = document.createElement("p"); empty.className = "fc-list-empty";
         empty.textContent = "Положительных остатков фондов и счетов нет. Период можно закрыть без распределения.";
         financeCloseRows.append(empty);
       }
-      accounts.forEach((account) => {
+      sourceAccounts.forEach((account) => {
         const row = document.createElement("div");
         row.className = "fc-finance-close-allocation";
         row.dataset.sourceAccountId = String(account.id);
