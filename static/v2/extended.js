@@ -767,8 +767,10 @@
       archiveItems.push({
         archive_type:"period",occurred_at:period.closed_at||period.end_date,
         start_date:period.start_date,end_date:period.end_date,snapshot,
-        archive_meta:"Доходы "+Number(snapshot.income||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+
-          " ₽ · расходы "+Number(snapshot.expense||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+
+        archive_meta:"Окна: доходы "+String(snapshot.income_start_date||period.start_date)+"–"+String(snapshot.income_end_date||period.start_date)+
+          " · расходы "+String(period.start_date)+"–"+String(period.end_date)+
+          " · суммы: доходы "+Number(snapshot.income||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+
+          " ₽, расходы "+Number(snapshot.expense||0).toLocaleString("ru-RU",{minimumFractionDigits:2,maximumFractionDigits:2})+
           " ₽ · "+(distributions.length?distributions.join("; "):"остатки оставлены в фондах")
       });
     });
