@@ -914,6 +914,16 @@
             <div class="fc-vehicle-section-head"><strong>Авто-фонды</strong><span id="vehicle-general-balance" class="fc-form-hint">Общий бюджет: —</span></div><div class="fc-vehicle-fund-controls"><button type="button" class="fc-primary-button" id="vehicle-refuel-shortcut">Заправить</button><button type="button" class="fc-small-button" id="vehicle-fund-manage">± Фонды</button><button type="button" class="fc-icon-button" id="vehicle-rollover-fuel" title="Перенести остаток бензина в ТО и ремонт" aria-label="Перенести остаток бензина в ТО и ремонт" hidden>⇄</button></div>
             <div id="vehicle-funds" class="fc-vehicle-funds-grid"><p class="fc-list-empty">Загружаем фонды…</p></div>
 <dialog id="vehicle-fund-manage-dialog" class="fc-vehicle-calc-dialog"><div class="fc-dialog-head"><h2>Пополнить / Списать</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div><form id="vehicle-fund-manage-form" class="fc-meal-form"><label>Фонд<select name="fund_name"><option>Бензин</option><option>ТО и ремонт</option></select></label><label>Действие<select name="action"><option value="topup">Пополнить из общего бюджета</option><option value="withdraw">Списать</option><option value="rollover">Перенести остаток бензина в ТО</option></select></label><label>Сумма, ₽<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><p class="fc-form-hint" id="vehicle-fund-manage-hint">Пополнение выполняется из общего бюджета.</p><button type="submit" class="fc-primary-button">Выполнить</button></form></dialog>
+            <dialog id="vehicle-refuel-dialog" class="fc-vehicle-calc-dialog" aria-labelledby="vehicle-refuel-title">
+              <div class="fc-dialog-head"><h2 id="vehicle-refuel-title">Быстрая заправка</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div>
+              <form id="vehicle-refuel-form" class="fc-meal-form">
+                <label>Литры, л<input name="liters" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" placeholder="Например, 42"></label>
+                <label>Цена за литр, ₽<input name="price_per_liter" type="number" min="0.01" max="1000" step="0.01" inputmode="decimal" placeholder="Цена за литр"></label>
+                <label>Сумма, ₽<input name="amount" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Сумма заправки"></label>
+                <label>Источник списания<select name="fund_source"><option value="fuel" selected>Фонд «Бензин»</option><option value="maintenance">Фонд «ТО и ремонт»</option><option value="general">Общий бюджет</option></select></label>
+                <button type="submit" class="fc-primary-button">Сохранить заправку</button>
+              </form>
+            </dialog>
           </section>
         </div>
         <div id="vehicle-form-slot">
