@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "fc-v2-dashboard-layout";
   const labels = {
-    today: "Важное сегодня", "tasks-card": "Задачи", "birthdays-card": "Дни рождения",
+    today: "Важные дела", "today-todos-card": "Дела на сегодня", "birthdays-card": "Дни рождения",
     "calendar-card": "Семейный календарь", "finance-card": "Финансы", "shopping-card": "Покупки",
     "meals-card": "Меню и рецепты", "health-card": "Здоровье", "medication-card": "Лекарства",
     "vehicle-card": "Автомобиль", "storage-card": "Дом и вещи", "family-chat-card": "Семейный чат",
@@ -25,7 +25,7 @@
     state.compact = hasSavedLayout ? Boolean(state.compact) : true;
     state.layout = ["essential", "all", "custom"].includes(state.layout) ? state.layout : (hasSavedLayout ? "custom" : "essential");
     const keyOf = (card) => card.id || card.dataset.fcUxKey;
-    const essentialTodayCards = new Set(["today-priority-card", "today-fund-balances", "today-quick-add", "tasks-card", "finance-card", "shopping-card"]);
+    const essentialTodayCards = new Set(["today-priority-card", "today-fund-balances", "today-quick-add", "today-todos-card", "finance-card", "shopping-card"]);
     if (!hasSavedLayout) {
       state.hidden = cards().filter(card => card.dataset.section === "today" && !essentialTodayCards.has(card.id)).map(keyOf);
     } else if (state.layout === "essential") {
