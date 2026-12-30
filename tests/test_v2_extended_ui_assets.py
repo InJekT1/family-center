@@ -54,10 +54,15 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         self.assertIn('result.budgeted_amount', self.script)
 
     def test_vehicle_funds_and_calculators_are_integrated(self):
-        for element_id in ("vehicle-funds", "vehicle-general-balance", "vehicle-rollover-fuel",
+        for element_id in ("vehicle-funds", "vehicle-general-balance",
                            "vehicle-panel-journal", "vehicle-panel-monthly", "vehicle-panel-trip",
                            "vehicle-month-save-topup", "vehicle-trip-stops"):
             self.assertIn(f'id="{element_id}"', self.template)
+        self.assertNotIn('id="vehicle-rollover-fuel"', self.template)
+        self.assertNotIn('$("vehicle-rollover-fuel")', self.script)
+        self.assertIn('row.addEventListener("click",openFundManage)', self.script)
+        self.assertIn('fundSelect.value=item.name', self.script)
+        self.assertIn('grid-template-columns:1fr 1fr!important', self.styles)
         router = (self.root / "app/v2/modules/extended/router.py").read_text(encoding="utf-8")
         models = (self.root / "app/v2/modules/extended/models.py").read_text(encoding="utf-8")
         finance = (self.root / "app/v2/modules/finance/account_service.py").read_text(encoding="utf-8")
