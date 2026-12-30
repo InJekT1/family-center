@@ -208,3 +208,30 @@ class LegacyRecordMap(Base):
             name="uq_legacy_record_map_v2_destination",
         ),
     )
+
+
+class FinanceCycleSettings(Base):
+    __tablename__ = "finance_cycle_settings_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
+    close_day: Mapped[int] = mapped_column(Integer, nullable=False, default=10, server_default="10")
+    cycle_mode: Mapped[str] = mapped_column(String(24), nullable=False, default="salary_overlap", server_default="salary_overlap")
+    __table_args__ = (
+        Index("uq_finance_cycle_settings_v2_family", "family_id", unique=True,
+              sqlite_where=text("family_id IS NOT NULL"), postgresql_where=text("family_id IS NOT NULL")),
+        Index("uq_finance_cycle_settings_v2_workspace", "workspace_owner_id", unique=True,
+              sqlite_where=text("family_id IS NULL"), postgresql_where=text("family_id IS NULL")),
+    )
+
+
+class PeriodCloseSnapshot(Base):
+    __tablename__ = "finance_period_close_snapshots_v2"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    period_id: Mapped[int] = mapped_column(ForeignKey("finance_periods_v2.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    family_id: Mapped[int | None] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), nullable=True, index=True)
+    workspace_owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
+    closed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    allocation_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    snapshot_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
