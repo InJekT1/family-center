@@ -21,13 +21,14 @@
   const parseOne = phrase => {
     const source = String(phrase || "").trim();
     if (!source) return [];
-    const pattern = /\b(в|до)\s+(\d{1,2})(?::([0-5]\d))?\s*(утра|дня|вечера|ночи)?|\b(\d{1,2}):([0-5]\d)\b/gi;
+    const pattern = /(^|[\s,;])(?:(в|до)\s+(\d{1,2})(?::([0-5]\d))?\s*(утра|дня|вечера|ночи)?|(\d{1,2}):([0-5]\d))/gi;
     const markers = [];
     let match;
     while ((match = pattern.exec(source)) !== null) {
-      const hour = match[2] || match[5], minute = match[3] || match[6] || "00";
-      const time = toTime(hour, minute, match[4]);
-      if (time) markers.push({ start: match.index, end: pattern.lastIndex, time });
+      const hour = match[3] || match[6], minute = match[4] || match[7] || "00";
+      const suffix = match[5] || "";
+      const time = toTime(hour, minute, suffix);
+      if (time) markers.push({ start: match.index + match[1].length, end: pattern.lastIndex, time });
     }
     if (!markers.length) {
       const title = cleanTitle(source);
