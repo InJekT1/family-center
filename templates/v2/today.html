@@ -104,7 +104,7 @@
         <div class="fc-priority-list" id="today-priority-list" aria-live="polite">
           <div class="fc-empty">
             <span class="fc-empty-symbol">✓</span>
-            <span>Здесь появятся задачи, события и дни рождения на сегодня.</span>
+            <span>Здесь появятся дела, события и дни рождения на сегодня.</span>
           </div>
         </div>
       </article>
@@ -122,64 +122,20 @@
         </div>
       </article>
 
-<section class="fc-today-quick-add" data-section="today" aria-label="Быстрое добавление"><input id="today-quick-text" type="text" maxlength="200" placeholder="Добавить дело или покупку…" aria-label="Что нужно сделать или купить"><button type="button" id="today-quick-task">✓ В задачи</button><button type="button" id="today-quick-shopping">🛒 В покупки</button></section>
-
-      <article class="fc-card fc-card-side" id="tasks-card" data-section="today" hidden>
-        <div class="fc-card-head">
-          <div class="fc-card-title"><span class="fc-card-icon">▦</span> Задачи</div>
-          <span class="fc-card-link">Все задачи</span>
-        </div>
-        <div class="fc-metric-row">
-          <div class="fc-metric">
-            <div class="fc-metric-label">Открыто</div>
-            <div class="fc-metric-value" id="task-open-count">0</div>
-            <div class="fc-metric-note">В работе</div>
-          </div>
-          <div class="fc-metric">
-            <div class="fc-metric-label">Выполнено</div>
-            <div class="fc-metric-value" id="task-done-count">0</div>
-            <div class="fc-metric-note">Выполнено</div>
-          </div>
-        </div>
-        <label class="fc-form-hint" for="task-assignee-filter">Показать задачи</label>
-        <select id="task-assignee-filter" aria-label="Фильтр задач по исполнителю">
-          <option value="">Все исполнители</option>
-        </select>
-        <button type="button" class="fc-small-button" id="task-assignee-reset">Сбросить фильтр</button><button type="button" class="fc-small-button" id="task-filters-reset">Очистить все фильтры</button>
-        <input id="task-search-filter" type="search" maxlength="120" placeholder="Найти задачу" aria-label="Поиск задач">
-        <select id="task-due-filter" aria-label="Фильтр задач по сроку"><option value="all">Все сроки</option><option value="overdue">Просроченные</option><option value="upcoming">Предстоящие</option><option value="undated">Без срока</option></select>
-        <select id="task-repeat-filter" aria-label="Фильтр повторяющихся задач"><option value="all">Все задачи</option><option value="recurring">Повторяющиеся</option><option value="once">Без повтора</option></select>
-        <div class="fc-data-list" id="tasks-list"><p class="fc-list-empty">Пока нет задач.</p></div>
-        <div class="fc-calendar-task-tools"><span id="tasks-visible-count" class="fc-form-hint" role="status" aria-live="polite"></span><button type="button" class="fc-small-button" id="tasks-show-all" aria-controls="tasks-list" aria-expanded="false" hidden>Показать все</button></div>
-        <form class="fc-quick-form" id="quick-task-form">
-          <input name="title" maxlength="200" placeholder="Новая задача" aria-label="Новая задача" required>
-          <input name="due_at" type="datetime-local" aria-label="Срок задачи (необязательно)" title="Срок задачи (необязательно)">
-          <details class="fc-task-create-assignees fc-task-create-repeat">
-            <summary>Повтор задачи</summary>
-            <label class="fc-form-hint" for="quick-task-repeat">Период</label>
-            <select id="quick-task-repeat" name="repeat_interval" aria-label="Период повторения задачи">
-              <option value="once">Без повтора</option>
-              <option value="daily">Каждый день</option>
-              <option value="weekly">Каждую неделю</option>
-              <option value="monthly">Каждый месяц</option>
-              <option value="3months">Каждые 3 месяца</option>
-              <option value="6months">Каждые 6 месяцев</option>
-              <option value="yearly">Каждый год</option>
-              <option value="custom">Своя дата</option>
-            </select>
-            <label id="quick-task-custom-next-wrap" class="fc-form-hint" for="quick-task-custom-next" hidden>Следующее выполнение</label>
-            <input id="quick-task-custom-next" name="custom_next_at" type="datetime-local" aria-label="Следующая дата повторяющейся задачи" hidden>
-            <small class="fc-form-hint">Для повтора обязательно укажите срок задачи.</small>
-          </details>
-          <details class="fc-task-create-assignees">
-            <summary>Назначить исполнителей</summary>
-            <div id="quick-task-assignees" class="fc-task-assignees" aria-label="Исполнители задачи">
-              <span class="fc-form-hint">Участники семьи загрузятся после входа.</span>
-            </div>
-          </details>
-          <button type="submit" aria-label="Добавить задачу">＋</button>
-        </form>
-      </article>
+<section class="fc-today-quick-add" data-section="today" aria-label="Быстрое добавление">
+  <div class="fc-today-quick-input-row">
+    <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Дело или покупка…" aria-label="Что нужно сделать или купить"></textarea>
+    <button type="button" class="fc-today-voice-button" id="today-todo-voice" aria-label="Голосовой ввод" title="Надиктовать дела">🎙</button>
+    <button type="button" class="fc-today-list-mode" id="today-todo-list-mode" aria-pressed="false">Списком</button>
+  </div>
+  <div class="fc-todo-voice-panel" id="today-todo-voice-panel" hidden><span class="fc-todo-recording-dot"></span><strong>Идёт запись</strong><span id="today-todo-voice-status" role="status" aria-live="polite">Слушаю вас…</span><button type="button" id="today-todo-voice-stop">Стоп</button></div>
+  <div class="fc-today-quick-actions"><button type="button" id="today-quick-task">✓ В дела</button><button type="button" id="today-quick-shopping">🛒 В покупки</button></div>
+</section>
+<article class="fc-card fc-card-wide fc-today-todos-card" id="today-todos-card" data-section="today">
+  <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">✓</span> Дела на сегодня</div><button type="button" class="fc-todos-timing-toggle" id="today-todos-timing" aria-pressed="false">🕒 Тайминг</button></div>
+  <div class="fc-today-todos-list" id="today-todos-list" aria-live="polite"><p class="fc-list-empty">Загрузка дел…</p></div>
+  <details class="fc-todos-completed" id="today-todos-completed" hidden><summary>Выполнено (<span id="today-todos-completed-count">0</span>)</summary><div class="fc-today-todos-completed-list" id="today-todos-completed-list"></div></details>
+</article>
 
       <article class="fc-card fc-card-half" id="birthdays-card" data-section="family">
         <div class="fc-card-head">
@@ -216,27 +172,27 @@
         <div class="fc-calendar-task-tools" id="calendar-task-tools">
           <label for="calendar-item-type-filter">Тип</label>
           <select id="calendar-item-type-filter" aria-label="Тип записей календаря">
-            <option value="all">События и задачи</option><option value="events">Только события</option><option value="tasks">Только задачи</option>
+            <option value="all">События и дела</option><option value="events">Только события</option><option value="tasks">Только дела</option>
           </select>
           <label for="calendar-task-filter">Показать</label>
-          <select id="calendar-task-filter" aria-label="Фильтр задач">
-            <option value="all">Все задачи</option>
+          <select id="calendar-task-filter" aria-label="Фильтр дел">
+            <option value="all">Все дела</option>
             <option value="open">Незавершённые</option>
             <option value="overdue">Просроченные</option>
             <option value="completed">Завершённые</option>
             <option value="mine">Созданные мной</option>
             <option value="assigned">Назначенные мне</option>
           </select>
-          <button type="button" class="fc-small-button" id="calendar-task-complete-selected" disabled>Завершить задачи</button>
+          <button type="button" class="fc-small-button" id="calendar-task-complete-selected" disabled>Завершить дела</button>
           <button type="button" class="fc-small-button" id="calendar-task-archive-selected" disabled>В архив</button>
-          <input id="calendar-task-reschedule-date" type="datetime-local" aria-label="Новый срок выбранных задач">
+          <input id="calendar-task-reschedule-date" type="datetime-local" aria-label="Новый срок выбранных дел">
           <button type="button" class="fc-small-button" id="calendar-task-reschedule-selected" disabled>Перенести срок</button>
           <span id="calendar-task-selected-count" aria-live="polite"></span>
           <button type="button" class="fc-small-button" id="calendar-event-complete-selected" disabled>Завершить события</button>
           <button type="button" class="fc-small-button" id="calendar-event-delete-selected" disabled>Удалить выбранные</button>
           <span id="calendar-event-selected-count" aria-live="polite"></span>
           <select id="calendar-sort" aria-label="Порядок записей"><option value="soonest">Сначала ближайшие</option><option value="latest">Сначала поздние</option></select>
-          <input id="calendar-search" type="search" maxlength="120" placeholder="Поиск по событиям и задачам" aria-label="Поиск по календарю">
+          <input id="calendar-search" type="search" maxlength="120" placeholder="Поиск по событиям и делам" aria-label="Поиск по календарю">
           <button type="button" class="fc-small-button" id="calendar-filter-reset">Сбросить фильтры</button>
         </div>
         <p id="calendar-stats-summary" class="fc-form-hint" aria-live="polite"></p>
@@ -1047,10 +1003,16 @@
             <select name="theme" aria-label="Тема оформления">
               <option value="dark">Тёмная тема</option><option value="light">Светлая тема</option>
             </select>
+            <section class="fc-device-access" aria-labelledby="device-access-title">
+              <h3 id="device-access-title">Доступы и голосовой ввод</h3>
+              <p>Микрофон: <strong id="microphone-permission-status" role="status" aria-live="polite">Проверяем доступ…</strong></p>
+              <button type="button" class="fc-small-button" id="microphone-permission-request">Разрешить микрофон для голосового ввода</button>
+              <p class="fc-form-hint" id="microphone-permission-note">Разрешение запрашивается через настройки браузера и iOS.</p>
+            </section>
             <div class="fc-settings-checks">
               <label class="fc-check-line"><input name="show_budget" type="checkbox"> Финансы</label>
               <label class="fc-check-line"><input name="show_shopping" type="checkbox"> Покупки</label>
-              <label class="fc-check-line"><input name="show_tasks" type="checkbox"> Задачи</label>
+              <label class="fc-check-line"><input name="show_tasks" type="checkbox"> Дела</label>
               <label class="fc-check-line"><input name="show_health" type="checkbox"> Здоровье</label>
               <label class="fc-check-line"><input name="show_english" type="checkbox"> Английский</label>
               <label class="fc-check-line"><input name="show_auto" type="checkbox"> Автомобиль</label>
@@ -1072,7 +1034,7 @@
               <label class="fc-check-line"><input name="can_shopping" type="checkbox"> Покупки</label>
               <label class="fc-check-line"><input name="can_recipes" type="checkbox"> Рецепты</label>
               <label class="fc-check-line"><input name="can_finance" type="checkbox"> Финансы</label>
-              <label class="fc-check-line"><input name="can_tasks" type="checkbox"> Задачи и календарь</label>
+              <label class="fc-check-line"><input name="can_tasks" type="checkbox"> Дела и календарь</label>
               <label class="fc-check-line"><input name="can_auto" type="checkbox"> Автомобиль</label>
               <label class="fc-check-line"><input name="can_home" type="checkbox"> Дом и вещи</label>
               <label class="fc-check-line"><input name="can_health" type="checkbox"> Здоровье</label>
@@ -1122,7 +1084,7 @@
           <button type="button" class="fc-small-button" id="v2-push-test" hidden>Отправить тестовое уведомление</button>
           <p class="fc-form-hint" id="v2-push-note" role="status" aria-live="polite"></p>
           <form class="fc-meal-form" id="notification-categories-form"><strong>Какие события показывать в уведомлениях</strong><div class="fc-settings-checks">
-            <label class="fc-check-line"><input type="checkbox" name="tasks" checked> Задачи</label><label class="fc-check-line"><input type="checkbox" name="calendar" checked> Календарь</label><label class="fc-check-line"><input type="checkbox" name="birthdays" checked> Дни рождения</label><label class="fc-check-line"><input type="checkbox" name="shopping" checked> Покупки</label><label class="fc-check-line"><input type="checkbox" name="health" checked> Здоровье</label><label class="fc-check-line"><input type="checkbox" name="chat" checked> Чат</label><label class="fc-check-line"><input type="checkbox" name="finance" checked> Финансы</label>
+            <label class="fc-check-line"><input type="checkbox" name="tasks" checked> Дела</label><label class="fc-check-line"><input type="checkbox" name="calendar" checked> Календарь</label><label class="fc-check-line"><input type="checkbox" name="birthdays" checked> Дни рождения</label><label class="fc-check-line"><input type="checkbox" name="shopping" checked> Покупки</label><label class="fc-check-line"><input type="checkbox" name="health" checked> Здоровье</label><label class="fc-check-line"><input type="checkbox" name="chat" checked> Чат</label><label class="fc-check-line"><input type="checkbox" name="finance" checked> Финансы</label>
           </div><div class="fc-settings-checks"><button type="button" class="fc-text-button" id="notification-categories-all">Включить всё</button><button type="button" class="fc-text-button" id="notification-categories-none">Отключить всё</button></div><button type="submit" class="fc-small-button">Сохранить категории</button><p class="fc-form-hint" id="notification-categories-note" role="status" aria-live="polite"></p></form>
           <form class="fc-meal-form" id="password-form">
             <input name="current_password" type="password" maxlength="1024" placeholder="Текущий пароль" autocomplete="current-password" required>
@@ -1165,6 +1127,7 @@
        english_practice.js, english_practice_levels.js, english.js, english_assessment.js, english_study_plan.js, english_sync.js
   -->
   <script src="/assets/v2/english_loader.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/family-center.js?v={{ asset_version }}" defer></script>
   <script src="/assets/v2/today.js?v={{ asset_version }}" defer></script>
   <script src="/assets/v2/dashboard_customizer.js?v={{ asset_version }}" defer></script>
 </body>
