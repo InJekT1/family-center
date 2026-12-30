@@ -893,6 +893,10 @@
             <button type="submit" class="fc-small-button">Сохранить автомобиль</button>
           </form>
         </div>
+        <dialog id="vehicle-edit-details" class="fc-shopping-dialog" aria-labelledby="vehicle-edit-title">
+          <div class="fc-dialog-head"><h2 id="vehicle-edit-title">Автомобиль</h2><button type="button" class="fc-icon-button" aria-label="Закрыть окно редактирования автомобиля" onclick="this.closest('dialog').close()">×</button></div>
+          <div id="vehicle-edit-form-host"></div>
+        </dialog>
           <section class="fc-vehicle-funds">
             <div class="fc-vehicle-section-head"><strong>Авто-фонды</strong><span id="vehicle-general-balance" class="fc-form-hint">Общий бюджет: —</span><button type="button" class="fc-icon-button" id="vehicle-rollover-fuel" title="Перенести остаток бензина в ТО и ремонт" aria-label="Перенести остаток бензина в ТО и ремонт" hidden>⇄</button></div>
             <div id="vehicle-funds" class="fc-vehicle-funds-grid"><p class="fc-list-empty">Загружаем фонды…</p></div>
