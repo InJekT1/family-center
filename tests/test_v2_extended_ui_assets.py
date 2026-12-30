@@ -7,6 +7,7 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         self.root = Path(__file__).resolve().parents[1]
         self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+        self.styles = (self.root / "static/v2/premium.css").read_text(encoding="utf-8")
 
     def test_medication_courses_can_be_edited_and_dose_marks_undone(self):
         medication_router = (self.root / "app/v2/modules/extended/medication_router.py").read_text(encoding="utf-8")
