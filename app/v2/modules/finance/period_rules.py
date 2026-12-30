@@ -12,8 +12,8 @@ def month_day(year: int, month: int, day: int) -> date:
 def period_bounds(today: date, close_day: int) -> tuple[date, date]:
     """Inclusive shifted expense-cycle window that contains today."""
     close_day = int(close_day)
-    if not 1 <= close_day <= 28:
-        raise ValueError("День закрытия должен быть в диапазоне 1–28")
+    if not 1 <= close_day <= 31:
+        raise ValueError("День закрытия должен быть в диапазоне 1–31")
     close_this_month = month_day(today.year, today.month, close_day)
     if today <= close_this_month:
         end = close_this_month
