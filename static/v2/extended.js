@@ -388,9 +388,7 @@
           const shopping=document.createElement("button");shopping.type="button";shopping.className="fc-small-button";shopping.textContent="В список покупок";shopping.addEventListener("click",async()=>{const lines=String(v.parts_note||"").split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean);if(!lines.length){note("Сначала заполните памятку по расходникам.");return;}try{await navigator.clipboard.writeText(lines.join("\\n"));note("Список расходников скопирован — вставьте его в покупки.");}catch(error){note("Не удалось скопировать список. Разрешите доступ к буферу обмена.");}});
           banner.append(headline,noteText,shopping);maintenanceList.before(banner);
         }
-        const osagoPrior=$("vehicle-osago-warning");if(osagoPrior)osagoPrior.remove();
-        if(v.osago_expires_on){const days=Math.ceil((new Date(v.osago_expires_on+"T00:00:00")-new Date(new Date().toLocaleDateString("sv-SE")+"T00:00:00"))/86400000);if(days<=30){const badge=document.createElement("div");badge.id="vehicle-osago-warning";badge.className="fc-vehicle-osago-warning";badge.textContent=days<0?"ОСАГО: просрочено на "+Math.abs(days)+" дн.":"ОСАГО: через "+days+" дн.";identity.append(badge);}} 
-        (result.items||[]).forEach(rule=>{
+(result.items||[]).forEach(rule=>{
           const row=document.createElement("article");row.className="fc-vehicle-maintenance-row";
           const copy=document.createElement("div"),name=document.createElement("strong"),meta=document.createElement("small");
           name.textContent=rule.item_name;
