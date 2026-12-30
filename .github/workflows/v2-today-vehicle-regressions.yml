@@ -50,6 +50,9 @@ jobs:
       - name: Compile V2 Python modules
         run: python -m compileall -q app/v2 migrations
 
+      - name: Inventory legacy application files and references
+        run: python scripts/audit_legacy_usage.py
+
       - name: Import V2 independently and verify deployment routes
         env:
           FC_ENV: test
