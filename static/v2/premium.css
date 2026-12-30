@@ -2353,3 +2353,5 @@ body:has(dialog[open]){overflow:hidden}
   .fc-todo-row{gap:7px;padding:8px 0}
   .fc-todo-time-input{width:82px}
 }
+
+.fc-today-voice-button[hidden],#today-todo-voice-stop[hidden]{display:none!important}
