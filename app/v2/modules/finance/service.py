@@ -55,12 +55,17 @@ def create_transaction(
     if occurred_on is not None and occurred_on > local_now.date():
         raise ValueError("Нельзя добавить фактическую операцию будущей датой")
     transaction_date = occurred_on or local_now.date()
-    period = get_or_create_transaction_period(
-        db, user, payload.entry_type, transaction_date, timezone_name=timezone_name
-    )
     _, cycle_mode = configured_cycle_settings(
-        db, family_id=period.family_id, owner_id=period.workspace_owner_id
+        db, family_id=user.family_id, owner_id=workspace_owner_id(user)
     )
+    if payload.entry_type == "income" and cycle_mode == "salary_overlap":
+        period = get_or_create_transaction_period(
+            db, user, payload.entry_type, transaction_date, timezone_name=timezone_name
+        )
+    else:
+        period = get_or_create_user_period(
+            db, user, today=local_now.date(), timezone_name=timezone_name
+        )
     valid_start, valid_end = transaction_bounds(
         period.start_date, period.end_date, payload.entry_type, cycle_mode
     )
@@ -453,6 +458,8 @@ def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
             ))
             latest_day = max(latest_day or 0, item.day_of_month)
         user.salary_day = latest_day
+        if "close_day" not in payload.model_fields_set:
+            cycle_settings.close_day = latest_day if latest_day is not None else 10
         db.commit()
         return cycle_summary(db, user)
     if not user.is_admin:
@@ -483,6 +490,8 @@ def update_cycle(db: Session, user: User, payload: FinanceCycleUpdate):
     # Keep the legacy single-day field aligned to the last monthly receipt for compatibility.
     for member in members.values():
         member.salary_day = latest_by_user.get(member.id)
+    if "close_day" not in payload.model_fields_set:
+        cycle_settings.close_day = max(latest_by_user.values(), default=10)
     db.commit()
     return cycle_summary(db, user)
 
