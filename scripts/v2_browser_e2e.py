@@ -103,9 +103,7 @@ def run_browser_checks(base_url: str) -> None:
         assert page.get_by_role("heading", name="Войти в Family Center").is_visible()
         assert page.locator("#dashboard-content").is_hidden()
 
-        # Theme control must work without authentication or a stored preference.
-        page.locator("#theme-toggle").click()
-        assert page.locator("html").get_attribute("data-theme") == "light"
+        # The theme control is intentionally housed in the authenticated Profile & Settings section.
         page.evaluate("() => localStorage.setItem('fc-v2-section', 'development')")
 
         page.locator("#login-username").fill(USERNAME)
@@ -119,6 +117,12 @@ def run_browser_checks(base_url: str) -> None:
         assert any("/assets/v2/english_loader.js" in url for url in requested_urls)
         # Idle prefetch may download assets, but must not execute the English bundle before opening it.
         assert page.locator('script[data-fc-english-module="true"]').count() == 0
+
+        page.locator('[data-section-target="development"]').click()
+        page.locator(".fc-settings-card details.fc-meal-tools summary").click()
+        page.locator("#theme-toggle").click()
+        assert page.locator("html").get_attribute("data-theme") == "light"
+        page.locator('[data-section-target="today"]').click()
 
         # Exercise a real write through the browser UI, then verify the refreshed snapshot.
         task_title = "V2 browser smoke task"
