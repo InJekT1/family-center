@@ -10,6 +10,45 @@
   const loginButton = document.getElementById("login-submit");
   const loginPassword = document.getElementById("login-password");
   const logoutButton = document.getElementById("logout-button");
+  const refreshButton = document.getElementById("refresh-button");
+  const dashboardNote = document.getElementById("dashboard-note");
+  const offlineBanner = document.getElementById("offline-banner");
+  let dashboardNoteTimer = null;
+  let lastSuccessfulRefreshAt = 0;
+  const clearDashboardNote = () => {
+    if (dashboardNoteTimer) window.clearTimeout(dashboardNoteTimer);
+    dashboardNoteTimer = null;
+    if (dashboardNote) {
+      dashboardNote.textContent = "";
+      dashboardNote.hidden = true;
+      dashboardNote.classList.remove("is-error");
+    }
+  };
+  const displayDashboardNote = () => {
+    if (!dashboardNote) return;
+    if (dashboardNoteTimer) window.clearTimeout(dashboardNoteTimer);
+    const message = dashboardNote.textContent.trim();
+    if (!message) {
+      dashboardNote.hidden = true;
+      dashboardNote.classList.remove("is-error");
+      dashboardNoteTimer = null;
+      return;
+    }
+    const isError = /^(Ошибка|Не удалось)/i.test(message) || /HTTP [45]\d\d/i.test(message);
+    dashboardNote.classList.toggle("is-error", isError);
+    dashboardNote.hidden = false;
+    dashboardNoteTimer = window.setTimeout(clearDashboardNote, isError ? 6000 : 4000);
+  };
+  if (dashboardNote) {
+    new MutationObserver(displayDashboardNote).observe(dashboardNote, { childList: true, characterData: true, subtree: true });
+  }
+  const syncOfflineBanner = () => { if (offlineBanner) offlineBanner.hidden = navigator.onLine; };
+  window.addEventListener("offline", () => { if (offlineBanner) offlineBanner.hidden = false; });
+  window.addEventListener("online", () => {
+    syncOfflineBanner();
+    if (!dashboard.hidden) refresh().catch((error) => { if (dashboardNote) dashboardNote.textContent = error.message; });
+  });
+  syncOfflineBanner();
 
   // Protect native modal sheets from accidental backdrop taps and Escape on iPhone.
   document.querySelectorAll("dialog.fc-shopping-dialog").forEach((dialog) => {
@@ -1550,7 +1589,27 @@
       });
     }
     if (dashboard.hidden) setView(true);
+    lastSuccessfulRefreshAt = Date.now();
   };
+
+  const refresh = async ({ quiet = false } = {}) => {
+    if (refreshButton && !quiet) {
+      refreshButton.disabled = true;
+      refreshButton.classList.add("is-spinning");
+    }
+    try {
+      await showDashboard();
+      if (!quiet && dashboardNote) dashboardNote.textContent = "Данные обновлены.";
+    } finally {
+      if (refreshButton && !quiet) {
+        refreshButton.disabled = false;
+        refreshButton.classList.remove("is-spinning");
+      }
+    }
+  };
+  refreshButton?.addEventListener("click", () => {
+    refresh().catch(error => { if (dashboardNote) dashboardNote.textContent = error.message; });
+  });
 
   document.addEventListener("fc-workspace-access-changed", () => {
     workspaceOptionsLoaded = false;
@@ -1560,11 +1619,10 @@
     });
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !dashboard.hidden) {
+    if (document.visibilityState === "visible" && !dashboard.hidden && Date.now() - lastSuccessfulRefreshAt > 20000) {
       workspaceOptionsLoaded = false;
-      showDashboard().catch(error => {
-        const note = document.getElementById("dashboard-note");
-        if (note) note.textContent = error.message;
+      refresh({ quiet: true }).catch(error => {
+        if (dashboardNote) dashboardNote.textContent = error.message;
       });
     }
   });
@@ -1698,6 +1756,7 @@
         throw failure;
       }
       loginForm.reset();
+      clearDashboardNote();
       await showDashboard();
     } catch (error) {
       const invalidCredentials = error.message === "Неверный логин или пароль";
@@ -2854,6 +2913,7 @@
         method: "POST", credentials: "same-origin",
         headers: { "X-CSRF-Token": csrfToken }
       });
+      clearDashboardNote();
       setView(false, true);
       loginMessage.textContent = "Вы вышли из аккаунта.";
     } catch (_) {
