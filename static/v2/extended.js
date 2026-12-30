@@ -316,22 +316,24 @@
     if($("vehicle-trip-save")&&!$("vehicle-trip-save").dataset.bound){$("vehicle-trip-save").addEventListener("click",async()=>{const calc=calculateTrip(),date=$("vehicle-trip-date").value,route=$("vehicle-trip-route-name").value.trim(),distance=Number($("vehicle-trip-distance").value);if(!calc||!date||!route||distance<=0){note("Укажите маршрут, расстояние и дату поездки.");return;}let carName=tripSelectedCar?.name||tripSelectedCar?.make_model||"Другое авто";if(tripCustomSelected&&$("vehicle-trip-save-new-car").checked){const name=$("vehicle-trip-new-car-name").value.trim();if(!name){note("Введите название нового автомобиля.");return;}const newCar={name,make_model:"",current_mileage:0,last_oil_mileage:0,oil_interval:10000,tank_volume:Number($("vehicle-trip-tank").value),avg_consumption:Number($("vehicle-trip-consumption").value),fuel_price:Number($("vehicle-trip-price").value),oil_warn_km:1000,work_days_per_month:15,commute_one_way_km:0,weekend_km_per_month:0,plate:"",osago_expires_on:null,parts_note:"",is_shared:false};try{const created=await ctx.apiRequest("/api/v2/vehicles",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(newCar)});carName=created.name||name;await refreshVehicleData(true);}catch(error){note("Не удалось сохранить автомобиль: "+error.message);return;}}plannedVehicleTrips.push({id:"trip-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),date,route,distance,litres:calc.requiredLitres,cost:calc.totalCost,carName});plannedTripsWrite();renderPlannedTrips();tripDialog?.close();note("Поездка сохранена в план.");});$("vehicle-trip-save").dataset.bound="true";}
     const spendDialog=$("vehicle-month-spend-dialog");if($("vehicle-month-spend-open")&&!$("vehicle-month-spend-open").dataset.bound){$("vehicle-month-spend-open").addEventListener("click",()=>{const month=new Date().toLocaleDateString("sv-SE").slice(0,7);$("vehicle-log-from").value=month+"-01";$("vehicle-log-to").value=new Date().toLocaleDateString("sv-SE");$("vehicle-log-filter").value="all";vehicleLogOffset=0;loadVehicleLogPage();if(spendDialog&&!spendDialog.open)spendDialog.showModal();});$("vehicle-month-spend-open").dataset.bound="true";}
     // Record entry: choose which account pays for the expense.
-    const logForm=$("vehicle-log-form");
+    const logForm=$("vehicle-log-form"),logDialog=$("vehicle-log-dialog");
     if(logForm){
       if(logForm.elements.event_date&&!logForm.elements.event_date.value)logForm.elements.event_date.value=new Date().toLocaleDateString("sv-SE");
       if(logForm.elements.mileage&&!logForm.elements.mileage.value)logForm.elements.mileage.value=String(v.current_mileage);
-      const litersField=$("vehicle-liters-field");if(litersField)litersField.hidden=logForm.elements.log_type.value!=="fuel";
-      if(!logForm.dataset.typeBound){
-        logForm.elements.log_type.addEventListener("change",()=>{
-          logForm.elements.fund_source.value=logForm.elements.log_type.value==="fuel"?"fuel":["service","repair","insurance"].includes(logForm.elements.log_type.value)?"maintenance":"general";
-          const litersField=$("vehicle-liters-field");if(litersField)litersField.hidden=logForm.elements.log_type.value!=="fuel";
-        });
-        logForm.dataset.typeBound="true";
-      }
+      const titlePlaceholders={fuel:"АЗС или вид топлива",service:"Замена масла и фильтров",repair:"Что отремонтировано",insurance:"Название полиса или страховой",other:"Название операции"};
+      const syncLogType=()=>{
+        const type=logForm.elements.log_type.value;
+        logForm.elements.fund_source.value=type==="fuel"?"fuel":["service","repair","insurance"].includes(type)?"maintenance":"general";
+        const litersField=$("vehicle-liters-field");if(litersField)litersField.hidden=type!=="fuel";
+        logForm.elements.title.placeholder=titlePlaceholders[type]||"Название операции";
+      };
+      syncLogType();
+      if(!logForm.dataset.typeBound){logForm.elements.log_type.addEventListener("change",syncLogType);logForm.dataset.typeBound="true";}
+      const openLog=$("vehicle-add-log-open");if(openLog&&!openLog.dataset.bound){openLog.addEventListener("click",()=>{logForm.elements.mileage.value=String(v.current_mileage);if(logForm.elements.event_date&&!logForm.elements.event_date.value)logForm.elements.event_date.value=new Date().toLocaleDateString("sv-SE");logDialog?.showModal();});openLog.dataset.bound="true";}
     }
 
     // Maintenance rules and completion editor.
-    const maintenanceList=$("vehicle-maintenance-list"),maintenanceEditor=$("vehicle-maintenance-editor"),addRule=$("vehicle-add-maintenance");
+    const maintenanceList=$("vehicle-maintenance-list"),maintenanceEditor=$("vehicle-maintenance-editor"),maintenanceDialog=$("vehicle-maintenance-dialog"),addRule=$("vehicle-add-maintenance");
     const openMaintenanceEditor=rule=>{
       if(!maintenanceEditor)return;
       maintenanceEditor.replaceChildren();
@@ -342,7 +344,7 @@
       const notesField=makeField("Заметка","notes","textarea",rule?.notes||"",{maxlength:1000,rows:2});
       const actions=document.createElement("div");actions.className="fc-inline-form-actions";
       const save=document.createElement("button");save.type="submit";save.className="fc-small-button";save.textContent="Сохранить";
-      const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";cancel.addEventListener("click",()=>maintenanceEditor.replaceChildren());
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-text-button";cancel.textContent="Отмена";cancel.addEventListener("click",()=>{maintenanceDialog?.close();maintenanceEditor.replaceChildren();});
       actions.append(save,cancel);editor.append(nameField,kmField,monthField,notesField,actions);
       editor.addEventListener("submit",async event=>{
         event.preventDefault();const fd=new FormData(editor),item_name=String(fd.get("item_name")||"").trim();
@@ -358,13 +360,13 @@
         try{
           const url="/api/v2/vehicles/"+v.id+"/maintenance"+(rule?"/"+rule.id:"");
           await ctx.apiRequest(url,{method:rule?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-          maintenanceEditor.replaceChildren();await loadAll();note(rule?"Регламент обновлён.":"Регламент добавлен.");
+          maintenanceDialog?.close();maintenanceEditor.replaceChildren();await loadAll();note(rule?"Регламент обновлён.":"Регламент добавлен.");
         }catch(error){note(error.message);save.disabled=false;}
       });
       const presets=document.createElement("div");presets.className="fc-vehicle-maintenance-presets";
-      const presetList=[{label:"Масло и фильтры (8 000 км / 12 мес)",name:"Масло и фильтры",km:8000,months:12},{label:"Смена резины (6 мес)",name:"Смена резины",km:null,months:6},{label:"Тормозные колодки (30 000 км)",name:"Тормозные колодки",km:30000,months:null}];
+      const presetList=[{label:"Масло · 8 000 км / 12 мес",name:"Масло",km:8000,months:12},{label:"Резина · 6 мес",name:"Резина",km:null,months:6},{label:"Колодки · 30 000 км",name:"Колодки",km:30000,months:null}];
       presetList.forEach(p=>{const button=document.createElement("button");button.type="button";button.className="fc-text-button";button.textContent=p.label;button.addEventListener("click",()=>{nameField.querySelector("input").value=p.name;kmField.querySelector("input").value=p.km??"";monthField.querySelector("input").value=p.months??"";});presets.append(button);});
-      maintenanceEditor.append(presets,editor);nameField.querySelector("input").focus();
+      maintenanceEditor.append(presets,editor);maintenanceDialog?.showModal();nameField.querySelector("input").focus();
     };
     if(addRule)addRule.onclick=()=>openMaintenanceEditor(null);
     if(maintenanceList){
@@ -444,6 +446,7 @@
     ["vehicle-log-from","vehicle-log-to"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("change",()=>{vehicleLogOffset=0;loadVehicleLogPage();});control.dataset.initialized="true";}});
     ["vehicle-log-prev","vehicle-log-next"].forEach(id=>{const control=$(id);if(control&&!control.dataset.initialized){control.addEventListener("click",()=>{vehicleLogOffset=Math.max(0,vehicleLogOffset+(id==="vehicle-log-next"?vehicleLogLimit:-vehicleLogLimit));loadVehicleLogPage();});control.dataset.initialized="true";}});
     renderVehicleLogs();
+    renderVehicleRecentLogs();
     const costSummary=$("vehicle-cost-summary");if(costSummary)costSummary.textContent="Загружаю сводку расходов…";
     const monthKey=new Date().toLocaleDateString("sv-SE").slice(0,7);
     ctx.apiRequest("/api/v2/vehicles/"+v.id+"/logs/summary?date_from="+monthKey+"-01&date_to="+new Date().toLocaleDateString("sv-SE"))
@@ -471,6 +474,27 @@
     renderVehicle({vehicle:selected,logs:vehicleLogs,logTotal:vehicleLogTotal,vehicles,vehicleFunds:fundData});
   }
 
+  function renderVehicleRecentLogs(){
+    const host=$("vehicle-recent-logs-list");if(!host)return;host.replaceChildren();
+    const labels={fuel:"Заправка",service:"ТО",repair:"Ремонт",insurance:"Страховка",other:"Другое"};
+    const sources={fuel:"Бензин",maintenance:"ТО и ремонт",general:"Общий бюджет"};
+    const latest=[...vehicleLogs].sort((a,b)=>String(b.event_date||"").localeCompare(String(a.event_date||""))||Number(b.id||0)-Number(a.id||0)).slice(0,3);
+    latest.forEach(item=>{
+      const row=document.createElement("article");row.className="fc-vehicle-recent-log";
+      const copy=document.createElement("div");copy.className="fc-vehicle-recent-log-copy";
+      const title=document.createElement("strong"),meta=document.createElement("small");
+      const type=labels[item.log_type]||"Запись",rawTitle=String(item.title||"").trim();
+      title.textContent=rawTitle.toLocaleLowerCase("ru-RU")===type.toLocaleLowerCase("ru-RU")?type:(rawTitle||type);
+      meta.textContent=[dateLabel(item.event_date),Number(item.mileage||0).toLocaleString("ru-RU")+" км",item.is_budgeted?"списано: "+(sources[item.fund_source]||"бюджет"):""].filter(Boolean).join(" · ");
+      copy.append(title,meta);
+      const amount=document.createElement("strong");amount.className="fc-vehicle-recent-log-amount";amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";
+      const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="×";remove.setAttribute("aria-label","Удалить запись: "+(rawTitle||type));
+      bindTwoStepDelete(remove,async()=>{await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/"+item.id,{method:"DELETE"});await loadAll();note("Запись удалена.");});
+      row.append(copy,amount,remove);host.append(row);
+    });
+    if(!latest.length)empty(host,"Записей пока нет.");
+  }
+
   function renderVehicleLogs() {
     const logs=$("vehicle-log-list");if(!logs)return;logs.replaceChildren();
     const visible=vehicleLogs;
@@ -493,6 +517,7 @@
       row.append(copy,amount,remove);logs.append(row);
     });
     if(!visible.length)empty(logs,vehicleLogTotal===0?"Записей пока нет":"Для выбранных фильтров записей нет.");
+    renderVehicleRecentLogs();
   }
 
   async function loadVehicleLogPage() {
@@ -850,7 +875,7 @@
   $("vehicle-log-form")?.addEventListener("submit",async e=>{
     e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
     const data=Object.fromEntries(new FormData(form));data.mileage=Number(data.mileage);data.amount=Number(data.amount||0);data.liters=String(data.liters??"").trim()===""?null:Number(data.liters);data.add_to_budget=data.amount>0;
-    try{const endpoint=activeVehicleId?"/api/v2/vehicles/"+activeVehicleId+"/logs":"/api/v2/vehicle/logs";await ctx.apiRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await refreshVehicleData(true);note("Запись автомобиля добавлена.");}
+    try{const endpoint=activeVehicleId?"/api/v2/vehicles/"+activeVehicleId+"/logs":"/api/v2/vehicle/logs";await ctx.apiRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();$("vehicle-log-dialog")?.close();await refreshVehicleData(true);note("Запись автомобиля добавлена.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
   $("family-status-form")?.addEventListener("submit",async e=>{
