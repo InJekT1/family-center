@@ -130,14 +130,16 @@
         </div>
       </article>
 
-<section class="fc-today-quick-add" id="today-quick-add" data-section="today" aria-label="Быстрое добавление">
+<section class="fc-today-quick-add" id="today-quick-add" data-section="today" aria-label="Быстрое добавление дел">
   <div class="fc-today-quick-input-row">
-    <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Дело или покупка…" aria-label="Что нужно сделать или купить"></textarea>
+    <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Новое дело или надиктуйте…" aria-label="Новое дело"></textarea>
     <button type="button" class="fc-today-voice-button" id="today-todo-voice" aria-label="Голосовой ввод" title="Надиктовать дела">🎙</button>
+  </div>
+  <div class="fc-today-quick-actions">
     <button type="button" class="fc-today-list-mode" id="today-todo-list-mode" aria-pressed="false">Списком</button>
+    <button type="button" id="today-quick-task">✓ В дела</button>
   </div>
   <div class="fc-todo-voice-panel" id="today-todo-voice-panel" hidden><span class="fc-todo-recording-dot"></span><strong>Идёт запись</strong><span id="today-todo-voice-status" role="status" aria-live="polite">Слушаю вас…</span><button type="button" id="today-todo-voice-stop">Стоп</button></div>
-  <div class="fc-today-quick-actions"><button type="button" id="today-quick-task">✓ В дела</button><button type="button" id="today-quick-shopping">🛒 В покупки</button></div>
 </section>
 <article class="fc-card fc-card-wide fc-today-todos-card" id="today-todos-card" data-section="today">
   <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">✓</span> Дела на сегодня</div><button type="button" class="fc-todos-timing-toggle" id="today-todos-timing" aria-pressed="false">🕒 Тайминг</button></div>
