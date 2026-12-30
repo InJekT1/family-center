@@ -82,12 +82,15 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('recipeSelect.value = slot?.recipe_id ? String(slot.recipe_id) : ""', script)
         self.assertIn('document.getElementById("meal-slot-dialog").showModal()', script)
 
-    def test_quick_task_can_be_created_with_a_calendar_deadline(self):
+    def test_quick_todo_parser_creates_today_deadlines_from_spoken_time(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('name="due_at" type="datetime-local"', template)
-        self.assertIn('const dueAt = form.elements.due_at.value || null;', script)
-        self.assertIn('due_at: dueAt,', script)
+        parser = (self.root / "static/v2/family-center.js").read_text(encoding="utf-8")
+        self.assertIn('id="today-todos-card"', template)
+        self.assertIn('parseTodoUtterance', script)
+        self.assertIn('due_at:item.time?todayLocalDate()+"T"+item.time+":00":null', script)
+        self.assertIn('утра|дня|вечера|ночи', parser)
+        self.assertIn('return title ? [{ title, time: null }] : []', parser)
 
     def test_quick_shopping_item_accepts_quantity_and_store(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
@@ -115,14 +118,14 @@ if __name__ == "__main__":
 
 
 class V2DashboardFilterAndSummaryTests(unittest.TestCase):
-    def test_dashboard_task_deadline_filter_and_calendar_stats_are_visible(self):
+    def test_today_checklist_and_calendar_stats_are_visible(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('id="task-due-filter"', template)
-        self.assertIn('value="overdue">Просроченные', template)
-        self.assertIn('value="upcoming">Предстоящие', template)
-        self.assertIn('value="undated">Без срока', template)
+        self.assertNotIn('id="tasks-card"', template)
+        self.assertIn('id="today-todos-card"', template)
+        self.assertIn('id="today-todos-completed"', template)
+        self.assertIn('id="today-todos-timing"', template)
         self.assertIn('id="calendar-stats-summary"', template)
         self.assertIn('calendarStats.events_upcoming_7d', script)
-        self.assertIn('dueFilter === "undated"', script)
+        self.assertIn('due_at:dueAt', script)
