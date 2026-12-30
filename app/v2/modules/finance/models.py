@@ -1,5 +1,5 @@
 from datetime import datetime, date
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Index, text
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint, Index, CheckConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 from ...core.database import Base
 
@@ -222,6 +222,8 @@ class FinanceCycleSettings(Base):
               sqlite_where=text("family_id IS NOT NULL"), postgresql_where=text("family_id IS NOT NULL")),
         Index("uq_finance_cycle_settings_v2_workspace", "workspace_owner_id", unique=True,
               sqlite_where=text("family_id IS NULL"), postgresql_where=text("family_id IS NULL")),
+        CheckConstraint("close_day BETWEEN 1 AND 28", name="ck_finance_cycle_settings_close_day_v2"),
+        CheckConstraint("cycle_mode IN ('salary_overlap', 'calendar_shift')", name="ck_finance_cycle_settings_mode_v2"),
     )
 
 
