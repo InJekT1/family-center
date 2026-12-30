@@ -1566,7 +1566,8 @@
     };
     const canShopping = allowed("can_shopping");
     const canRecipes = allowed("can_recipes");
-    setNodeAccess("tasks-card", allowed("can_tasks"));
+    setNodeAccess("today-todos-card", allowed("can_tasks"));
+    setNodeAccess("today-quick-task", allowed("can_tasks"));
     setNodeAccess("calendar-card", allowed("can_tasks"));
     setNodeAccess("birthdays-card", allowed("can_home"));
     setNodeAccess("finance-card", allowed("can_finance"));
