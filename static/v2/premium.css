@@ -1981,3 +1981,35 @@ body:has(dialog[open]){overflow:hidden}
  #vehicle-card .fc-vehicle-fund{padding:9px 10px}
  #vehicle-card .fc-vehicle-fund>strong{font-size:16px!important}
 }
+
+
+/* Vehicle hero polish: distinct financial tier and a fixed rollover control. */
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-funds{
+  margin-top:12px;
+  padding-top:12px;
+  border-top:1px solid var(--fc-border);
+}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{
+  box-sizing:border-box;
+  width:40px;
+  min-width:40px;
+  height:40px;
+  min-height:40px;
+  max-height:40px;
+  flex:0 0 40px;
+  padding:0;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+#vehicle-card .fc-vehicle-osago-action{
+  appearance:none;
+  -webkit-appearance:none;
+  border:1px solid var(--fc-border);
+  cursor:pointer;
+  font:inherit;
+}
+#vehicle-card .fc-vehicle-osago-action:focus-visible{
+  outline:2px solid var(--fc-accent,var(--fc-text));
+  outline-offset:2px;
+}
