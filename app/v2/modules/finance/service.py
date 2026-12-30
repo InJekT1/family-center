@@ -752,10 +752,14 @@ def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow",
     period = _period_close_access(db, user, timezone_name)
     if period.status == "closed":
         raise ValueError("Период уже закрыт")
-    payload = payload or FinancePeriodClose()
     visible_accounts = list_accounts(db, user)
     account_map = {item.id: item for item in visible_accounts}
     positive_sources = {item.id: item for item in visible_accounts if round(float(item.balance), 2) > 0}
+    if payload is None:
+        # Legacy bodyless callers close without explicit redistribution; keep every balance in place.
+        payload = FinancePeriodClose.model_validate({"allocations": [
+            {"source_account_id": account_id, "action": "keep"} for account_id in positive_sources
+        ]})
     allocation_by_source = {item.source_account_id: item for item in payload.allocations}
     if len(allocation_by_source) != len(payload.allocations):
         raise ValueError("Для фонда нельзя указать несколько действий распределения")
