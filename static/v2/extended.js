@@ -81,7 +81,7 @@
     tabs.forEach(button=>{if(!button.dataset.bound){button.addEventListener("click",()=>activateTab(button.dataset.vehicleTab));button.dataset.bound="true";}});
     activateTab(vehicleActiveTab);
     // Fuel and maintenance funds are real finance accounts in the active workspace.
-    const fundWrap=$("vehicle-funds"),general=$("vehicle-general-balance"),rollover=$("vehicle-rollover-fuel");
+    const fundWrap=$("vehicle-funds"),general=$("vehicle-general-balance");
     const renderFunds=funds=>{
       if(!fundWrap)return;
       const items=funds.items||[];fundWrap.replaceChildren();
@@ -89,11 +89,22 @@
       const fuel=items.find(item=>item.name==="Бензин"),maintenance=items.find(item=>item.name==="ТО и ремонт");
       [fuel,maintenance].filter(Boolean).forEach(item=>{
         const row=document.createElement("div");row.className="fc-vehicle-fund";row.dataset.fundName=item.name;
+        row.setAttribute("role","button");row.tabIndex=0;
+        row.setAttribute("aria-label","Управление фондом «"+item.name+"»: "+money(item.balance));
         const name=document.createElement("span");name.textContent=item.name==="Бензин"?"⛽ Бензин":"🔧 ТО и ремонт";
         const balance=document.createElement("strong");balance.textContent=money(item.balance);
+        const openFundManage=()=>{
+          if(!fundManageDialog||!fundManageForm)return;
+          const fundSelect=fundManageForm.elements.fund_name;
+          if(fundSelect)fundSelect.value=item.name;
+          if(!fundManageDialog.open)fundManageDialog.showModal();
+        };
+        row.addEventListener("click",openFundManage);
+        row.addEventListener("keydown",event=>{
+          if(event.key==="Enter"||event.key===" "){event.preventDefault();openFundManage();}
+        });
         row.append(name,balance);fundWrap.append(row);
       });
-      if(rollover){rollover.hidden=!fuel||Number(fuel.balance)<=0;rollover.disabled=false;}
     };
     if(data.vehicleFunds){renderFunds(data.vehicleFunds);}else ctx.apiRequest("/api/v2/vehicles/funds").then(funds=>{
       const fallback=dashboardSnapshot?.vehicle_funds;const hasItems=Array.isArray(funds?.items)&&funds.items.length>0;
@@ -460,7 +471,7 @@
         const serviceLabel=lastService?"Последнее ТО: "+dateLabel(lastService.event_date)+" · "+Number(lastService.mileage).toLocaleString("ru-RU")+" км":"Последнее ТО: нет записей";
         const costPer=result.cost_per_100km==null?"стоимость на 100 км: недостаточно данных":"стоимость на 100 км: "+money(result.cost_per_100km)+" ("+Number(result.mileage_delta_km||0).toLocaleString("ru-RU")+" км)";
         const costPerKm=result.cost_per_km==null?"стоимость 1 км: недостаточно данных":"стоимость 1 км: "+money(result.cost_per_km)+"/км";
-        costSummary.title="Учтено в бюджете: "+money(result.budgeted_amount)+" · Записей: "+Number(result.total_count||0)+" · ТО и ремонт за 12 месяцев: "+money(serviceSpend);const spendLabel=$("vehicle-month-spend-label");if(spendLabel)spendLabel.textContent="Траты за текущий месяц: "+money(result.total_amount)+" ("+Number(result.total_count||0)+" записей)";if(Number(result.total_count||0)===0){costSummary.hidden=true;costSummary.textContent="";}else{costSummary.hidden=false;costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));}
+        costSummary.title="Учтено в бюджете: "+money(result.budgeted_amount)+" · Записей: "+Number(result.total_count||0)+" · ТО и ремонт за 12 месяцев: "+money(serviceSpend);const spendLabel=$("vehicle-month-spend-label");if(spendLabel){const count=Math.abs(Number(result.total_count||0)),lastTwo=count%100,last=count%10,word=lastTwo>=11&&lastTwo<=14?"записей":last===1?"запись":last>=2&&last<=4?"записи":"записей";spendLabel.textContent="Траты за текущий месяц: "+money(result.total_amount)+" ("+count+" "+word+")";}if(Number(result.total_count||0)===0){costSummary.hidden=true;costSummary.textContent="";}else{costSummary.hidden=false;costSummary.textContent="За месяц: "+money(result.total_amount)+" · 1 км: "+(result.cost_per_km==null?"—":money(result.cost_per_km));}
       }).catch(error=>{if(costSummary)costSummary.textContent="Не удалось загрузить сводку: "+error.message;});
   }
 
