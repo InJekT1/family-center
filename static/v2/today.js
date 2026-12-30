@@ -597,7 +597,6 @@
       Boolean(snapshot.family?.is_admin || !snapshot.family?.id),
       { apiRequest, showDashboard }
     );
-    window.FCV2Insights?.render(snapshot, { apiRequest, refresh: showDashboard });
     const taskOpenCount = document.getElementById("task-open-count");
     if (taskOpenCount) taskOpenCount.textContent = snapshot.tasks?.open ?? 0;
     const taskDoneCount = document.getElementById("task-done-count");
