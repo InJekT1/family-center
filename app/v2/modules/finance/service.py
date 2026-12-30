@@ -664,28 +664,59 @@ def period_breakdown(db: Session, user: User, period_id: int | None = None) -> d
     return result
 
 
-def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
+def _period_close_access(db: Session, user: User, timezone_name: str):
     if user.family_id is None:
         if getattr(user, "workspace_is_guest", False) or not getattr(user, "workspace_is_owner", False):
             raise PermissionError("Закрывать личный финансовый период может только владелец пространства")
-        period = get_or_create_user_period(db, user, timezone_name=timezone_name)
-    else:
-        if not user.is_admin:
-            raise PermissionError("Закрывать финансовый период может администратор семьи")
-        period = get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
-    if period.status == "closed":
-        raise ValueError("Период уже закрыт")
+        return get_or_create_user_period(db, user, timezone_name=timezone_name)
+    if not user.is_admin:
+        raise PermissionError("Закрывать финансовый период может администратор семьи")
+    return get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
+
+
+def close_period_preview(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
+    period = _period_close_access(db, user, timezone_name)
+    accounts = list_accounts(db, user)
     transactions = list_transactions(db, user, period.id)
     shared = transactions if user.family_id is None else [
-        item for item in transactions
-        if item.family_id == user.family_id and not item.is_personal
+        row for row in transactions if row.family_id == user.family_id and not row.is_personal
+    ]
+    income = round(sum(row.amount for row in shared if row.entry_type == "income"), 2)
+    expense = round(sum(row.amount for row in shared if row.entry_type == "expense"), 2)
+    return {
+        "period": serialize_period(period),
+        "accounts": [{"id": item.id, "name": item.name, "balance": round(float(item.balance), 2)}
+                     for item in accounts if float(item.balance) > 0],
+        "period_free_budget_balance": round(income - expense, 2),
+    }
+
+
+def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow",
+                 payload: FinancePeriodClose | None = None):
+    period = _period_close_access(db, user, timezone_name)
+    if period.status == "closed":
+        raise ValueError("Период уже закрыт")
+    payload = payload or FinancePeriodClose()
+    visible_accounts = list_accounts(db, user)
+    account_map = {item.id: item for item in visible_accounts}
+    positive_sources = {item.id: item for item in visible_accounts if round(float(item.balance), 2) > 0}
+    allocation_by_source = {item.source_account_id: item for item in payload.allocations}
+    if len(allocation_by_source) != len(payload.allocations):
+        raise ValueError("Для фонда нельзя указать несколько действий распределения")
+    missing = set(positive_sources) - set(allocation_by_source)
+    if missing:
+        raise ValueError("Укажите действие для каждого фонда с положительным остатком")
+    general = next((item for item in visible_accounts if item.name == "Общий бюджет"), None)
+    maintenance = next((item for item in visible_accounts if item.name == "ТО и ремонт"), None)
+    transactions = list_transactions(db, user, period.id)
+    shared = transactions if user.family_id is None else [
+        item for item in transactions if item.family_id == user.family_id and not item.is_personal
     ]
     members = (
         {member.id: member.display_name for member in db.query(User).filter(User.family_id == user.family_id).all()}
         if user.family_id is not None else {user.id: user.display_name or user.username}
     )
-    category_totals = {}
-    income_by_member = {}
+    category_totals, income_by_member = {}, {}
     for item in shared:
         bucket = category_totals.setdefault(item.category, {"income": 0.0, "expense": 0.0})
         bucket[item.entry_type] = round(bucket[item.entry_type] + item.amount, 2)
@@ -693,23 +724,93 @@ def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
             income_by_member[item.user_id] = round(income_by_member.get(item.user_id, 0.0) + item.amount, 2)
     income = round(sum(item.amount for item in shared if item.entry_type == "income"), 2)
     expense = round(sum(item.amount for item in shared if item.entry_type == "expense"), 2)
-    period.close_snapshot_json = json.dumps({
-        "period_id": period.id, "start_date": period.start_date.isoformat(),
-        "end_date": period.end_date.isoformat(), "income": income,
-        "expense": expense, "balance": round(income - expense, 2),
-        "category_totals": category_totals,
-        "income_by_member": [
-            {"user_id": member_id, "display_name": members.get(member_id, "Участник"), "amount": amount}
-            for member_id, amount in sorted(income_by_member.items())
-        ],
-        "transaction_count": len(shared), "closed_by": user.id,
-    }, ensure_ascii=False, separators=(",", ":"))
-    period.status = "closed"
-    period.closed_by = user.id
-    period.closed_at = datetime.utcnow()
-    db.commit()
-    return period
-
+    allocation_details = []
+    try:
+        for source_id, choice in allocation_by_source.items():
+            source = positive_sources.get(source_id)
+            if source is None:
+                raise ValueError("Исходный фонд не найден или его остаток уже изменился")
+            amount = round(float(source.balance), 2)
+            action = choice.action
+            if action == "keep":
+                allocation_details.append({"source_account_id": source.id, "source_name": source.name,
+                    "amount": amount, "action": "keep", "destination_account_id": None, "destination_name": None})
+                continue
+            if action == "to_auto_maintenance":
+                destination = maintenance
+            elif action == "to_general":
+                destination = general
+            else:
+                destination = account_map.get(choice.target_account_id)
+            if destination is None:
+                raise ValueError("Счёт назначения не найден или недоступен")
+            if destination.id == source.id:
+                raise ValueError("Нельзя перевести остаток в тот же фонд")
+            debited = db.execute(
+                update(FinanceAccount).where(
+                    FinanceAccount.id == source.id, FinanceAccount.is_active.is_(True),
+                    FinanceAccount.balance >= amount,
+                ).values(balance=func.round(FinanceAccount.balance - amount, 2))
+                .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
+            ).scalar_one_or_none()
+            if debited is None:
+                raise ValueError("Остаток фонда изменился. Обновите мастер закрытия периода.")
+            credited = db.execute(
+                update(FinanceAccount).where(
+                    FinanceAccount.id == destination.id, FinanceAccount.is_active.is_(True),
+                ).values(balance=func.round(FinanceAccount.balance + amount, 2))
+                .returning(FinanceAccount.balance).execution_options(synchronize_session=False)
+            ).scalar_one_or_none()
+            if credited is None:
+                raise ValueError("Не удалось зачислить остаток на счёт назначения")
+            transfer = FinanceAccountTransfer(
+                family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+                source_account_id=source.id, destination_account_id=destination.id,
+                user_id=user.id, amount=amount,
+                comment="Распределение остатков при закрытии периода " + period.start_date.strftime("%Y-%m"),
+            )
+            db.add(transfer)
+            db.flush()
+            db.add_all([
+                FinanceAccountEntry(family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+                    account_id=source.id, user_id=user.id, action="subtract", amount=amount,
+                    balance_after=debited, comment=transfer.comment, transfer_id=transfer.id),
+                FinanceAccountEntry(family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
+                    account_id=destination.id, user_id=user.id, action="add", amount=amount,
+                    balance_after=credited, comment=transfer.comment, transfer_id=transfer.id),
+            ])
+            allocation_details.append({"source_account_id": source.id, "source_name": source.name,
+                "amount": amount, "action": action, "destination_account_id": destination.id,
+                "destination_name": destination.name, "transfer_id": transfer.id})
+        snapshot = {
+            "period_id": period.id, "start_date": period.start_date.isoformat(),
+            "end_date": period.end_date.isoformat(), "income": income,
+            "expense": expense, "balance": round(income - expense, 2),
+            "category_totals": category_totals,
+            "income_by_member": [
+                {"user_id": member_id, "display_name": members.get(member_id, "Участник"), "amount": amount}
+                for member_id, amount in sorted(income_by_member.items())
+            ],
+            "transaction_count": len(shared), "closed_by": user.id,
+            "allocations": allocation_details,
+        }
+        serialized = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+        period.close_snapshot_json = serialized
+        period.status = "closed"
+        period.closed_by = user.id
+        period.closed_at = datetime.utcnow()
+        db.add(PeriodCloseSnapshot(
+            period_id=period.id, family_id=user.family_id,
+            workspace_owner_id=workspace_owner_id(user), closed_by=user.id,
+            allocation_json=json.dumps(allocation_details, ensure_ascii=False, separators=(",", ":")),
+            snapshot_json=serialized, created_at=period.closed_at,
+        ))
+        db.commit()
+        db.refresh(period)
+        return period
+    except Exception:
+        db.rollback()
+        raise
 
 def reopen_period(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     if user.family_id is None:
