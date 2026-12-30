@@ -204,7 +204,7 @@
     remove.addEventListener("click",async()=>{const confirmDelete=await vehicleChoiceModal("Удалить автомобиль «"+v.name+"» и его профиль? Записи журнала также будут удалены.","Удалить автомобиль","Оставить");if(!confirmDelete)return;remove.disabled=true;try{await ctx.apiRequest("/api/v2/vehicles/"+v.id,{method:"DELETE"});activeVehicleId=null;await loadAll();note("Автомобиль удалён.");}catch(error){note(error.message);remove.disabled=false;}});
     const existingDelete=editHost?.querySelector(".fc-vehicle-delete");if(existingDelete)existingDelete.remove();
     const deleteAction=remove;editHost?.append(deleteAction);
-    overview.append(actions);summary.append(overview);
+    identityLine.append(actions);summary.append(overview);
     workspace.hidden=false;workspace.removeAttribute("hidden");
     $("vehicle-cost-summary")?.removeAttribute("hidden");
 
