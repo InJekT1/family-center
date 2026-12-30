@@ -707,13 +707,15 @@ def close_period_preview(db: Session, user: User, timezone_name: str = "Europe/M
     ]
     income = round(sum(row.amount for row in shared if row.entry_type == "income"), 2)
     expense = round(sum(row.amount for row in shared if row.entry_type == "expense"), 2)
+    general_account = next((item for item in accounts if item.name == "Общий бюджет"), None)
     return {
         "period": serialize_period(period),
         "accounts": [{"id": item.id, "name": item.name, "balance": round(float(item.balance), 2)}
                      for item in accounts],
         "positive_accounts": [{"id": item.id, "name": item.name, "balance": round(float(item.balance), 2)}
                               for item in accounts if round(float(item.balance), 2) > 0],
-        "period_free_budget_balance": round(income - expense, 2),
+        "free_budget_balance": round(float(general_account.balance), 2) if general_account is not None else 0.0,
+        "period_net_balance": round(income - expense, 2),
     }
 
 
