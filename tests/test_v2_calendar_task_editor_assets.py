@@ -46,7 +46,7 @@ class V2CalendarTaskEditorAssetTests(unittest.TestCase):
         self.assertIn("selectedBatchTaskIds", script)
         self.assertIn("latestRenderArgs", script)
         self.assertIn("render(latestRenderArgs)", script)
-        self.assertIn('" · Подзадачи " + item.completed_subtask_count + "/" + item.subtask_count', script)
+        self.assertIn('" · Подпункты " + item.completed_subtask_count + "/" + item.subtask_count', script)
 
     def test_private_task_editor_does_not_allow_assigning_other_family_members(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
@@ -55,7 +55,7 @@ class V2CalendarTaskEditorAssetTests(unittest.TestCase):
 
     def test_calendar_supports_creating_and_identifying_one_level_subtasks(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
-        self.assertIn('addChild.textContent = "＋ Подзадача"', script)
+        self.assertIn('addChild.textContent = "＋ Подпункт"', script)
         self.assertIn('parent_task_id: item.id', script)
         self.assertIn('"/api/v2/tasks"', script)
         self.assertIn('item.parent_task_id', script)
