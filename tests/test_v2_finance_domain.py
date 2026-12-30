@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.v2.core.database import Base
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
-from app.v2.modules.finance.models import FinanceIncomeSchedule
+from app.v2.modules.finance.models import FinanceIncomeSchedule, FinanceCycleSettings
 from app.v2.modules.finance.service import period_bounds, configured_close_day
 
 
@@ -40,11 +40,12 @@ class FinancePeriodTests(unittest.TestCase):
         ])
         self.assertEqual(len(payload.income_dates), 4)
 
-    def test_latest_configured_income_date_sets_cycle_close(self):
+    def test_cycle_close_day_is_configured_independently_of_income_schedule(self):
         engine = create_engine("sqlite:///:memory:")
         Family.__table__.create(engine)
         User.__table__.create(engine)
         FinanceIncomeSchedule.__table__.create(engine)
+        FinanceCycleSettings.__table__.create(engine)
         with Session(engine) as db:
             db.add(Family(id=1, name="Test", invite_code="test-family"))
             db.flush()
@@ -57,6 +58,7 @@ class FinancePeriodTests(unittest.TestCase):
                 FinanceIncomeSchedule(family_id=1, user_id=1, day_of_month=10, title="Salary"),
                 FinanceIncomeSchedule(family_id=1, user_id=1, day_of_month=25, title="Bonus"),
                 FinanceIncomeSchedule(family_id=1, user_id=2, day_of_month=5, title="Salary"),
+                FinanceCycleSettings(family_id=1, workspace_owner_id=None, close_day=25, cycle_mode="salary_overlap"),
             ])
             db.commit()
             self.assertEqual(configured_close_day(db, 1), 25)
