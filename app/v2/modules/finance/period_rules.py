@@ -1,55 +1,54 @@
-"""Pure and repository-backed rules for salary-aligned finance periods.
-
-Keeping boundary calculation here makes month-end clamping deterministic and
-independently testable. The module does not mutate periods or transactions.
-"""
+"""Finance-cycle boundaries and configuration accessors."""
 from calendar import monthrange
 from datetime import date, timedelta
-
 from sqlalchemy.orm import Session
-
-from ..identity.models import User
-from .models import FinanceIncomeSchedule
+from .models import FinanceCycleSettings
 
 
 def month_day(year: int, month: int, day: int) -> date:
-    """Clamp a configured payday to the last valid day of its month."""
-    return date(year, month, min(day, monthrange(year, month)[1]))
+    return date(year, month, min(int(day), monthrange(year, month)[1]))
 
 
 def period_bounds(today: date, close_day: int) -> tuple[date, date]:
-    """Return inclusive start/end dates for the salary-aligned period containing today."""
-    if not 1 <= int(close_day) <= 31:
-        raise ValueError("День закрытия должен быть в диапазоне 1–31")
+    """Inclusive shifted expense-cycle window that contains today."""
+    close_day = int(close_day)
+    if not 1 <= close_day <= 28:
+        raise ValueError("День закрытия должен быть в диапазоне 1–28")
     close_this_month = month_day(today.year, today.month, close_day)
     if today <= close_this_month:
         end = close_this_month
-        if today.month == 1:
-            prev_year, prev_month = today.year - 1, 12
-        else:
-            prev_year, prev_month = today.year, today.month - 1
+        prev_year, prev_month = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
         start = month_day(prev_year, prev_month, close_day) + timedelta(days=1)
     else:
-        if today.month == 12:
-            next_year, next_month = today.year + 1, 1
-        else:
-            next_year, next_month = today.year, today.month + 1
+        next_year, next_month = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
         end = month_day(next_year, next_month, close_day)
         start = close_this_month + timedelta(days=1)
     return start, end
 
 
+def configured_cycle_settings(db: Session, family_id: int | None = None, owner_id: int | None = None) -> tuple[int, str]:
+    query = db.query(FinanceCycleSettings)
+    if family_id is not None:
+        item = query.filter(FinanceCycleSettings.family_id == family_id).first()
+    else:
+        item = query.filter(FinanceCycleSettings.family_id.is_(None),
+                            FinanceCycleSettings.workspace_owner_id == owner_id).first()
+    if item is not None:
+        return int(item.close_day), item.cycle_mode
+    return 10, "salary_overlap"
+
+
 def configured_close_day(db: Session, family_id: int) -> int:
-    """Choose the latest configured family payday, falling back to day 9."""
-    members = db.query(User).filter(User.family_id == family_id).all()
-    schedules = db.query(FinanceIncomeSchedule).filter(
-        FinanceIncomeSchedule.family_id == family_id
-    ).all()
-    scheduled_users = {item.user_id for item in schedules}
-    days = [item.day_of_month for item in schedules]
-    days.extend(
-        int(member.salary_day) for member in members
-        if member.id not in scheduled_users and member.salary_day is not None
-        and 1 <= int(member.salary_day) <= 31
+    return configured_cycle_settings(db, family_id=family_id)[0]
+
+
+def income_calendar_bounds(period_start: date) -> tuple[date, date]:
+    return date(period_start.year, period_start.month, 1), date(
+        period_start.year, period_start.month, monthrange(period_start.year, period_start.month)[1]
     )
-    return max(days) if days else 9
+
+
+def transaction_bounds(period_start: date, period_end: date, entry_type: str, cycle_mode: str) -> tuple[date, date]:
+    if entry_type == "income" and cycle_mode == "salary_overlap":
+        return income_calendar_bounds(period_start)
+    return period_start, period_end
