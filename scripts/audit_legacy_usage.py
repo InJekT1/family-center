@@ -77,6 +77,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     parser.add_argument("--strict", action="store_true", help="exit 1 when any candidate has references")
+    parser.add_argument("--fail-on-candidates", action="store_true", help="exit 1 when any legacy candidate remains")
     args = parser.parse_args()
 
     paths = tracked_files()
@@ -152,6 +153,8 @@ def main() -> int:
         print("\nThis is an inventory only. No files were changed or deleted.")
 
     has_references = any(item["reference_count"] for item in report)
+    if args.fail_on_candidates and report:
+        return 1
     return 1 if args.strict and has_references else 0
 
 
