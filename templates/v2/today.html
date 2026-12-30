@@ -907,6 +907,7 @@
           <section class="fc-vehicle-funds">
             <div class="fc-vehicle-section-head"><strong>Авто-фонды</strong><span id="vehicle-general-balance" class="fc-form-hint">Общий бюджет: —</span></div><div class="fc-vehicle-fund-controls"><button type="button" class="fc-primary-button" id="vehicle-refuel-shortcut">Заправить</button><button type="button" class="fc-small-button" id="vehicle-fund-manage">Пополнить / Списать</button><button type="button" class="fc-icon-button" id="vehicle-rollover-fuel" title="Перенести остаток бензина в ТО и ремонт" aria-label="Перенести остаток бензина в ТО и ремонт" hidden>⇄</button></div>
             <div id="vehicle-funds" class="fc-vehicle-funds-grid"><p class="fc-list-empty">Загружаем фонды…</p></div>
+<dialog id="vehicle-fund-manage-dialog" class="fc-vehicle-calc-dialog"><div class="fc-dialog-head"><h2>Пополнить / Списать</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div><form id="vehicle-fund-manage-form" class="fc-meal-form"><label>Фонд<select name="fund_name"><option>Бензин</option><option>ТО и ремонт</option></select></label><label>Действие<select name="action"><option value="topup">Пополнить из общего бюджета</option><option value="withdraw">Списать</option><option value="rollover">Перенести остаток бензина в ТО</option></select></label><label>Сумма, ₽<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><p class="fc-form-hint" id="vehicle-fund-manage-hint">Пополнение выполняется из общего бюджета.</p><button type="submit" class="fc-primary-button">Выполнить</button></form></dialog>
           </section>
         <div id="vehicle-workspace" hidden>
 
@@ -928,26 +929,23 @@
                 <button type="submit" class="fc-small-button">Добавить запись</button>
               </form>
             </details>
-            <details class="fc-meal-tools" id="vehicle-filters-details"><summary>Фильтры</summary>
+            </div>
+            <section class="fc-vehicle-maintenance">
+              <div class="fc-vehicle-section-head"><strong>Регламент ТО</strong><button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Добавить</button></div>
+              <div id="vehicle-maintenance-editor"></div>
+              <div id="vehicle-maintenance-list" class="fc-data-list"></div>
+            </section>
+            <div class="fc-vehicle-month-spend"><strong id="vehicle-month-spend-label">Траты за текущий месяц: — (— записей)</strong><button type="button" class="fc-small-button" id="vehicle-month-spend-open">Все траты за месяц</button></div><dialog id="vehicle-month-spend-dialog" class="fc-vehicle-calc-dialog"><div class="fc-dialog-head"><h2>Траты автомобиля за месяц</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div><details class="fc-meal-tools" id="vehicle-filters-details"><summary>Фильтры</summary>
               <div class="fc-calendar-task-tools">
                 <select id="vehicle-log-filter" aria-label="Тип записи автомобиля"><option value="all">Все записи</option><option value="fuel">Заправки</option><option value="service">ТО</option><option value="repair">Ремонт</option><option value="insurance">Страховка</option><option value="other">Другое</option></select>
                 <label class="fc-form-hint">С даты <input id="vehicle-log-from" type="date" aria-label="Журнал автомобиля с даты"></label>
                 <label class="fc-form-hint">По дату <input id="vehicle-log-to" type="date" aria-label="Журнал автомобиля по дату"></label>
                 <select id="vehicle-log-page-size" aria-label="Количество записей на странице"><option value="20">20 на странице</option><option value="50">50 на странице</option><option value="100">100 на странице</option></select>
               </div>
-            </details></div>
-            <section class="fc-vehicle-maintenance">
-              <div class="fc-vehicle-section-head"><strong>Регламент ТО</strong><button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Добавить</button></div>
-              <div id="vehicle-maintenance-editor"></div>
-              <div id="vehicle-maintenance-list" class="fc-data-list"></div>
-            </section>
-            <div class="fc-vehicle-log-head"><strong>Последние записи</strong><span id="vehicle-log-count" class="fc-form-hint" role="status" aria-live="polite"></span></div>
-            <div id="vehicle-log-list" class="fc-data-list"></div>
-            <div class="fc-vehicle-pagination"><button type="button" class="fc-small-button" id="vehicle-log-prev" aria-controls="vehicle-log-list" disabled>Назад</button><button type="button" class="fc-small-button" id="vehicle-log-next" aria-controls="vehicle-log-list" disabled>Далее</button></div>
-            <p id="vehicle-cost-summary" class="fc-form-hint" aria-live="polite"></p>
+            </details><div class="fc-vehicle-log-head"><strong>Операции</strong><span id="vehicle-log-count" class="fc-form-hint" role="status" aria-live="polite"></span></div><div id="vehicle-log-list" class="fc-data-list"></div><div class="fc-vehicle-pagination"><button type="button" class="fc-small-button" id="vehicle-log-prev" aria-controls="vehicle-log-list" disabled>Назад</button><button type="button" class="fc-small-button" id="vehicle-log-next" aria-controls="vehicle-log-list" disabled>Далее</button></div><p id="vehicle-cost-summary" class="fc-form-hint" aria-live="polite"></p></dialog>
           </section>
           <section id="vehicle-panel-monthly" class="fc-vehicle-panel" hidden>
-            <h3>Калькулятор на месяц</h3><div class="fc-vehicle-calculator-summary" id="vehicle-month-summary">Расчёт текущего авто</div><button type="button" class="fc-primary-button" id="vehicle-month-open">Рассчитать и пополнить «Бензин»</button><dialog class="fc-vehicle-calc-dialog" id="vehicle-month-dialog"><div class="fc-dialog-head"><h2>Расходы на месяц</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div>
+            <h3>Калькулятор на месяц</h3><div class="fc-vehicle-calculator-summary" id="vehicle-month-summary">Расчёт текущего авто</div><button type="button" class="fc-primary-button" id="vehicle-month-open">Рассчитать и пополнить «Бензин»</button><dialog class="fc-vehicle-calc-dialog" id="vehicle-month-dialog"><div class="fc-dialog-head"><h2>Расходы на месяц</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div><label class="fc-form-field">Автомобиль<select id="vehicle-month-car-select"></select></label>
             <div class="fc-vehicle-calc-grid">
               <label>Рабочих дней<input id="vehicle-month-days" type="number" min="0" max="31" step="1"></label>
               <label>До работы в одну сторону, км<input id="vehicle-month-commute" type="number" min="0" max="1000" step="0.1"></label>
@@ -962,25 +960,7 @@
             <button type="button" class="fc-small-button" id="vehicle-month-save-topup">Сохранить параметры и пополнить фонд «Бензин»</button>
           </dialog></section>
           <section id="vehicle-panel-trip" class="fc-vehicle-panel" hidden>
-            <h3>Дальняя поездка</h3><button type="button" class="fc-primary-button" id="vehicle-trip-open">＋ Рассчитать поездку</button><div id="vehicle-trip-planned-list" class="fc-data-list"><p class="fc-list-empty">Запланированных поездок пока нет.</p></div><dialog class="fc-vehicle-calc-dialog" id="vehicle-trip-dialog"><div class="fc-dialog-head"><h2>Расчёт поездки</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div>
-            <div class="fc-vehicle-presets">
-              <button type="button" data-trip-distance="710">Москва — СПб · 710 км</button>
-              <button type="button" data-trip-distance="380">Поездка · 380 км</button>
-              <button type="button" data-trip-distance="1000">Поездка · 1000 км</button>
-            </div>
-            <div class="fc-vehicle-calc-grid">
-              <label>Расстояние маршрута, км<input id="vehicle-trip-distance" type="number" min="1" max="20000" step="1" value="710"></label>
-              <label>Объём бака, л<input id="vehicle-trip-tank" type="number" min="5" max="250" step="0.1"></label>
-              <label>Топливо в баке, %<input id="vehicle-trip-level" type="number" min="0" max="100" step="1" value="100"></label>
-              <label>Расход на трассе, л/100 км<input id="vehicle-trip-consumption" type="number" min="1" max="60" step="0.1"></label>
-              <label>Цена топлива, ₽/л<input id="vehicle-trip-price" type="number" min="0.1" max="1000" step="0.01"></label>
-            </div>
-            <div class="fc-vehicle-calc-result">
-              <div class="fc-vehicle-trip-combined"><span>Топливо (+10%) и стоимость</span><strong><span id="vehicle-trip-litres">—</span> · <span id="vehicle-trip-cost">—</span></strong></div>
-              <div class="fc-vehicle-range-combined"><span>Запас хода и заправки</span><strong>Запас хода: <span id="vehicle-trip-range">—</span></strong></div>
-            </div>
-            <div id="vehicle-trip-stops" class="fc-vehicle-trip-stops">Введите параметры поездки.</div>
-          </dialog></section>
+            <h3>Дальняя поездка</h3><button type="button" class="fc-primary-button" id="vehicle-trip-open">＋ Рассчитать поездку</button><div id="vehicle-trip-planned-list" class="fc-data-list"><p class="fc-list-empty">Запланированных поездок пока нет.</p></div><dialog class="fc-vehicle-calc-dialog" id="vehicle-trip-dialog"><div class="fc-dialog-head"><h2>Планирование поездки</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div><section id="vehicle-trip-step1"><h3>На какой машине едем?</h3><div id="vehicle-trip-car-options" class="fc-vehicle-trip-car-options"></div><button type="button" class="fc-small-button" id="vehicle-trip-other-car">Другое авто</button><div id="vehicle-trip-custom-car" hidden class="fc-vehicle-calc-grid"><label>Объём бака, л<input id="vehicle-trip-custom-tank" type="number" min="5" max="250" step="0.1" value="55"></label><label>Расход, л/100 км<input id="vehicle-trip-custom-consumption" type="number" min="1" max="60" step="0.1" value="9.5"></label><label>Цена топлива, ₽/л<input id="vehicle-trip-custom-price" type="number" min="0.1" max="1000" step="0.01" value="60"></label><label class="fc-check-line"><input id="vehicle-trip-save-new-car" type="checkbox"> Сохранить как новый автомобиль</label><label id="vehicle-trip-new-car-name-wrap" hidden>Название нового авто<input id="vehicle-trip-new-car-name" maxlength="120" placeholder="Например, Второй автомобиль"></label><button type="button" class="fc-primary-button" id="vehicle-trip-custom-continue">Продолжить</button></div></section><section id="vehicle-trip-step2" hidden><div class="fc-vehicle-presets"><button type="button" data-trip-distance="710" data-trip-route="Москва — Санкт-Петербург">Москва — СПб · 710 км</button><button type="button" data-trip-distance="380" data-trip-route="Поездка · 380 км">380 км</button><button type="button" data-trip-distance="1000" data-trip-route="Поездка · 1000 км">1000 км</button></div><div class="fc-vehicle-calc-grid"><label>Название маршрута<input id="vehicle-trip-route-name" maxlength="160" placeholder="Откуда — куда"></label><label>Расстояние, км<input id="vehicle-trip-distance" type="number" min="1" max="20000" step="1" value="710"></label><label>Дата поездки<input id="vehicle-trip-date" type="date" required></label><label>Топливо в баке, %<input id="vehicle-trip-level" type="number" min="0" max="100" step="1" value="100"></label><label>Объём бака, л<input id="vehicle-trip-tank" type="number" min="5" max="250" step="0.1"></label><label>Расход на трассе, л/100 км<input id="vehicle-trip-consumption" type="number" min="1" max="60" step="0.1"></label><label>Цена топлива, ₽/л<input id="vehicle-trip-price" type="number" min="0.1" max="1000" step="0.01"></label></div><div class="fc-vehicle-calc-result"><div class="fc-vehicle-trip-combined"><span>Топливо (+10%) и стоимость</span><strong><span id="vehicle-trip-litres">—</span> · <span id="vehicle-trip-cost">—</span></strong></div><div class="fc-vehicle-range-combined"><span>Запас хода и заправки</span><strong>Запас хода: <span id="vehicle-trip-range">—</span></strong></div></div><div id="vehicle-trip-stops" class="fc-vehicle-trip-stops">Введите параметры поездки.</div><button type="button" class="fc-primary-button" id="vehicle-trip-save">Сохранить в план поездок</button></section></dialog></section>
         </div>
       </article>
       <article class="fc-card fc-card-half" id="family-status-card" data-section="development">
