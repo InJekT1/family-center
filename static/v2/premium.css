@@ -1838,3 +1838,13 @@ html[data-fc-family-workspace] body { overflow: hidden; }
 .fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-grid label:nth-child(5){grid-column:1/-1}
 .fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result .fc-vehicle-month-combined{grid-column:1/-1}
 .fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result .is-total{grid-column:1/-1}
+
+/* Mobile PWA feedback and modal scroll protection */
+.fc-toast{position:fixed;z-index:1200;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);width:min(calc(100vw - 24px),520px);margin:0;padding:11px 14px;border:1px solid color-mix(in srgb,var(--fc-green) 45%,transparent);border-radius:14px;background:color-mix(in srgb,var(--fc-green) 16%,var(--fc-surface));color:var(--fc-green);box-shadow:0 8px 28px rgba(0,0,0,.24);font-size:13px;font-weight:600;pointer-events:none}
+.fc-toast.is-error{border-color:color-mix(in srgb,var(--fc-red) 55%,transparent);background:color-mix(in srgb,var(--fc-red) 16%,var(--fc-surface));color:var(--fc-red)}
+.fc-toast[hidden],.fc-offline-banner[hidden]{display:none!important}
+.fc-offline-banner{position:sticky;top:0;z-index:100;background:color-mix(in srgb,var(--fc-red) 15%,var(--fc-surface));color:var(--fc-red);border:1px solid color-mix(in srgb,var(--fc-red) 40%,transparent);border-radius:10px;padding:7px 10px;margin:6px 12px;font-size:12px;text-align:center}
+#refresh-button.is-spinning{animation:fc-refresh-spin .8s linear infinite}
+@keyframes fc-refresh-spin{to{transform:rotate(360deg)}}
+body:has(dialog[open]){overflow:hidden}
+.fc-nav-item,button{user-select:none;-webkit-user-select:none}
