@@ -1820,10 +1820,12 @@
       document.getElementById("finance-close-wizard-period").textContent =
         "Период " + (period.start_date || "—") + " — " + (period.end_date || "—") +
         ". Все переводы и архив снимка будут выполнены одним действием.";
+      const closeMoney = (value) => new Intl.NumberFormat("ru-RU", {
+        style:"currency",currency:"RUB",maximumFractionDigits:2
+      }).format(Number(value || 0));
       document.getElementById("finance-close-wizard-free-balance").textContent =
-        "Свободный остаток общего бюджета за период (доходы − расходы): " +
-        new Intl.NumberFormat("ru-RU", {style:"currency",currency:"RUB",maximumFractionDigits:2})
-          .format(Number(preview.period_free_budget_balance || 0));
+        "Свободный остаток общего бюджета: " + closeMoney(preview.free_budget_balance) +
+        " · итог периода (доходы − расходы): " + closeMoney(preview.period_net_balance);
       const accounts = preview.accounts || [];
       const sourceAccounts = preview.positive_accounts || accounts.filter(item => Number(item.balance || 0) > 0);
       if (!sourceAccounts.length) {
