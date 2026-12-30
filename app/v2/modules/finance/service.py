@@ -8,12 +8,12 @@ from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinanceCategory, FinancePeriod, FinanceTransaction, FinanceAccount, FinanceMandatoryPayment, FinanceIncomeSchedule, FinanceAccountEntry, FinanceAccountTransfer, FinanceMandatoryPaymentRun, FinanceCycleSettings, PeriodCloseSnapshot
 from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceCycleUpdate, FinanceAccountTransferCreate, FinanceMandatoryUpdate, FinancePeriodClose
 
-from .period_rules import month_day as _month_day, period_bounds, configured_close_day, configured_cycle_settings
+from .period_rules import month_day as _month_day, period_bounds, configured_close_day, configured_cycle_settings, transaction_bounds
 from .constants import SHOPPING_FUND_NAMES
 from .account_access import account_visibility_scope as _account_visibility_scope
 
 from .common import (
-    get_or_create_current_period, get_or_create_user_period, list_transactions,
+    get_or_create_current_period, get_or_create_user_period, get_or_create_transaction_period, list_transactions,
     serialize_period, _account_scope, _can_manage_shared_finance,
     _shared_or_owned_scope, _mandatory_scope,
 )
@@ -54,13 +54,20 @@ def create_transaction(
     occurred_on = payload.occurred_on
     if occurred_on is not None and occurred_on > local_now.date():
         raise ValueError("Нельзя добавить фактическую операцию будущей датой")
-    period = get_or_create_user_period(
-        db, user, today=local_now.date(), timezone_name=timezone_name
+    transaction_date = occurred_on or local_now.date()
+    period = get_or_create_transaction_period(
+        db, user, payload.entry_type, transaction_date, timezone_name=timezone_name
     )
-    if occurred_on is not None and not period.start_date <= occurred_on <= period.end_date:
+    _, cycle_mode = configured_cycle_settings(
+        db, family_id=period.family_id, owner_id=period.workspace_owner_id
+    )
+    valid_start, valid_end = transaction_bounds(
+        period.start_date, period.end_date, payload.entry_type, cycle_mode
+    )
+    if not valid_start <= transaction_date <= valid_end:
         raise ValueError(
-            f"Дата операции должна входить в текущий финансовый период "
-            f"({period.start_date.isoformat()} — {period.end_date.isoformat()})"
+            f"Дата операции должна входить в расчётное окно для типа «{payload.entry_type}» "
+            f"({valid_start.isoformat()} — {valid_end.isoformat()})"
         )
     if period.status != "open":
         raise ValueError("Финансовый период закрыт")
@@ -151,8 +158,6 @@ def update_transaction(db: Session, user: User, transaction_id: int,
     local_today = datetime.now(ZoneInfo(timezone_name)).date()
     if occurred_on is not None and occurred_on > local_today:
         raise ValueError("Нельзя указать будущую дату операции")
-    if occurred_on is not None and period is not None and not period.start_date <= occurred_on <= period.end_date:
-        raise ValueError("Дата операции должна оставаться внутри исходного финансового периода")
     combined = {
         "entry_type": changes.get("entry_type", item.entry_type),
         "category": changes.get("category", item.category),
@@ -162,6 +167,15 @@ def update_transaction(db: Session, user: User, transaction_id: int,
         "is_shared": changes.get("is_shared", item.is_shared),
         "is_salary_contribution": changes.get("is_salary_contribution", item.is_salary_contribution),
     }
+    if occurred_on is not None and period is not None:
+        _, cycle_mode = configured_cycle_settings(
+            db, family_id=period.family_id, owner_id=period.workspace_owner_id
+        )
+        valid_start, valid_end = transaction_bounds(
+            period.start_date, period.end_date, combined["entry_type"], cycle_mode
+        )
+        if not valid_start <= occurred_on <= valid_end:
+            raise ValueError("Дата операции должна оставаться внутри исходного расчётного окна")
     validated = FinanceTransactionCreate.model_validate(combined)
     if getattr(user, "workspace_is_guest", False) and (validated.is_personal or not validated.is_shared):
         raise PermissionError("В общем пространстве гостю доступны только общие финансовые операции")
