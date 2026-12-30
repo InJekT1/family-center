@@ -44,8 +44,12 @@
 
   document.getElementById("settings-period-archive")?.addEventListener("click", () => {
     const financeTarget = document.querySelector('[data-section-target="finance"]');
-    if (financeTarget && !financeTarget.hidden) financeTarget.click();
-    else document.getElementById("dashboard-note").textContent = "Архив закрытых периодов пока доступен в разделе «Финансы».";
+    if (!financeTarget || financeTarget.hidden) { document.getElementById("dashboard-note").textContent = "Раздел финансов недоступен в текущем пространстве."; return; }
+    financeTarget.click();
+    const snapshot = document.getElementById("finance-close-snapshot");
+    const period = document.getElementById("finance-period");
+    if (snapshot && !snapshot.hidden) snapshot.scrollIntoView({behavior:"smooth",block:"center"});
+    else if (period) { period.scrollIntoView({behavior:"smooth",block:"center"}); document.getElementById("dashboard-note").textContent = "Закрытые финансовые итоги отображаются в карточке периода. Закройте текущий период, чтобы зафиксировать его итоги."; }
   });
   const workspacePermissionFields = [
     ["can_shopping", "Покупки"], ["can_recipes", "Рецепты"],
