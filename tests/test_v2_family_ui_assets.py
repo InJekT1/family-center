@@ -64,7 +64,7 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         today = (root / "static/v2/today.js").read_text(encoding="utf-8")
         settings = (root / "static/v2/settings.js").read_text(encoding="utf-8")
         extended = (root / "static/v2/extended.js").read_text(encoding="utf-8")
-        for selector in ("tasks-card", "calendar-card", "birthdays-card", "finance-card",
+        for selector in ("today-todos-card", "today-quick-task", "today-quick-shopping", "today-quick-add", "calendar-card", "birthdays-card", "finance-card",
                          "shopping-workspace", "health-card", "medication-card",
                          "storage-card", "vehicle-card", "family-chat-card",
                          "workspace-access-details"):
