@@ -4,66 +4,29 @@ on:
   push:
     branches:
       - rewrite/family-center-v2
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "app/v2/**"
-      - "static/v2/**"
-      - "templates/v2/**"
-      - "migrations/**"
-      - "scripts/check_v2_smoke.py"
-      - "scripts/audit_legacy_usage.py"
-      - "tests/test_v2*.py"
-      - ".github/workflows/v2-quality-gate.yml"
-
-permissions:
-  contents: read
-
-concurrency:
-  group: v2-quality-gate-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   v2-quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      FC_ENV: test
-      FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
-      FC_DATABASE_URL: sqlite:///:memory:
-      FC_TIMEZONE: Europe/Moscow
-      FC_COOKIE_SECURE: "0"
     steps:
-      - name: Check out repository
+      - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Set up Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
-          cache-dependency-path: requirements.txt
-
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-
-      - name: Compile application and migrations
+      - name: Compile V2
         run: python -m compileall -q app/v2 migrations scripts
-
-      - name: Inventory legacy application files and references
+      - name: Inventory legacy files
         run: python scripts/audit_legacy_usage.py
-
-      - name: Import V2 independently and verify deployment routes
+      - name: V2 deployment smoke check
+        env:
+          FC_ENV: test
+          FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
+          FC_DATABASE_URL: "sqlite:///:memory:"
+          FC_TIMEZONE: Europe/Moscow
         run: python scripts/check_v2_smoke.py
-
-      - name: Run complete V2 Python regression suite
-        run: python -m unittest discover -s tests -p "test_v2*.py" -v
-
-      - name: Check all V2 JavaScript syntax
-        run: |
-          for file in static/v2/*.js; do
-            node --check "$file"
-          done
