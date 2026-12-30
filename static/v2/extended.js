@@ -267,7 +267,7 @@
           const values=Object.fromEntries(new FormData(form));
           const defaults={oil_interval:10000,tank_volume:55,avg_consumption:9.5,fuel_price:60,oil_warn_km:1000};
           Object.entries(defaults).forEach(([key,value])=>{const raw=String(values[key]??"").trim();values[key]=raw&&Number(raw)!==0?Number(raw):value;});
-          ["current_mileage","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","oil_warn_km"].forEach(key=>values[key]=Number(String(values[key]??"").trim()||0));
+          ["current_mileage","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(key=>values[key]=Number(String(values[key]??"").trim()||0));
           values.work_days_per_month=calc.days;values.commute_one_way_km=calc.commute;values.weekend_km_per_month=calc.weekend;
           values.avg_consumption=calc.consumption;values.fuel_price=calc.price;values.is_shared=Boolean(form.elements.is_shared?.checked);
           await ctx.apiRequest("/api/v2/vehicles/"+activeVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
@@ -742,7 +742,7 @@
     data.osago_expires_on=String(data.osago_expires_on||"").trim()||null;
     const defaults={oil_interval:10000,tank_volume:55,avg_consumption:9.5,fuel_price:60,oil_warn_km:1000};
     Object.entries(defaults).forEach(([key,value])=>{const raw=String(data[key]??"").trim();data[key]=raw&&Number(raw)!==0?Number(raw):value;});
-    ["current_mileage","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month","oil_warn_km"].forEach(k=>data[k]=Number(String(data[k]??"").trim()||0));
+    ["current_mileage","last_oil_mileage","work_days_per_month","commute_one_way_km","weekend_km_per_month"].forEach(k=>data[k]=Number(String(data[k]??"").trim()||0));
     data.is_shared=Boolean(form.elements.is_shared?.checked);
     try{
       if(vehicleCreating||!activeVehicleId){
