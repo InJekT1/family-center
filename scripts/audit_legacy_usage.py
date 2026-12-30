@@ -100,14 +100,20 @@ def main() -> int:
             if content is None or source_path == candidate:
                 continue
             reasons = []
-            if basename in content:
-                reasons.append("filename")
-            if candidate in content:
-                reasons.append("repository_path")
-            if module_name and source_path.endswith(".py"):
-                imported = imports_by_file.get(source_path, set())
-                if module_name in imported:
-                    reasons.append("python_import")
+            if candidate.startswith("app/"):
+                # Python module basenames such as models.py and database.py are
+                # common in unrelated V2 package paths; use AST imports instead.
+                if candidate in content:
+                    reasons.append("repository_path")
+                if module_name and source_path.endswith(".py"):
+                    imported = imports_by_file.get(source_path, set())
+                    if module_name in imported:
+                        reasons.append("python_import")
+            else:
+                if basename in content:
+                    reasons.append("filename")
+                if candidate in content:
+                    reasons.append("repository_path")
             if candidate.startswith("templates/") and (
                 re.search(r"{%\s*(?:include|extends|import|from)\s+['\"][^'\"]*" + re.escape(basename), content)
                 or re.search(r"(?:TemplateResponse|Jinja2Templates)[\s\S]{0,180}['\"]" + re.escape(basename), content)
