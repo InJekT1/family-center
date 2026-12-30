@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only inventory of legacy files and references before the V2 cleanup.
-
-This deliberately does not delete or rewrite anything. It combines Python import
-analysis with conservative text-reference scanning so dynamic references remain
-visible for manual review.
-"""
+"""Read-only inventory of legacy files and references before the V2 cleanup."""
 from __future__ import annotations
 
 import argparse
@@ -12,24 +7,24 @@ import ast
 import json
 import re
 import subprocess
-from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CANDIDATE_PATTERNS = (
-    re.compile(r"^app/legacy_.*\.py$"),
+    re.compile(r"^app/(?!v2/)[^/]+\.py$"),
     re.compile(r"^templates/(?:index|modals|tab_[^/]+)\.html$"),
     re.compile(r"^static/english_[^/]+\.js$"),
 )
 TEXT_SUFFIXES = {".py", ".html", ".js", ".css", ".json", ".yml", ".yaml", ".toml", ".ini", ".txt", ".md"}
-SKIP_PARTS = {".git", "__pycache__", "node_modules", ".venv"}
+
 
 def tracked_files() -> list[str]:
     result = subprocess.run(
         ["git", "ls-files", "-z"], cwd=ROOT, check=True,
         stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
-    return sorted(p for p in result.stdout.decode().split("\0") if p)
+    return sorted(path for path in result.stdout.decode().split("\0") if path)
+
 
 def read_text(path: str) -> str | None:
     file_path = ROOT / path
@@ -40,21 +35,43 @@ def read_text(path: str) -> str | None:
     except (OSError, UnicodeError):
         return None
 
+
 def python_imports(source: str, source_path: str) -> set[str]:
+    """Return absolute module names, including package-level imported modules."""
     try:
         tree = ast.parse(source, filename=source_path)
     except SyntaxError:
         return set()
+
     found: set[str] = set()
+    source_parts = source_path[:-3].split("/") if source_path.endswith(".py") else source_path.split("/")
+    package_parts = source_parts[:-1]
+
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            found.update(alias.name.replace(".", "/") for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            found.add(node.module.replace(".", "/"))
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                keep = max(0, len(package_parts) - node.level + 1)
+                base_parts = package_parts[:keep]
+                if node.module:
+                    base_parts.extend(node.module.split("."))
+                base = ".".join(base_parts)
+            else:
+                base = node.module or ""
+
+            if base:
+                found.add(base)
+            for alias in node.names:
+                if alias.name != "*":
+                    found.add(f"{base}.{alias.name}" if base else alias.name)
+
     return found
+
 
 def is_candidate(path: str) -> bool:
     return any(pattern.match(path) for pattern in CANDIDATE_PATTERNS)
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -66,10 +83,12 @@ def main() -> int:
     sources = {path: read_text(path) for path in paths}
     candidates = [path for path in paths if is_candidate(path)]
     report = []
+
     for candidate in candidates:
         basename = Path(candidate).name
-        stem = Path(candidate).stem
         refs = []
+        module_name = candidate[:-3].replace("/", ".") if candidate.startswith("app/") else None
+
         for source_path, content in sources.items():
             if content is None or source_path == candidate:
                 continue
@@ -78,18 +97,18 @@ def main() -> int:
                 reasons.append("filename")
             if candidate in content:
                 reasons.append("repository_path")
-            if candidate.startswith("app/") and source_path.endswith(".py"):
-                module = candidate[:-3].replace("/", ".")
+            if module_name and source_path.endswith(".py"):
                 imported = python_imports(content, source_path)
-                if module.replace(".", "/") in imported:
+                if module_name in imported:
                     reasons.append("python_import")
             if candidate.startswith("templates/") and (
-                re.search(r"""{%\s*(?:include|extends|import|from)\s+['"][^'"]*""" + re.escape(basename), content)
-                or re.search(r"""(?:TemplateResponse|Jinja2Templates)[\s\S]{0,180}['"]""" + re.escape(basename), content)
+                re.search(r"{%\s*(?:include|extends|import|from)\s+['\"][^'\"]*" + re.escape(basename), content)
+                or re.search(r"(?:TemplateResponse|Jinja2Templates)[\s\S]{0,180}['\"]" + re.escape(basename), content)
             ):
                 reasons.append("template_reference")
             if reasons:
                 refs.append({"file": source_path, "reasons": sorted(set(reasons))})
+
         report.append({
             "candidate": candidate,
             "reference_count": len(refs),
@@ -98,7 +117,11 @@ def main() -> int:
         })
 
     if args.json:
-        print(json.dumps({"branch_scope": "current_checkout", "candidate_count": len(report), "candidates": report}, ensure_ascii=False, indent=2))
+        print(json.dumps({
+            "branch_scope": "current_checkout",
+            "candidate_count": len(report),
+            "candidates": report,
+        }, ensure_ascii=False, indent=2))
     else:
         print(f"Legacy cleanup inventory: {len(report)} candidates across {len(paths)} tracked files")
         for item in report:
@@ -111,6 +134,7 @@ def main() -> int:
 
     has_references = any(item["reference_count"] for item in report)
     return 1 if args.strict and has_references else 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
