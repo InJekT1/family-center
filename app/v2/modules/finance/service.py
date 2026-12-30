@@ -58,7 +58,16 @@ def create_transaction(
     _, cycle_mode = configured_cycle_settings(
         db, family_id=user.family_id, owner_id=workspace_owner_id(user)
     )
-    if payload.entry_type == "income" and cycle_mode == "salary_overlap":
+    if use_scope_override:
+        period = get_or_create_transaction_period(
+            db, user, payload.entry_type, transaction_date, timezone_name=timezone_name,
+            use_scope_override=True, scope_family_id=scope_family_id,
+            scope_workspace_owner_id=scope_workspace_owner_id,
+        )
+        _, cycle_mode = configured_cycle_settings(
+            db, family_id=period.family_id, owner_id=period.workspace_owner_id
+        )
+    elif payload.entry_type == "income" and cycle_mode == "salary_overlap":
         period = get_or_create_transaction_period(
             db, user, payload.entry_type, transaction_date, timezone_name=timezone_name
         )
