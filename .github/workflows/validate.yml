@@ -50,7 +50,18 @@ jobs:
           from app.v2.main import app
 
           assert app is not None
-          routes = {route.path for route in app.routes}
+          def collect_paths(routes):
+              paths = set()
+              for route in routes:
+                  path = getattr(route, "path", None)
+                  if path:
+                      paths.add(path)
+                  nested = getattr(route, "routes", None)
+                  if nested:
+                      paths.update(collect_paths(nested))
+              return paths
+
+          routes = collect_paths(app.routes)
           required = {"/", "/healthz", "/readyz", "/api/v2/meta"}
           missing = required - routes
           assert not missing, f"Missing V2 routes: {sorted(missing)}"
