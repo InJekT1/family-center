@@ -2,11 +2,13 @@ from ...core.workspaces import require_workspace_user, workspace_owner_id
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Request
 from sqlalchemy.orm import Session
 from pydantic import ValidationError
+from functools import wraps
+import inspect
 from ..identity.auth import require_csrf
 from ..identity.models import User
 from ..family.models import WorkspaceAccess
 from . import service
-from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate
+from .schemas import FinanceTransactionCreate, FinanceTransactionUpdate, FinanceCategoryCreate, FinanceCategoryUpdate, FinanceAccountCreate, FinanceAccountUpdate, FinanceMandatoryCreate, FinanceMandatoryUpdate, FinanceCycleUpdate, FinanceAccountAdjust, FinanceAccountTransferCreate, FinancePeriodClose
 
 
 def build_finance_router(session_dependency):
@@ -430,11 +432,26 @@ def build_finance_router(session_dependency):
         return {"id": item.id, "title": item.title, "expected_amount": item.expected_amount,
                 "due_day": item.due_day, "category": item.category, "is_shared": item.is_shared}
 
+    @router.get("/period/close-preview")
+    def get_close_preview(request: Request, user: User = Depends(current_user),
+                          db: Session = Depends(session_dependency)):
+        try:
+            return service.close_period_preview(db, user, request.app.state.settings.timezone_name)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
     @router.post("/period/close")
-    def post_close(request: Request, _csrf=Depends(require_csrf), user: User = Depends(current_user),
+    def post_close(request: Request, payload: FinancePeriodClose,
+                   _csrf=Depends(require_csrf), user: User = Depends(current_user),
                    db: Session = Depends(session_dependency)):
         try:
-            return service.serialize_period(service.close_period(db, user, request.app.state.settings.timezone_name))
+            return service.serialize_period(service.close_period(
+                db, user, request.app.state.settings.timezone_name, payload
+            ))
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors(include_context=False)) from exc
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
@@ -453,6 +470,23 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    # Normalize service-level Pydantic validation failures across finance endpoints.
+    for route in router.routes:
+        if not hasattr(route, "dependant") or not hasattr(route, "endpoint"):
+            continue
+        endpoint = route.endpoint
+        @wraps(endpoint)
+        async def validation_guard(*args, _endpoint=endpoint, **kwargs):
+            try:
+                result = _endpoint(*args, **kwargs)
+                if inspect.isawaitable(result):
+                    result = await result
+                return result
+            except ValidationError as exc:
+                raise HTTPException(status_code=422, detail=exc.errors(include_context=False)) from exc
+        route.endpoint = validation_guard
+        route.dependant.call = validation_guard
 
     return router
 
