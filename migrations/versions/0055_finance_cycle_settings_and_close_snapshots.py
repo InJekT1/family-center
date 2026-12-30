@@ -16,6 +16,8 @@ def upgrade():
         sa.Column("workspace_owner_id", sa.Integer(), sa.ForeignKey("users.id", ondelete="RESTRICT"), nullable=True),
         sa.Column("close_day", sa.Integer(), nullable=False, server_default="10"),
         sa.Column("cycle_mode", sa.String(24), nullable=False, server_default="salary_overlap"),
+        sa.CheckConstraint("close_day BETWEEN 1 AND 28", name="ck_finance_cycle_settings_close_day_v2"),
+        sa.CheckConstraint("cycle_mode IN ('salary_overlap', 'calendar_shift')", name="ck_finance_cycle_settings_mode_v2"),
     )
     op.create_index("ix_finance_cycle_settings_v2_family_id", "finance_cycle_settings_v2", ["family_id"])
     op.create_index("ix_finance_cycle_settings_v2_workspace_owner_id", "finance_cycle_settings_v2", ["workspace_owner_id"])
