@@ -688,6 +688,16 @@ def _period_close_access(db: Session, user: User, timezone_name: str):
     return get_or_create_current_period(db, user.family_id, timezone_name=timezone_name)
 
 
+def list_closed_periods_archive(db: Session, user: User, limit: int = 100, offset: int = 0):
+    query = db.query(FinancePeriod).filter(FinancePeriod.status == "closed")
+    if user.family_id is not None:
+        query = query.filter(FinancePeriod.family_id == user.family_id)
+    else:
+        query = query.filter(FinancePeriod.family_id.is_(None),
+                            FinancePeriod.workspace_owner_id == workspace_owner_id(user))
+    return query.order_by(FinancePeriod.closed_at.desc(), FinancePeriod.id.desc()).offset(offset).limit(limit).all()
+
+
 def close_period_preview(db: Session, user: User, timezone_name: str = "Europe/Moscow"):
     period = _period_close_access(db, user, timezone_name)
     accounts = list_accounts(db, user)
