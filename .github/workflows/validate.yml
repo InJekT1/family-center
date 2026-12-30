@@ -37,7 +37,6 @@ jobs:
     env:
       FC_ENV: test
       FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
-      FC_DATABASE_URL: "sqlite:///:memory:"
       FC_TIMEZONE: Europe/Moscow
       FC_COOKIE_SECURE: "0"
       SESSION_SECRET: ci-only-session-secret
@@ -65,22 +64,32 @@ jobs:
         run: python scripts/audit_legacy_usage.py
 
       - name: Verify standalone V2 deployment routes
+        env:
+          FC_DATABASE_URL: "sqlite:///:memory:"
         run: python scripts/check_v2_smoke.py
 
       - name: Enforce V2 Python file size limit
         run: python scripts/check_python_file_lengths.py --max-lines 1000
 
       - name: Run every V2 test module in isolation
+        env:
+          FC_DATABASE_URL: "sqlite:///:memory:"
         run: |
           set -e
           for file in tests/test_v2*.py; do
             module="${file%.py}"
             module="${module//\//.}"
             echo "=== Running ${module} ==="
-            python -m unittest "${module}" -v
+            if [[ "$file" == "tests/test_v2_migrations.py" ]]; then
+              FC_DATABASE_URL="" python -m unittest "${module}" -v
+            else
+              python -m unittest "${module}" -v
+            fi
           done
 
       - name: Run legacy-data migration verification modules
+        env:
+          FC_DATABASE_URL: ""
         run: |
           set -e
           for file in tests/test_calendar_migration_dry_run.py tests/test_finance_migration_*.py tests/test_identity_migration_dry_run.py tests/test_import_legacy_identity.py tests/test_legacy_domain_inventory.py; do
