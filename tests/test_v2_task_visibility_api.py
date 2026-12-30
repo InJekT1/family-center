@@ -92,7 +92,7 @@ class V2TaskVisibilityApiTests(unittest.TestCase):
 
     def test_visibility_change_rejects_assignees_outside_private_scope(self):
         task = self.owner.post(
-            "/api/v2/tasks", json={"title": "Shared", "assigned_user_ids": [1, 2]},
+            "/api/v2/tasks", json={"title": "Shared", "is_shared": True, "assigned_user_ids": [1, 2]},
             headers=self.headers(self.owner),
         ).json()
         rejected = self.owner.patch(
