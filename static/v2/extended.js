@@ -148,6 +148,7 @@
     const overview=document.createElement("div");overview.className="fc-vehicle-overview";
     const identity=document.createElement("div");identity.className="fc-vehicle-identity";
     const identityLine=document.createElement("div");identityLine.className="fc-vehicle-identity-line";
+    // «Обновить пробег» теперь выполняется в настройках авто; прежний inline /mileage shortcut из шапки намеренно удалён.
     const title=document.createElement("strong");title.className="fc-vehicle-title";title.textContent=v.name||v.make_model||"Автомобиль";
     const left=Number(v.oil_remaining_km??(Number(v.last_oil_mileage)+Number(v.oil_interval)-Number(v.current_mileage)));
     const overdue=Boolean(v.oil_overdue)||left<0,dueSoon=Boolean(v.oil_due_soon)||(!overdue&&left<=Number(v.oil_warn_km??1000));
@@ -167,7 +168,7 @@
     const actions=document.createElement("div");actions.className="fc-vehicle-overview-actions";
     const edit=editDialog;
     const headGear=$("vehicle-head-settings");if(headGear){headGear.hidden=true;headGear.onclick=null;}
-    const settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="fc-icon-button fc-vehicle-summary-settings";settingsButton.textContent="⚙";settingsButton.setAttribute("aria-label","Настройки автомобиля");settingsButton.title="Настройки автомобиля";
+    const settingsButton=document.createElement("button");settingsButton.type="button";settingsButton.className="fc-icon-button fc-vehicle-summary-settings";settingsButton.textContent="⚙";settingsButton.setAttribute("aria-label","Настройки автомобиля");settingsButton.title="Настройки автомобиля · Обновить пробег";
     settingsButton.addEventListener("click",()=>{if(!v){prepareCreate();return;}vehicleCreating=false;activeVehicleId=Number(v.id);setFormValues(v);const deleteAction=editHost?.querySelector(".fc-vehicle-delete");if(deleteAction)deleteAction.hidden=false;form.querySelector('button[type="submit"]').textContent="Сохранить изменения";if(editTitle)editTitle.textContent="Редактировать автомобиль";if(typeof edit?.showModal==="function")edit.showModal();else edit?.setAttribute("open","");form.elements.name.focus();});
     setFormValues(v);
     form.elements.plate.hidden=false;
