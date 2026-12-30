@@ -2101,3 +2101,93 @@ body:has(dialog[open]){overflow:hidden}
 #vehicle-card .fc-vehicle-recent-log-copy small{font-size:10px;color:var(--fc-muted);line-height:1.35}
 #vehicle-card .fc-vehicle-recent-log-amount{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #vehicle-card .fc-vehicle-recent-log>button{width:28px;height:28px;min-height:28px;padding:0;font-size:18px}
+
+
+/* Vehicle card: two equal actions, tappable fund wallets and unclipped OSAGO. */
+#vehicle-card .fc-vehicle-fund-controls{
+  display:grid!important;
+  grid-template-columns:1fr 1fr!important;
+  gap:8px!important;
+  align-items:stretch;
+  width:100%;
+  min-width:0;
+  margin-top:8px;
+}
+#vehicle-card .fc-vehicle-fund-controls>button{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  height:42px!important;
+  min-height:42px!important;
+  max-height:42px!important;
+  margin:0!important;
+  padding:0 8px;
+  flex:none;
+  white-space:nowrap;
+  font-size:12px;
+}
+#vehicle-card .fc-vehicle-funds-grid{gap:8px!important}
+#vehicle-card .fc-vehicle-fund{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:center!important;
+  gap:5px!important;
+  box-sizing:border-box;
+  min-width:0;
+  padding:10px 12px!important;
+  border:1px solid var(--fc-border)!important;
+  border-radius:14px!important;
+  background:var(--fc-surface-soft)!important;
+  cursor:pointer;
+  transition:transform .12s ease,border-color .12s ease,background-color .12s ease;
+}
+#vehicle-card .fc-vehicle-fund:active{transform:scale(.985);border-color:var(--fc-accent,var(--fc-border))}
+#vehicle-card .fc-vehicle-fund:focus-visible{outline:2px solid var(--fc-accent,var(--fc-text));outline-offset:2px}
+#vehicle-card .fc-vehicle-fund>span{
+  display:block;
+  max-width:100%;
+  font-size:12px!important;
+  line-height:1.2;
+  color:var(--fc-muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+#vehicle-card .fc-vehicle-fund>strong{
+  display:block;
+  max-width:100%;
+  font-size:17px!important;
+  line-height:1.2;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+#vehicle-card .fc-vehicle-osago{
+  flex-shrink:0!important;
+  max-width:none!important;
+  min-width:max-content;
+  padding:4px 9px!important;
+  font-size:11px!important;
+  white-space:nowrap!important;
+  overflow:visible!important;
+  text-overflow:clip!important;
+}
+#vehicle-card #vehicle-recent-logs{
+  padding:7px 10px 10px;
+}
+#vehicle-card #vehicle-recent-logs>.fc-vehicle-section-head{
+  margin:0 0 6px!important;
+  padding:0;
+}
+#vehicle-card #vehicle-recent-logs>.fc-vehicle-section-head strong{
+  font-size:13px;
+  font-weight:600;
+  color:var(--fc-muted);
+}
+@media(max-width:390px){
+  #vehicle-card .fc-vehicle-fund-controls{gap:8px!important}
+  #vehicle-card .fc-vehicle-fund-controls>button{font-size:11px;padding:0 5px}
+  #vehicle-card .fc-vehicle-fund>span{font-size:12px!important}
+  #vehicle-card .fc-vehicle-fund>strong{font-size:17px!important}
+}
