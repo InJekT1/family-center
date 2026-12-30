@@ -42,6 +42,11 @@
   };
 
 
+  document.getElementById("settings-period-archive")?.addEventListener("click", () => {
+    const financeTarget = document.querySelector('[data-section-target="finance"]');
+    if (financeTarget && !financeTarget.hidden) financeTarget.click();
+    else document.getElementById("dashboard-note").textContent = "Архив закрытых периодов пока доступен в разделе «Финансы».";
+  });
   const workspacePermissionFields = [
     ["can_shopping", "Покупки"], ["can_recipes", "Рецепты"],
     ["can_finance", "Финансы"], ["can_tasks", "Задачи и календарь"],
