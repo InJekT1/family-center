@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: v2-quality-gate-\${{ github.ref }}
+  group: v2-quality-gate-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
