@@ -2013,3 +2013,91 @@ body:has(dialog[open]){overflow:hidden}
   outline:2px solid var(--fc-accent,var(--fc-text));
   outline-offset:2px;
 }
+
+
+/* Vehicle journal: aligned actions, compact modal forms and latest entries. */
+#vehicle-card .fc-vehicle-journal-actions{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  align-items:stretch;
+}
+#vehicle-card .fc-vehicle-journal-actions>button{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  height:40px;
+  min-height:40px;
+  margin:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  white-space:nowrap;
+}
+#vehicle-card #vehicle-log-dialog,
+#vehicle-card #vehicle-maintenance-dialog{
+  width:min(440px,calc(100vw - 28px));
+  max-width:calc(100vw - 28px);
+  max-height:min(82dvh,720px);
+  overflow:auto;
+}
+#vehicle-card #vehicle-log-dialog .fc-meal-form,
+#vehicle-card #vehicle-maintenance-dialog .fc-inline-form{
+  display:grid;
+  gap:10px;
+}
+#vehicle-card #vehicle-log-dialog .fc-meal-form>label,
+#vehicle-card #vehicle-maintenance-dialog .fc-inline-form>label{
+  display:grid;
+  gap:5px;
+  min-width:0;
+  color:var(--fc-muted);
+  font-size:12px;
+}
+#vehicle-card #vehicle-log-dialog input,
+#vehicle-card #vehicle-log-dialog select,
+#vehicle-card #vehicle-log-dialog textarea,
+#vehicle-card #vehicle-maintenance-dialog input,
+#vehicle-card #vehicle-maintenance-dialog textarea{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+}
+#vehicle-card .fc-vehicle-maintenance-presets{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  padding:6px 10px;
+  margin-bottom:10px;
+  border:1px solid var(--fc-border);
+  border-radius:999px;
+}
+#vehicle-card .fc-vehicle-maintenance-presets button{
+  min-height:30px;
+  padding:5px 9px;
+  border:1px solid var(--fc-border);
+  border-radius:999px;
+  white-space:nowrap;
+  font-size:11px;
+}
+#vehicle-card .fc-vehicle-recent-logs{
+  margin:12px 0;
+  padding:10px;
+  border:1px solid var(--fc-border);
+  border-radius:13px;
+  background:var(--fc-surface-soft);
+}
+#vehicle-card .fc-vehicle-recent-logs .fc-vehicle-section-head{margin-bottom:6px}
+#vehicle-card .fc-vehicle-recent-log{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto 28px;
+  gap:8px;
+  align-items:center;
+  padding:8px 0;
+  border-top:1px solid var(--fc-border);
+}
+#vehicle-card .fc-vehicle-recent-log-copy{display:grid;gap:3px;min-width:0}
+#vehicle-card .fc-vehicle-recent-log-copy strong{font-size:13px;overflow-wrap:anywhere}
+#vehicle-card .fc-vehicle-recent-log-copy small{font-size:10px;color:var(--fc-muted);line-height:1.35}
+#vehicle-card .fc-vehicle-recent-log-amount{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#vehicle-card .fc-vehicle-recent-log>button{width:28px;height:28px;min-height:28px;padding:0;font-size:18px}
