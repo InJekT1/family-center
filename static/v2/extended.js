@@ -964,7 +964,6 @@
         const stream=await navigator.mediaDevices.getUserMedia({audio:true});
         stream.getTracks().forEach(track=>track.stop());
         paintMicrophoneStatus("granted");
-        if(microphonePermission)microphonePermission.state="granted";
       }catch(error){
         paintMicrophoneStatus(error.name==="NotAllowedError"||error.name==="SecurityError"?"denied":"prompt");
         if(microphoneNote&&error.name!=="NotAllowedError")microphoneNote.textContent="Не удалось получить доступ: "+(error.message||error.name);
