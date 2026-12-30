@@ -110,7 +110,7 @@ def run_browser_checks(base_url: str) -> None:
         page.locator("#login-password").fill(PASSWORD)
         page.locator("#login-submit").click()
         page.locator("#dashboard-content").wait_for(state="visible", timeout=15000)
-        page.locator("#logout-button").wait_for(state="visible")
+        page.locator("#logout-button").wait_for(state="attached")
         page.locator("#english-card").wait_for(state="hidden")
         page.locator("#today-priority-list").wait_for(state="attached")
         page.locator("#tasks-card").wait_for(state="visible")
@@ -120,6 +120,7 @@ def run_browser_checks(base_url: str) -> None:
 
         page.locator('[data-section-target="development"]').click()
         page.locator(".fc-settings-card details.fc-meal-tools summary").click()
+        page.locator("#logout-button").wait_for(state="visible")
         page.locator("#theme-toggle").click()
         assert page.locator("html").get_attribute("data-theme") == "light"
         page.locator('[data-section-target="today"]').click()
