@@ -928,10 +928,10 @@
                 <textarea name="notes" rows="2" maxlength="4000" placeholder="Комментарий"></textarea>
                 <button type="submit" class="fc-small-button">Добавить запись</button>
               </form>
-            </details>
+            </details><button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Регламент ТО</button>
             </div>
             <section class="fc-vehicle-maintenance">
-              <div class="fc-vehicle-section-head"><strong>Регламент ТО</strong><button type="button" class="fc-small-button" id="vehicle-add-maintenance">＋ Добавить</button></div>
+              <div class="fc-vehicle-section-head"><strong>Регламент ТО</strong></div>
               <div id="vehicle-maintenance-editor"></div>
               <div id="vehicle-maintenance-list" class="fc-data-list"></div>
             </section>
@@ -1092,7 +1092,7 @@
       <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-fuel-dialog" aria-labelledby="today-fuel-title"><form id="today-fuel-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-fuel-title">Заправка</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><label>Литры<input name="liters" id="today-fuel-liters" type="number" min="0.01" step="0.01" inputmode="decimal"></label><label>Цена за литр (₽/л)<input name="price_per_liter" id="today-fuel-price" type="number" min="0.01" step="0.01" inputmode="decimal"></label><label>Сумма чека (₽)<input name="amount" id="today-fuel-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Текущий пробег, км<input name="mileage" id="today-fuel-mileage" type="number" min="0" step="1" inputmode="numeric" required></label><p class="fc-dialog-error" id="today-fuel-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Сохранить заправку</button></form></dialog>
       <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-products-dialog" aria-labelledby="today-products-title"><form id="today-products-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-products-title">Чек · Продукты</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><label>Сумма чека (₽)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Магазин (необязательно)<input name="store_name" maxlength="100"></label><label>Комментарий<input name="comment" maxlength="300"></label><p class="fc-dialog-error" id="today-products-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Списать из фонда</button></form></dialog>
       <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-home-dialog" aria-labelledby="today-home-title"><form id="today-home-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-home-title">Покупка · Дом и быт</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><label>Сумма (₽)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Что купили<input name="comment" maxlength="300" required></label><p class="fc-dialog-error" id="today-home-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Списать из фонда</button></form></dialog>
-        <dialog class="fc-shopping-dialog fc-vehicle-edit-dialog" id="vehicle-edit-details" aria-labelledby="vehicle-edit-title"><div class="fc-dialog-head"><h2 id="vehicle-edit-title">Автомобиль</h2><button type="button" data-dialog-close="vehicle-edit-details" aria-label="Закрыть">✕</button></div><div id="vehicle-edit-form-host"></div></dialog>
+        
         <p class="fc-footer-note fc-toast" id="dashboard-note" role="status" aria-live="polite" hidden></p>
     </div>
   </main>
