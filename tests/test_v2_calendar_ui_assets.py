@@ -65,8 +65,8 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('id="dated-menu-shopping-form"', template)
-        self.assertIn('name="from_date" type="date"', template)
-        self.assertIn('name="to_date" type="date"', template)
+        self.assertIn('type="date" name="from_date"', template)
+        self.assertIn('type="date" name="to_date"', template)
         self.assertIn('getElementById("dated-menu-shopping-form")', script)
         self.assertIn('"/api/v2/meals/dated/add-to-shopping"', script)
         self.assertIn("result.created_count", script)
@@ -77,7 +77,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('id="quick-meal-form"', template)
         self.assertIn('item = document.createElement("button")', script)
-        self.assertIn('form.elements.day_index.value = String(day)', script)
+        self.assertIn('hiddenForm.elements.day_index.value = String(selectedWeekDay)', script)
         self.assertIn('form.elements.meal_type.value = mealType', script)
         self.assertIn('form.elements.recipe_id.value = slot?.recipe_id', script)
         self.assertIn('form.scrollIntoView({ behavior: "smooth"', script)
@@ -86,7 +86,8 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('name="due_at" type="datetime-local"', template)
-        self.assertIn('due_at: form.elements.due_at.value || null', script)
+        self.assertIn('const dueAt = form.elements.due_at.value || null;', script)
+        self.assertIn('due_at: dueAt,', script)
 
     def test_quick_shopping_item_accepts_quantity_and_store(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
@@ -105,7 +106,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
 
     def test_agenda_renders_all_items_for_selected_day(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
-        self.assertIn("items.forEach((item) => {", script)
+        self.assertIn("visibleItems.forEach((item) => {", script)
         self.assertNotIn("items.slice(0, 8)", script)
 
 
