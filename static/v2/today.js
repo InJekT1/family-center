@@ -332,6 +332,7 @@
     button.addEventListener("click", () => setSection(button.dataset.sectionTarget));
   });
   const setView = (authenticated, clearAuthFlag = !authenticated) => {
+    clearDashboardNote();
     loginPanel.hidden = authenticated;
     if (authLoading) authLoading.hidden = true;
     dashboard.hidden = !authenticated;
