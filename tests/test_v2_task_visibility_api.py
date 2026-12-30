@@ -73,7 +73,7 @@ class V2TaskVisibilityApiTests(unittest.TestCase):
         self.assertIn(shared.json()["id"], {row["id"] for row in member_items})
 
     def test_member_cannot_mutate_another_members_shared_task(self):
-        task = self.owner.post("/api/v2/tasks", json={"title": "Общее"},
+        task = self.owner.post("/api/v2/tasks", json={"title": "Общее", "is_shared": True},
                                headers=self.headers(self.owner)).json()
         self.assertEqual(self.member.patch(f"/api/v2/tasks/{task['id']}", json={"title": "Изменено"},
                                           headers=self.headers(self.member)).status_code, 404)
