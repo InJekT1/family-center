@@ -81,6 +81,13 @@ def main() -> int:
 
     paths = tracked_files()
     sources = {path: read_text(path) for path in paths}
+    # Parse each Python source once; candidate-by-source reparsing made this audit
+    # unnecessarily expensive as the repository grew.
+    imports_by_file = {
+        source_path: python_imports(source, source_path)
+        for source_path, source in sources.items()
+        if source is not None and source_path.endswith(".py")
+    }
     candidates = [path for path in paths if is_candidate(path)]
     report = []
 
@@ -98,7 +105,7 @@ def main() -> int:
             if candidate in content:
                 reasons.append("repository_path")
             if module_name and source_path.endswith(".py"):
-                imported = python_imports(content, source_path)
+                imported = imports_by_file.get(source_path, set())
                 if module_name in imported:
                     reasons.append("python_import")
             if candidate.startswith("templates/") and (
