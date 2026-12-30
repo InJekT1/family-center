@@ -59,6 +59,16 @@ def create_transaction(
         db, family_id=user.family_id, owner_id=workspace_owner_id(user)
     )
     if use_scope_override:
+        scoped_family_id = scope_family_id
+        scoped_owner_id = scope_workspace_owner_id
+        scoped_close_day, scoped_mode = configured_cycle_settings(
+            db, family_id=scoped_family_id, owner_id=scoped_owner_id
+        )
+        if payload.entry_type == "expense":
+            current_start, current_end = period_bounds(local_now.date(), scoped_close_day)
+            previous_start, previous_end = period_bounds(current_start - timedelta(days=1), scoped_close_day)
+            if not (current_start <= transaction_date <= current_end or previous_start <= transaction_date <= previous_end):
+                raise ValueError("Дата авто-расхода должна относиться к текущему или предыдущему открытому расчётному периоду")
         period = get_or_create_transaction_period(
             db, user, payload.entry_type, transaction_date, timezone_name=timezone_name,
             use_scope_override=True, scope_family_id=scope_family_id,
