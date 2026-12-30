@@ -1908,3 +1908,13 @@ body:has(dialog[open]){overflow:hidden}
 #vehicle-card .fc-vehicle-identity-line>span{flex:1 1 0}
 #vehicle-card .fc-vehicle-identity-line .fc-vehicle-overview-actions{margin-left:auto}
 @media(max-width:390px){#vehicle-card .fc-vehicle-identity-line strong{max-width:38%;}#vehicle-card .fc-vehicle-identity-line>span{max-width:25%;}}
+
+/* Tight vehicle card alignment and equal-height fund actions for iPhone width. */
+#vehicle-card .fc-vehicle-identity-line{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap;overflow:hidden}
+#vehicle-card .fc-vehicle-identity-line>strong{flex:0 1 auto;min-width:0;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vehicle-card .fc-vehicle-identity-line>span{flex:0 1 auto;min-width:0;max-width:26%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vehicle-card .fc-vehicle-identity-line .fc-vehicle-overview-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto;min-width:0;margin-left:auto;gap:4px;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-fund-controls{display:flex;align-items:stretch;justify-content:space-between;gap:5px;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-fund-controls button{height:40px;min-height:40px;max-height:40px;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vehicle-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{flex:1 1 0;width:auto;min-width:0;padding:0 6px;font-size:16px}
+@media(max-width:390px){#vehicle-card .fc-vehicle-identity-line>strong{max-width:29%;font-size:13px}#vehicle-card .fc-vehicle-identity-line>span{max-width:23%;font-size:10px}#vehicle-card .fc-vehicle-picker{max-width:78px;min-width:62px;padding:4px;font-size:10px}#vehicle-card .fc-vehicle-add-link{padding:4px 5px;font-size:10px;min-height:30px}#vehicle-card .fc-vehicle-summary-settings{width:30px;height:30px;min-height:30px;flex-basis:30px}}
