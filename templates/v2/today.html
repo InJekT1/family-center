@@ -53,11 +53,13 @@
       <div class="fc-top-actions">
         <label class="fc-workspace-switch-label" for="workspace-switch">Пространство</label>
         <select id="workspace-switch" class="fc-workspace-switch" aria-label="Выбрать пространство" hidden><option value="">Личное пространство</option></select>
+        <button class="fc-icon-button" type="button" id="refresh-button" aria-label="Обновить данные" title="Обновить данные">↻</button>
         <button class="fc-icon-button" type="button" id="theme-toggle" aria-label="Переключить тему" title="Переключить тему">◐</button>
         <button class="fc-icon-button" type="button" id="logout-button" hidden aria-label="Выйти" title="Выйти">↪</button>
       </div>
     </header>
 
+      <div class="fc-offline-banner" id="offline-banner" role="status" aria-live="polite" hidden>Нет соединения с сервером. Изменения могут не сохраниться.</div>
     <section class="fc-login-card" id="fc-auth-loading" role="status" aria-live="polite">
       <div class="fc-eyebrow">Личное пространство</div>
       <h1>Загружаем семейное пространство…</h1>
@@ -1127,7 +1129,7 @@
       <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-products-dialog" aria-labelledby="today-products-title"><form id="today-products-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-products-title">Чек · Продукты</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><label>Сумма чека (₽)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Магазин (необязательно)<input name="store_name" maxlength="100"></label><label>Комментарий<input name="comment" maxlength="300"></label><p class="fc-dialog-error" id="today-products-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Списать из фонда</button></form></dialog>
       <dialog class="fc-shopping-dialog fc-today-action-dialog" id="today-home-dialog" aria-labelledby="today-home-title"><form id="today-home-form" class="fc-meal-form"><div class="fc-dialog-head"><h2 id="today-home-title">Покупка · Дом и быт</h2><button type="button" data-dialog-close aria-label="Закрыть">✕</button></div><label>Сумма (₽)<input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></label><label>Что купили<input name="comment" maxlength="300" required></label><p class="fc-dialog-error" id="today-home-error" role="alert" hidden></p><button type="submit" class="fc-primary-button">Списать из фонда</button></form></dialog>
         <dialog class="fc-shopping-dialog fc-vehicle-edit-dialog" id="vehicle-edit-details" aria-labelledby="vehicle-edit-title"><div class="fc-dialog-head"><h2 id="vehicle-edit-title">Автомобиль</h2><button type="button" data-dialog-close="vehicle-edit-details" aria-label="Закрыть">✕</button></div><div id="vehicle-edit-form-host"></div></dialog>
-        <p class="fc-footer-note" id="dashboard-note"></p>
+        <p class="fc-footer-note fc-toast" id="dashboard-note" role="status" aria-live="polite" hidden></p>
     </div>
   </main>
 
