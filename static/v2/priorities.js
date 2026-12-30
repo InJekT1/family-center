@@ -17,7 +17,7 @@
     const events = (agenda.events || []).filter(event => event.starts_at);
     const birthdays = (snapshot.priority_birthdays || snapshot.birthdays?.items || []).filter(item => item.next_date || Number.isFinite(Number(item.days_until)));
     const rows = [];
-    taskItems.forEach(task => rows.push({kind:"task",id:task.id,title:task.title,when:task.due_at,completed:Boolean(task.is_completed),detail:"Задача",source:task}));
+    taskItems.forEach(task => rows.push({kind:"task",id:task.id,title:task.title,when:task.due_at,completed:Boolean(task.is_completed),detail:"Дело",source:task}));
     events.forEach(event => rows.push({kind:"event",id:event.id,title:event.title,when:event.starts_at,completed:Boolean(event.is_completed),detail:"Событие",source:event}));
     birthdays.forEach(item => rows.push({kind:"birthday",id:item.id,title:item.person_name,when:item.next_date || (()=>{const d=new Date(todayDate);d.setDate(d.getDate()+Number(item.days_until||0));return d.toISOString();})(),completed:false,detail:"День рождения",source:item}));
     const within = (value, days) => {
@@ -48,7 +48,7 @@
     visible.forEach(item=>{
       const row=document.createElement("div");row.className="fc-priority-row fc-priority-row-"+item.kind;
       if(item.kind==="task"){
-        const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.className="fc-priority-check";checkbox.checked=item.completed;checkbox.setAttribute("aria-label","Отметить задачу выполненной");
+        const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.className="fc-priority-check";checkbox.checked=item.completed;checkbox.setAttribute("aria-label","Отметить дело выполненным");
         checkbox.addEventListener("change",async()=>{
           checkbox.disabled=true;
           try{await context.apiRequest("/api/v2/tasks/"+item.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_completed:checkbox.checked})});await context.refresh();}
