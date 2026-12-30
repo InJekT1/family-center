@@ -811,13 +811,14 @@
         tasksList.append(row);
       });
     };
-    const renderTodayTodos=()=>{
+    const renderTodayTodos=async()=>{
       const list=document.getElementById("today-todos-list");
       const completedList=document.getElementById("today-todos-completed-list");
       const completedWrap=document.getElementById("today-todos-completed");
       if(!list||!completedList||!completedWrap)return;
       const todayKey=snapshot.date||todayLocalDate();
-      const all=snapshot.tasks?.items||[];
+      let all=snapshot.tasks?.items||[];
+      try{const fullTaskList=await apiRequest("/api/v2/tasks?include_completed=true");if(Array.isArray(fullTaskList.items))all=fullTaskList.items;}catch(_){}
       const relevant=all.filter(task=>{
         if(!task.due_at)return true;
         const due=new Date(task.due_at);if(!Number.isFinite(due.getTime()))return false;
