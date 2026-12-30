@@ -1138,7 +1138,7 @@
     }
     const calendarStats = snapshot.calendar_agenda?.stats || {};
     const calendarStatsNode = document.getElementById("calendar-stats-summary");
-    if (calendarStatsNode) calendarStatsNode.textContent = "Задач просрочено: " + Number(calendarStats.tasks_overdue || 0) + " · без срока: " + Number(calendarStats.tasks_undated || 0) + " · событий просрочено: " + Number(calendarStats.events_overdue || 0) + " · событий на 7 дней: " + Number(calendarStats.events_upcoming_7d || 0);
+    if (calendarStatsNode) calendarStatsNode.textContent = "Дел просрочено: " + Number(calendarStats.tasks_overdue || 0) + " · без срока: " + Number(calendarStats.tasks_undated || 0) + " · событий просрочено: " + Number(calendarStats.events_overdue || 0) + " · событий на 7 дней: " + Number(calendarStats.events_upcoming_7d || 0);
     const shoppingCount = document.getElementById("shopping-count");
     if (shoppingCount) shoppingCount.hidden = true;
     const storeSummary = document.getElementById("shopping-store-summary");
@@ -2135,7 +2135,7 @@
           latestDashboardSnapshot.tasks.items = [createdTask, ...(latestDashboardSnapshot.tasks.items || [])].slice(0, 8);
           latestDashboardSnapshot.priority_items = [
             ...(latestDashboardSnapshot.priority_items || []),
-            ...(createdTask.due_at ? [{ kind: "task", title: createdTask.title, detail: "Задача", starts_at: createdTask.due_at }] : [])
+            ...(createdTask.due_at ? [{ kind: "task", title: createdTask.title, detail: "Дело", starts_at: createdTask.due_at }] : [])
           ];
           renderDashboard(latestDashboardSnapshot);
         }
