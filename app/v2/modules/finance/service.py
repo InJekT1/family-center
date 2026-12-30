@@ -859,12 +859,22 @@ def close_period(db: Session, user: User, timezone_name: str = "Europe/Moscow",
         period.status = "closed"
         period.closed_by = user.id
         period.closed_at = datetime.utcnow()
-        db.add(PeriodCloseSnapshot(
-            period_id=period.id, family_id=user.family_id,
-            workspace_owner_id=workspace_owner_id(user), closed_by=user.id,
-            allocation_json=json.dumps(allocation_details, ensure_ascii=False, separators=(",", ":")),
-            snapshot_json=serialized, created_at=period.closed_at,
-        ))
+        close_snapshot_record = db.query(PeriodCloseSnapshot).filter(
+            PeriodCloseSnapshot.period_id == period.id
+        ).first()
+        if close_snapshot_record is None:
+            close_snapshot_record = PeriodCloseSnapshot(
+                period_id=period.id, family_id=user.family_id,
+                workspace_owner_id=workspace_owner_id(user), closed_by=user.id,
+                allocation_json="[]", snapshot_json="{}", created_at=period.closed_at,
+            )
+            db.add(close_snapshot_record)
+        close_snapshot_record.closed_by = user.id
+        close_snapshot_record.allocation_json = json.dumps(
+            allocation_details, ensure_ascii=False, separators=(",", ":")
+        )
+        close_snapshot_record.snapshot_json = serialized
+        close_snapshot_record.created_at = period.closed_at
         db.commit()
         db.refresh(period)
         return period
