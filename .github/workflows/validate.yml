@@ -39,7 +39,7 @@ jobs:
         run: python -m compileall -q app/v2 migrations scripts
 
       - name: Audit legacy files and references
-        run: python scripts/audit_legacy_usage.py
+        run: python scripts/audit_legacy_usage.py --fail-on-candidates
 
       - name: Verify standalone V2 deployment routes
         env:
