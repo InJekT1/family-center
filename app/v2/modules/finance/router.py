@@ -454,7 +454,7 @@ def build_finance_router(session_dependency):
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     @router.post("/period/close")
-    def post_close(request: Request, payload: FinancePeriodClose,
+    def post_close(request: Request, payload: FinancePeriodClose | None = None,
                    _csrf=Depends(require_csrf), user: User = Depends(current_user),
                    db: Session = Depends(session_dependency)):
         try:
