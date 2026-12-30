@@ -7,28 +7,6 @@ on:
   pull_request:
     branches:
       - main
-    paths:
-      - "app/v2/**"
-      - "static/v2/**"
-      - "templates/v2/**"
-      - "migrations/**"
-      - "scripts/**"
-      - "tests/test_v2*.py"
-      - "tests/test_calendar_migration_dry_run.py"
-      - "tests/test_finance_migration_*.py"
-      - "tests/test_identity_migration_dry_run.py"
-      - "tests/test_import_legacy_identity.py"
-      - "tests/test_legacy_domain_inventory.py"
-      - "amvera.yml"
-      - "requirements.txt"
-      - ".github/workflows/validate.yml"
-
-permissions:
-  contents: read
-
-concurrency:
-  group: family-center-v2-validation-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   v2-validation:
