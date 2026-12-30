@@ -301,10 +301,74 @@
   };
 
 
+  let financeClosePreviewAccounts = [];
+  const bindFinanceCloseWizard = () => {
+    const dialog = document.getElementById("finance-close-wizard-dialog");
+    const form = document.getElementById("finance-close-wizard-form");
+    const rowsNode = document.getElementById("finance-close-wizard-accounts");
+    const submit = document.getElementById("finance-close-wizard-submit");
+    if (!dialog || !form || !rowsNode || dialog.dataset.financeWizardBound) return;
+    dialog.dataset.financeWizardBound = "true";
+    const dismiss = () => dialog.close();
+    document.getElementById("finance-close-wizard-dismiss")?.addEventListener("click", dismiss);
+    document.getElementById("finance-close-wizard-cancel")?.addEventListener("click", dismiss);
+    document.getElementById("finance-period-close")?.addEventListener("click", async event => {
+      const button = event.currentTarget; button.disabled = true; rowsNode.replaceChildren();
+      try {
+        const preview = await financeApiRequest("/api/v2/finance/period/close-preview");
+        const period = preview.period || {};
+        const periodNode = document.getElementById("finance-close-wizard-period");
+        if (periodNode) periodNode.textContent = "Период " + (period.start_date || "—") + " — " + (period.end_date || "—") + ". Распределение и архив будут выполнены одним действием.";
+        const balanceNode = document.getElementById("finance-close-wizard-free-balance");
+        if (balanceNode) balanceNode.textContent = "Свободный остаток общего бюджета: " + money(preview.free_budget_balance) + " · чистый остаток периода (доходы − расходы): " + money(preview.period_net_balance);
+        const accounts = Array.isArray(preview.accounts) ? preview.accounts : [];
+        financeClosePreviewAccounts = Array.isArray(preview.positive_accounts) ? preview.positive_accounts : accounts.filter(account => Number(account.balance || 0) > 0);
+        const general = accounts.find(account => account.name === "Общий бюджет");
+        const maintenance = accounts.find(account => account.name === "ТО и ремонт");
+        const visible = financeClosePreviewAccounts.filter(account => account.name !== "Общий бюджет" && Number(account.balance || 0) > 0);
+        if (!visible.length) { const empty=document.createElement("p");empty.className="fc-list-empty";empty.textContent="Положительных остатков фондов нет. Общий бюджет будет сохранён без перевода.";rowsNode.append(empty); }
+        visible.forEach(account => {
+          const row=document.createElement("div");row.className="fc-finance-close-allocation";row.dataset.sourceAccountId=String(account.id);
+          const info=document.createElement("div");info.className="fc-finance-close-allocation-info";
+          const name=document.createElement("strong");name.textContent=account.name;
+          const balance=document.createElement("span");balance.textContent=money(account.balance);info.append(name,balance);
+          const select=document.createElement("select");select.setAttribute("aria-label","Распределение остатка фонда "+account.name);
+          const defaultMaintenance=account.name==="Бензин"&&maintenance&&Number(maintenance.id)!==Number(account.id);
+          const addOption=(value,label,selected=false)=>{const option=document.createElement("option");option.value=value;option.textContent=label;option.selected=selected;select.append(option);};
+          addOption("keep","Оставить в этом фонде",!defaultMaintenance);
+          if(maintenance&&Number(maintenance.id)!==Number(account.id))addOption("to_auto_maintenance","Перевести в «ТО и ремонт»",Boolean(defaultMaintenance));
+          if(general&&Number(general.id)!==Number(account.id))addOption("to_general","Вернуть в общий бюджет");
+          accounts.filter(target=>Number(target.id)!==Number(account.id)&&target.name!=="Общий бюджет"&&Number(target.id)!==Number(maintenance?.id))
+            .forEach(target=>addOption("to_account:"+target.id,"Перевести в «"+target.name+"»"));
+          row.append(info,select);rowsNode.append(row);
+        });
+        if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+      } catch(error) { const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message; }
+      finally { button.disabled=false; }
+    });
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();if(!submit||!financeApiRequest)return;
+      const allocations=[...rowsNode.querySelectorAll(".fc-finance-close-allocation")].map(row=>{
+        const source_account_id=Number(row.dataset.sourceAccountId),selected=row.querySelector("select").value;
+        if(selected.startsWith("to_account:"))return {source_account_id,action:"to_account",target_account_id:Number(selected.split(":")[1])};
+        return {source_account_id,action:selected};
+      });
+      const mapped=new Set(allocations.map(item=>item.source_account_id));
+      financeClosePreviewAccounts.forEach(account=>{if(!mapped.has(Number(account.id)))allocations.push({source_account_id:Number(account.id),action:"keep"});});
+      submit.disabled=true;
+      try {
+        await financeApiRequest("/api/v2/finance/period/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({allocations})});
+        dialog.close();await financeRefreshDashboard?.();
+      } catch(error) {const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
+      finally {submit.disabled=false;}
+    });
+  };
+
   const renderFinance = (finance, isAdmin = false, context = {}) => {
     const { apiRequest, showDashboard } = context;
     financeApiRequest = apiRequest;
     financeRefreshDashboard = showDashboard;
+    bindFinanceCloseWizard();
     const summary = finance?.summary || finance || {};
     financeAnalyticsVersion = String(summary.period?.id || "") + ":" + (summary.transactions || []).map((item) =>
       [item.id, item.entry_type, item.category, item.amount, item.comment, item.occurred_at,
@@ -484,7 +548,7 @@
       if (!configured) {
         const hint = document.createElement("p");
         hint.className = "fc-form-hint";
-        hint.textContent = "Добавьте даты поступлений членов семьи. Если оставить список пустым, будет использоваться стандартный цикл до 9-го числа.";
+        hint.textContent = "Добавьте даты поступлений членов семьи. Если оставить список пустым, будет использоваться стандартный цикл до 10-го числа.";
         cycleRows.append(hint);
       }
     }
