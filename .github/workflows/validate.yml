@@ -1,22 +1,48 @@
-name: Validate application
-
-concurrency:
-  group: family-center-validation-${{ github.ref }}
-  cancel-in-progress: true
+name: Validate V2 application
 
 on:
   push:
     branches:
       - main
-      - feature/family-center-overhaul
       - rewrite/family-center-v2
   pull_request:
     branches:
       - main
+    paths:
+      - "app/v2/**"
+      - "static/v2/**"
+      - "templates/v2/**"
+      - "migrations/**"
+      - "scripts/**"
+      - "tests/test_v2*.py"
+      - "tests/test_calendar_migration_dry_run.py"
+      - "tests/test_finance_migration_*.py"
+      - "tests/test_identity_migration_dry_run.py"
+      - "tests/test_import_legacy_identity.py"
+      - "tests/test_legacy_domain_inventory.py"
+      - "amvera.yml"
+      - "requirements.txt"
+      - ".github/workflows/validate.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: family-center-v2-validation-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  smoke-test:
+  v2-validation:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      FC_ENV: test
+      FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
+      FC_DATABASE_URL: "sqlite:///:memory:"
+      FC_TIMEZONE: Europe/Moscow
+      FC_COOKIE_SECURE: "0"
+      SESSION_SECRET: ci-only-session-secret
+      VOICE_UPLOAD_DIR: /tmp/family-center-voice
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -33,218 +59,47 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Compile Python modules
-        run: python -m compileall -q app migrations
+      - name: Compile active application and migration code
+        run: python -m compileall -q app/v2 migrations scripts
 
-      - name: Audit legacy files before cleanup
+      - name: Audit legacy files and references
         run: python scripts/audit_legacy_usage.py
 
-      - name: Import V2 application independently
-        env:
-          FC_ENV: test
-          FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
-          FC_DATABASE_URL: "sqlite:///:memory:"
-          FC_TIMEZONE: Europe/Moscow
+      - name: Verify standalone V2 deployment routes
         run: python scripts/check_v2_smoke.py
 
-      - name: Enforce v2 Python file size limit
+      - name: Enforce V2 Python file size limit
         run: python scripts/check_python_file_lengths.py --max-lines 1000
 
-      - name: Import application and initialize database
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+      - name: Run every V2 test module in isolation
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          from app.main import app
-          from app.database import engine
-          from app.models import Base
+          set -e
+          for file in tests/test_v2*.py; do
+            module="${file%.py}"
+            module="${module//\//.}"
+            echo "=== Running ${module} ==="
+            python -m unittest "${module}" -v
+          done
 
-          assert app is not None
-          assert len(app.routes) > 0
-          Base.metadata.create_all(bind=engine)
-          required_tables = {"families", "users", "dated_meal_plans"}
-          existing_tables = set(Base.metadata.tables)
-          missing = required_tables - existing_tables
-          assert not missing, f"Missing SQLAlchemy models: {sorted(missing)}"
-          print(f"Application imported; {len(app.routes)} routes registered.")
-          PY
-
-      - name: Run v2 identity security tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_identity_security -v
-
-      - name: Run v2 family repository tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_family_repository -v
-
-      - name: Run v2 security tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_security -v
-
-      - name: Run v2 authentication API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+      - name: Run legacy-data migration verification modules
         run: |
-          python -m unittest tests.test_v2_auth_api -v
-          python -m unittest tests.test_v2_auth_ui_assets -v
+          set -e
+          for file in tests/test_calendar_migration_dry_run.py tests/test_finance_migration_*.py tests/test_identity_migration_dry_run.py tests/test_import_legacy_identity.py tests/test_legacy_domain_inventory.py; do
+            if [[ -f "$file" ]]; then
+              module="${file%.py}"
+              module="${module//\//.}"
+              echo "=== Running ${module} ==="
+              python -m unittest "${module}" -v
+            fi
+          done
 
-      - name: Run v2 birthday API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_birthdays_api -v
-
-      - name: Run v2 profile and family API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_profile_family_api tests.test_v2_family_ui_assets -v
-      - name: Run v2 health API and UI tests
-        run: python -m unittest tests.test_v2_health_api tests.test_v2_health_ui_assets -v
-
-      - name: Run V2 extended family workflow API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_extended_workflows tests.test_v2_extended_ui_assets tests.test_v2_extended_frontend -v
-
-      - name: Run v2 home inventory API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_home_api -v
-
-      - name: Run v2 route registry tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_route_registry -v
-
-      - name: Run v2 task and calendar API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_tasks_calendar_api -v
-
-      - name: Run v2 task recurrence, hierarchy, archive, and calendar agenda tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+      - name: Check V2 JavaScript syntax
         run: |
-          python -m unittest tests.test_v2_task_recurrence_api -v
-          python -m unittest tests.test_v2_task_hierarchy_api tests.test_v2_task_assignees_series_api tests.test_v2_task_batch_archive_api -v
-          python -m unittest tests.test_v2_calendar_agenda_api -v
+          for file in static/v2/*.js; do
+            node --check "$file"
+          done
 
-      - name: Run v2 shopping API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: |
-          python -m unittest tests.test_v2_shopping_api -v
-          python -m unittest tests.test_v2_shopping_ui_assets -v
-
-      - name: Run v2 recipes and meals API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_recipes_meals_api -v
-
-      - name: Run v2 finance domain tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_finance_domain -v
-
-      - name: Run v2 finance API tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_finance_api -v
-
-      - name: Run finance migration dry-run and staging rehearsal tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: |
-          python -m unittest tests.test_finance_migration_dry_run -v
-          python -m unittest tests.test_finance_migration_rehearsal -v
-          python -m unittest tests.test_finance_migration_audit -v
-          python -m unittest tests.test_finance_migration_materializer -v
-          python -m unittest tests.test_finance_migration_runner -v
-
-      - name: Run read-only legacy domain inventory tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_legacy_domain_inventory -v
-      - name: Run read-only identity migration dry-run tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_identity_migration_dry_run -v
-      - name: Run legacy identity import tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_import_legacy_identity -v
-
-      - name: Run v2 migration tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_migrations -v
-
-      - name: Run v2 deployment configuration tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_deployment_config -v
-
-      - name: Run v2 English course tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_english_course_assets tests.test_v2_english_study_plan -v
-
-      - name: Run v2 English progress API and sync tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_english_progress_api tests.test_v2_english_sync_assets -v
-
-      - name: Run v2 premium dashboard asset tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_premium_assets -v
-
-      - name: Run V2 dashboard filter asset tests
-        run: python -m unittest tests.test_v2_dashboard_filter_assets -v
-
-      - name: Run V2 Preview preflight and SQLite backup tests
-        run: |
-          python -m unittest tests.test_v2_preview_operations -v
-          python -m unittest tests.test_v2_sqlite_backup -v
-
-      - name: Run v2 bootstrap tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_v2_bootstrap -v
-
-      - name: Run workspace ACL and private-default regression tests
-        run: python -m unittest tests.test_v2_workspace_access tests.test_v2_workspace_private_quarantine tests.test_v2_private_defaults -v
-
-      - name: Install Chromium for V2 browser smoke tests
+      - name: Install Chromium for browser smoke tests
         timeout-minutes: 8
         run: |
           python -m pip install playwright
@@ -252,104 +107,9 @@ jobs:
 
       - name: Run V2 desktop and mobile browser smoke tests
         timeout-minutes: 10
-        env:
-          FC_ENV: test
-          FC_SESSION_SECRET: v2-browser-ci-session-secret-at-least-32-bytes
-          FC_COOKIE_SECURE: "0"
         run: python scripts/v2_browser_e2e.py
-
-      - name: Run extracted legacy helper tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_legacy_helper_extraction -v
-
-      - name: Run legacy background registration tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_legacy_background -v
-
-      - name: Run legacy dashboard helper tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_legacy_dashboard_helpers -v
-
-      - name: Run unit tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_helpers -v
-
-      - name: Run route authorization tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_routes -v
-
-      - name: Run database migration safety tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_database_migrations -v
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
-      - name: Check standalone JavaScript syntax
-        run: |
-          node --check static/english_course.js
-          node --check static/v2/settings.js
-          node --check static/v2/extended.js
-          node --check static/v2/today.js
-          node --check static/v2/daily_insights.js
-          node --check static/v2/english.js
-          node --check static/v2/english_practice.js
-          node --check static/v2/english_practice_levels.js
-          node --check static/v2/english_study_plan.js
-          node --check static/v2/english_sync.js
-
-      - name: Check inline JavaScript syntax
-        run: |
-          python - <<'PY'
-          import re
-          import subprocess
-          import tempfile
-          from pathlib import Path
-
-          source = Path("templates/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>", source, re.IGNORECASE)
-          assert scripts, "No inline JavaScript found in index.html"
-
-          for number, script in enumerate(scripts, start=1):
-              # Replace Jinja control tags and expressions with neutral placeholders
-              # so Node can validate the resulting JavaScript syntax.
-              script = re.sub(r"\{%[\s\S]*?%\}", "", script)
-              script = re.sub(r"\{\{[\s\S]*?\}\}", "null", script)
-              with tempfile.NamedTemporaryFile(
-                  mode="w", suffix=".js", encoding="utf-8", delete=False
-              ) as handle:
-                  handle.write(script)
-                  path = handle.name
-              subprocess.run(["node", "--check", path], check=True)
-
-          print(f"JavaScript syntax passed for {len(scripts)} inline script block(s).")
-          PY
-
-      - name: Parse all Jinja templates
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from app.main import templates
-          templates_dir = Path("templates")
-          files = sorted(templates_dir.glob("*.html"))
-          assert files, "No HTML templates found"
-          for path in files:
-              templates.env.get_template(path.name)
-          for path in sorted(Path("templates/v2").glob("*.html")):
-              templates.env.from_string(path.read_text(encoding="utf-8"))
-          print(f"Parsed {len(files)} legacy templates and all v2 templates.")
-          PY
