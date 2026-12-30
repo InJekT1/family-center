@@ -43,8 +43,8 @@ class LazyEnglishAssetsTests(unittest.TestCase):
     def test_english_manifest_remains_documented_for_existing_course_checks(self):
         self.assertIn("english_content_a2.js", self.template)
         self.assertIn("english_practice.js", self.template)
-        self.assertIn("/assets/v2/english.js", self.template)
-        self.assertIn("/assets/v2/english_assessment.js", self.template)
+        self.assertIn("/assets/v2/english.js", self.loader)
+        self.assertIn("/assets/v2/english_assessment.js", self.loader)
 
     def test_mobile_dashboard_spacing_is_compact_and_navigation_stays_touchable(self):
         self.assertIn("@media (max-width: 720px)", self.css)
