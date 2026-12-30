@@ -10,6 +10,7 @@ from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
+from app.v2.modules.finance.models import FinanceCycleSettings
 
 
 class V2ExtendedWorkflowTests(unittest.TestCase):
@@ -360,6 +361,10 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
                 can_auto=True, can_finance=True, is_active=True,
             )
             db.add(access)
+            db.add(FinanceCycleSettings(
+                family_id=owner.family_id, workspace_owner_id=None,
+                close_day=9, cycle_mode="salary_overlap",
+            ))
             db.commit()
 
         workspace_headers = {
