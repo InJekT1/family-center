@@ -2,7 +2,7 @@
   "use strict";
   const KEY = "fc-v2-dashboard-layout";
   const labels = {
-    today: "Важные дела", "today-todos-card": "Дела на сегодня", "birthdays-card": "Дни рождения",
+    "today-priority-card": "Важные дела", "today-todos-card": "Дела на сегодня", "birthdays-card": "Дни рождения",
     "calendar-card": "Семейный календарь", "finance-card": "Финансы", "shopping-card": "Покупки",
     "meals-card": "Меню и рецепты", "health-card": "Здоровье", "medication-card": "Лекарства",
     "vehicle-card": "Автомобиль", "storage-card": "Дом и вещи", "family-chat-card": "Семейный чат",
