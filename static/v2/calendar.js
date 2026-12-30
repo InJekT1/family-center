@@ -155,7 +155,7 @@
       if (completeSelected) completeSelected.disabled = available.length === 0;
       if (archiveSelected) archiveSelected.disabled = available.length === 0;
       if (rescheduleSelected) rescheduleSelected.disabled = available.length === 0;
-      if (selectedCount) selectedCount.textContent = available.length ? "Задачи: " + available.length : "";
+      if (selectedCount) selectedCount.textContent = available.length ? "Дела: " + available.length : "";
       if (completeEventsSelected) completeEventsSelected.disabled = availableEvents.length === 0;
       if (deleteEventsSelected) deleteEventsSelected.disabled = availableEvents.length === 0;
       if (selectedEventCount) selectedEventCount.textContent = availableEvents.length ? "События: " + availableEvents.length : "";
@@ -269,7 +269,7 @@
     if (!visibleItems.length) {
       const empty = document.createElement("p");
       empty.className = "fc-list-empty";
-      empty.textContent = "По этому фильтру задач нет.";
+      empty.textContent = "По этому фильтру дел нет.";
       list.append(empty);
       updateBatchControls();
       return;
@@ -296,9 +296,9 @@
       if (item.item_type === "task") {
         const overdue = isOverdue(item);
         if (overdue) row.classList.add("fc-agenda-overdue");
-        title.textContent = item.title + (item.is_completed ? " · выполнено" : overdue ? " · просрочено" : " · задача");
+        title.textContent = item.title + (item.is_completed ? " · выполнено" : overdue ? " · просрочено" : " · дело");
         if (item.subtask_count) {
-          title.textContent += " · Подзадачи " + item.completed_subtask_count + "/" + item.subtask_count;
+          title.textContent += " · Подпункты " + item.completed_subtask_count + "/" + item.subtask_count;
         }
         date.textContent = (item.starts_at ? formatDate(item.starts_at) : "Без срока") +
           (item.repeat_interval !== "once" ? " · повторяется" : "");
@@ -315,7 +315,7 @@
           const selectTask = document.createElement("input");
           selectTask.type = "checkbox";
           selectTask.checked = selectedBatchTaskIds.has(Number(item.id));
-          selectTask.setAttribute("aria-label", "Выбрать задачу " + item.title);
+          selectTask.setAttribute("aria-label", "Выбрать дело " + item.title);
           selectTask.addEventListener("change", () => {
             if (selectTask.checked) selectedBatchTaskIds.add(Number(item.id));
             else selectedBatchTaskIds.delete(Number(item.id));
@@ -347,7 +347,7 @@
           restore.type = "button";
           restore.className = "fc-text-button";
           restore.textContent = "Вернуть";
-          restore.setAttribute("aria-label", "Вернуть задачу в работу: " + item.title);
+          restore.setAttribute("aria-label", "Вернуть дело в работу: " + item.title);
           restore.addEventListener("click", async () => {
             restore.disabled = true;
             try {
@@ -370,7 +370,7 @@
           duplicateTask.type = "button";
           duplicateTask.className = "fc-text-button";
           duplicateTask.textContent = "Копировать";
-          duplicateTask.setAttribute("aria-label", "Создать копию задачи: " + item.title);
+          duplicateTask.setAttribute("aria-label", "Создать копию дела: " + item.title);
           duplicateTask.addEventListener("click", async () => {
             duplicateTask.disabled = true;
             try {
@@ -387,14 +387,14 @@
         if (item.parent_task_id) {
           const parentLabel = document.createElement("span");
           parentLabel.className = "fc-subtask-parent-label";
-          parentLabel.textContent = "Подзадача";
+          parentLabel.textContent = "Подпункт";
           row.append(parentLabel);
         }
         if (!item.parent_task_id && (item.is_shared || item.created_by === snapshot.current_user_id)) {
           const addChild = document.createElement("button");
           addChild.type = "button";
           addChild.className = "fc-text-button";
-          addChild.textContent = "＋ Подзадача";
+          addChild.textContent = "＋ Подпункт";
           addChild.addEventListener("click", () => {
             const form = document.createElement("form");
             form.className = "fc-meal-form fc-subtask-form";
@@ -403,18 +403,18 @@
             titleInput.name = "title";
             titleInput.maxLength = 200;
             titleInput.required = true;
-            titleInput.placeholder = "Название подзадачи";
-            titleInput.setAttribute("aria-label", "Название подзадачи");
+            titleInput.placeholder = "Название подпункты";
+            titleInput.setAttribute("aria-label", "Название подпункты");
             const notesInput = document.createElement("textarea");
             notesInput.name = "notes";
             notesInput.rows = 2;
             notesInput.maxLength = 4000;
             notesInput.placeholder = "Описание (необязательно)";
-            notesInput.setAttribute("aria-label", "Описание подзадачи");
+            notesInput.setAttribute("aria-label", "Описание подпункты");
             const dueInput = document.createElement("input");
             dueInput.type = "datetime-local";
             dueInput.name = "due_at";
-            dueInput.setAttribute("aria-label", "Срок подзадачи");
+            dueInput.setAttribute("aria-label", "Срок подпункты");
             const saveChild = document.createElement("button");
             saveChild.type = "submit";
             saveChild.className = "fc-small-button";
@@ -467,7 +467,7 @@
             if (type === "text") input.maxLength = name === "title" ? 200 : 4000;
             return input;
           };
-          const titleInput = makeInput("title", "text", item.title, "Название задачи");
+          const titleInput = makeInput("title", "text", item.title, "Название дела");
           const notesInput = document.createElement("textarea");
           notesInput.name = "notes";
           notesInput.rows = 2;
@@ -476,10 +476,10 @@
           notesInput.placeholder = "Описание (необязательно)";
           const due = item.due_at ? new Date(item.due_at) : null;
           const dueValue = due ? new Date(due.getTime() - due.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
-          const dueInput = makeInput("due_at", "datetime-local", dueValue, "Срок задачи");
+          const dueInput = makeInput("due_at", "datetime-local", dueValue, "Срок дела");
           const repeat = document.createElement("select");
           repeat.name = "repeat_interval";
-          repeat.setAttribute("aria-label", "Повторение задачи");
+          repeat.setAttribute("aria-label", "Повторение дела");
           [["once","Без повтора"],["daily","Каждый день"],["weekly","Каждую неделю"],
            ["monthly","Каждый месяц"],["3months","Раз в 3 месяца"],["6months","Раз в 6 месяцев"],
            ["yearly","Каждый год"],["custom","В свою дату"]].forEach(([value,label]) => {
@@ -525,13 +525,13 @@
           const save = document.createElement("button");
           save.type = "submit";
           save.className = "fc-small-button";
-          save.textContent = "Сохранить задачу";
+          save.textContent = "Сохранить дело";
           const archive = document.createElement("button");
           archive.type = "button";
           archive.className = "fc-small-button";
           archive.textContent = "В архив";
           archive.addEventListener("click", async () => {
-            if (!window.confirm("Переместить задачу в архив?")) return;
+            if (!window.confirm("Переместить дело в архив?")) return;
             archive.disabled = true;
             try {
               await apiRequest("/api/v2/tasks/" + item.id, {
@@ -550,7 +550,7 @@
           series.textContent = "Архивировать открытые повторы";
           series.hidden = !item.recurrence_root_id && item.repeat_interval === "once";
           series.addEventListener("click", async () => {
-            if (!window.confirm("Архивировать все незавершённые задачи этой серии? История выполнения сохранится.")) return;
+            if (!window.confirm("Архивировать все незавершённые дела этой серии? История выполнения сохранится.")) return;
             series.disabled = true;
             try {
               await apiRequest("/api/v2/tasks/" + item.id + "/series/archive", { method: "POST" });
@@ -571,7 +571,7 @@
             }
             if (repeat.value !== "once" && !dueInput.value) {
               dueInput.focus();
-              document.getElementById("dashboard-note").textContent = "Для повторяющейся задачи укажите срок.";
+              document.getElementById("dashboard-note").textContent = "Для повторяющегося дела укажите срок.";
               return;
             }
             if (repeat.value === "custom" && !custom.value) {
