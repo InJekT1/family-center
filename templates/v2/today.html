@@ -993,7 +993,7 @@
         <div id="medication-dose-panel" hidden><strong id="medication-active-title"></strong><p id="medication-dose-summary" class="fc-form-hint" aria-live="polite"></p><form class="fc-meal-form" id="medication-dose-form"><label>Время запланированного приёма<input name="scheduled_at" type="datetime-local" required></label><select name="state"><option value="taken">Принято</option><option value="skipped">Пропущено</option></select><input name="note" maxlength="240" placeholder="Заметка (необязательно)"><button type="submit" class="fc-small-button">Записать приём</button></form><div id="medication-dose-list" class="fc-data-list"></div></div>
       </article>
     </section>
-      <article class="fc-card fc-card-wide fc-settings-card" data-section="development">
+      <article class="fc-card fc-card-wide fc-settings-card" id="settings-card" data-section="development">
         <div class="fc-card-head">
           <div class="fc-card-title"><span class="fc-card-icon">⚙</span> Профиль и настройки</div>
           <span class="fc-card-link">Личное и семейное</span>
@@ -1011,12 +1011,12 @@
             <select name="theme" aria-label="Тема оформления">
               <option value="dark">Тёмная тема</option><option value="light">Светлая тема</option>
             </select>
-            <section class="fc-device-access" aria-labelledby="device-access-title">
-              <h3 id="device-access-title">Доступы и голосовой ввод</h3>
-              <p>Микрофон: <strong id="microphone-permission-status" role="status" aria-live="polite">Проверяем доступ…</strong></p>
-              <button type="button" class="fc-small-button" id="microphone-permission-request">Разрешить микрофон для голосового ввода</button>
-              <p class="fc-form-hint" id="microphone-permission-note">Разрешение запрашивается через настройки браузера и iOS.</p>
-            </section>
+            <details class="fc-meal-tools">
+              <summary>Доступы и голосовой ввод</summary>
+              <p>Микрофон: <strong id="microphone-permission-status" class="fc-status">Проверяем…</strong></p>
+              <p id="microphone-permission-note" class="fc-form-hint"></p>
+              <button type="button" class="fc-small-button" id="microphone-permission-request">Разрешить микрофон</button>
+            </details>
             <div class="fc-settings-checks">
               <label class="fc-check-line"><input name="show_budget" type="checkbox"> Финансы</label>
               <label class="fc-check-line"><input name="show_shopping" type="checkbox"> Покупки</label>
