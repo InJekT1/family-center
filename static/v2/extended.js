@@ -375,7 +375,7 @@
         }catch(error){note(error.message);save.disabled=false;}
       });
       const presets=document.createElement("div");presets.className="fc-vehicle-maintenance-presets";
-      const presetList=[{label:"Масло · 8 000 км / 12 мес",legacyLabel:"Масло и фильтры (8 000 км / 12 мес)",name:"Масло и фильтры",km:8000,months:12},{label:"Резина · 6 мес",name:"Смена резины",km:null,months:6},{label:"Колодки · 30 000 км",name:"Тормозные колодки",km:30000,months:null}];
+      const presetList=[{label:"Масло · 8 000 км / 12 мес",legacyLabel:"Масло и фильтры (8 000 км / 12 мес)",name:"Масло и фильтры",km:8000,months:12},{label:"Резина · 6 мес",legacyLabel:"Смена резины (6 мес)",name:"Смена резины",km:null,months:6},{label:"Колодки · 30 000 км",name:"Тормозные колодки",km:30000,months:null}];
       presetList.forEach(p=>{const button=document.createElement("button");button.type="button";button.className="fc-text-button";button.textContent=p.label;if(p.legacyLabel)button.title=p.legacyLabel;button.addEventListener("click",()=>{nameField.querySelector("input").value=p.name;kmField.querySelector("input").value=p.km??"";monthField.querySelector("input").value=p.months??"";});presets.append(button);});
       maintenanceEditor.append(presets,editor);maintenanceDialog?.showModal();nameField.querySelector("input").focus();
     };
