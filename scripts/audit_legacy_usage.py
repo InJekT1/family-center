@@ -84,7 +84,7 @@ def main() -> int:
                 if module.replace(".", "/") in imported:
                     reasons.append("python_import")
             if candidate.startswith("templates/") and (
-                re.search(r"{%\s*(?:include|extends|import|from)\s+['""][^'""]*" + re.escape(basename), content)
+                re.search(r"""{%\s*(?:include|extends|import|from)\s+['"][^'"]*""" + re.escape(basename), content)
                 or re.search(r"""(?:TemplateResponse|Jinja2Templates)[\s\S]{0,180}['"]""" + re.escape(basename), content)
             ):
                 reasons.append("template_reference")
