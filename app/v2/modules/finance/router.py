@@ -208,9 +208,11 @@ def build_finance_router(session_dependency):
     @router.get("/accounts/shopping-funds")
     def get_shopping_funds(request: Request, user: User = Depends(current_user),
                            db: Session = Depends(session_dependency)):
-        return service.list_shopping_funds_snapshot(
-            db, user, request.app.state.settings.timezone_name
-        )
+        timezone_name = request.app.state.settings.timezone_name
+        # Opening the dedicated funds screen is an explicit finance setup action:
+        # provision the default fund accounts once, then return a read-only snapshot.
+        service.ensure_shopping_funds(db, user, timezone_name)
+        return service.list_shopping_funds_snapshot(db, user, timezone_name)
 
     @router.post("/accounts/shopping-funds/{account_id}/topup")
     def topup_shopping_fund(request: Request, account_id: int, payload: FinanceAccountAdjust,
