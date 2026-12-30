@@ -117,9 +117,16 @@
     if (allowed.has(candidate)) saved = candidate;
   } catch (_) {}
   root.dataset.theme = saved;
+  const syncThemeControl = () => {
+    if (toggle) toggle.textContent = root.dataset.theme === "dark" ? "☼ Светлая тема" : "◐ Тёмная тема";
+    const profileTheme = document.querySelector("#profile-form select[name=\"theme\"]");
+    if (profileTheme) profileTheme.value = root.dataset.theme;
+  };
+  syncThemeControl();
   toggle?.addEventListener("click", () => {
     const next = root.dataset.theme === "dark" ? "light" : "dark";
     root.dataset.theme = next;
+    syncThemeControl();
     try { window.localStorage.setItem("fc-v2-theme", next); } catch (_) {}
     if (csrfToken) apiRequest("/api/v2/profile", {
       method: "PATCH", headers: { "Content-Type": "application/json" },
