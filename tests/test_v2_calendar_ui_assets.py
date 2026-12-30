@@ -78,9 +78,9 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('id="quick-meal-form"', template)
         self.assertIn('item = document.createElement("button")', script)
         self.assertIn('hiddenForm.elements.day_index.value = String(selectedWeekDay)', script)
-        self.assertIn('form.elements.meal_type.value = mealType', script)
-        self.assertIn('form.elements.recipe_id.value = slot?.recipe_id', script)
-        self.assertIn('form.scrollIntoView({ behavior: "smooth"', script)
+        self.assertIn('hiddenForm.elements.meal_type.value = mealType', script)
+        self.assertIn('recipeSelect.value = slot?.recipe_id ? String(slot.recipe_id) : ""', script)
+        self.assertIn('document.getElementById("meal-slot-dialog").showModal()', script)
 
     def test_quick_task_can_be_created_with_a_calendar_deadline(self):
         template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
