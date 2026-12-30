@@ -111,14 +111,22 @@
 
       <article class="fc-card fc-card-wide fc-today-fund-card" id="today-fund-balances" data-section="today" aria-label="Остатки по бюджету и фондам">
         <div class="fc-card-head">
-          <div class="fc-card-title"><span class="fc-card-icon">₽</span> Остатки по бюджету и фондам</div>
-          <span class="fc-card-link">Нажмите для перехода</span>
+          <div class="fc-card-title"><span class="fc-card-icon">₽</span> Бюджет и фонды</div>
         </div>
         <div class="fc-today-fund-grid">
-          <article class="fc-wallet-card"><button type="button" class="fc-wallet-main" data-wallet-open="finance"><span>Общий бюджет</span><strong id="today-fund-budget">—</strong></button><button type="button" class="fc-wallet-action" data-wallet-action="budget">⇄ Действие</button></article>
-          <article class="fc-wallet-card"><button type="button" class="fc-wallet-main" data-wallet-open="shopping"><span>Продукты</span><strong id="today-fund-products">—</strong></button><button type="button" class="fc-wallet-action" data-wallet-action="products">＋ Чек</button></article>
-          <article class="fc-wallet-card"><button type="button" class="fc-wallet-main" data-wallet-open="home"><span>Дом и быт</span><strong id="today-fund-home">—</strong></button><button type="button" class="fc-wallet-action" data-wallet-action="home">＋ Покупка</button></article>
-          <article class="fc-wallet-card"><button type="button" class="fc-wallet-main" data-wallet-open="vehicle"><span>Бензин</span><strong id="today-fund-fuel">—</strong></button><button type="button" class="fc-wallet-action" data-wallet-action="fuel">⛽ Заправить</button></article>
+          <article class="fc-wallet-card fc-wallet-budget-row">
+            <button type="button" class="fc-wallet-main fc-wallet-budget-main" data-wallet-open="finance"><span>Общий бюджет</span><strong id="today-fund-budget">—</strong></button>
+            <button type="button" class="fc-wallet-action fc-wallet-budget-action" data-wallet-action="budget">⇄ Операция</button>
+          </article>
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-open="shopping" data-wallet-action="products">
+            <span class="fc-wallet-mini-title">🥬 Продукты</span><strong id="today-fund-products">—</strong>
+          </button>
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-open="home" data-wallet-action="home">
+            <span class="fc-wallet-mini-title">🏠 Дом</span><strong id="today-fund-home">—</strong>
+          </button>
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-open="vehicle" data-wallet-action="fuel">
+            <span class="fc-wallet-mini-title">⛽ Бензин</span><strong id="today-fund-fuel">—</strong>
+          </button>
         </div>
       </article>
 
