@@ -43,7 +43,7 @@ jobs:
         env:
           FC_ENV: test
           FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
-          FC_DATABASE_URL: sqlite:///:memory:
+          FC_DATABASE_URL: "sqlite:///:memory:"
           FC_TIMEZONE: Europe/Moscow
         run: python scripts/check_v2_smoke.py
 
