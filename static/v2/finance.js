@@ -393,8 +393,28 @@
 
     const period = summary.period || {};
     loadFinanceBreakdown(period.id, apiRequest);
+    const cycleInfoForPeriod = finance?.cycle || {};
+    const periodDate = (value) => {
+      const parts = String(value || "").split("-").map(Number);
+      return parts.length === 3 && parts.every(Number.isFinite) ? new Date(parts[0], parts[1] - 1, parts[2]) : null;
+    };
+    const formatPeriodDay = (value) => {
+      const parsed = periodDate(value);
+      return parsed ? new Intl.DateTimeFormat("ru-RU", {day:"2-digit",month:"2-digit"}).format(parsed) : "—";
+    };
+    const expenseStart = periodDate(period.start_date);
+    const expenseEnd = periodDate(period.end_date);
+    const incomeStartValue = cycleInfoForPeriod.cycle_mode === "salary_overlap" && expenseStart
+      ? new Date(expenseStart.getFullYear(), expenseStart.getMonth(), 1) : expenseStart;
+    const incomeEndValue = cycleInfoForPeriod.cycle_mode === "salary_overlap" && expenseStart
+      ? new Date(expenseStart.getFullYear(), expenseStart.getMonth() + 1, 0) : expenseEnd;
+    const monthLabel = expenseStart ? new Intl.DateTimeFormat("ru-RU", {month:"long",year:"numeric"})
+      .format(new Date(expenseStart.getFullYear(), expenseStart.getMonth(), 1)) : "—";
+    const isoDay = (value) => value ? value.toLocaleDateString("sv-SE") : "";
     document.getElementById("finance-period").textContent =
-      (period.start_date || "—") + " — " + (period.end_date || "—") +
+      "Период: " + monthLabel + " · доходы " + formatPeriodDay(isoDay(incomeStartValue)) +
+      "–" + formatPeriodDay(isoDay(incomeEndValue)) + ", расходы " +
+      formatPeriodDay(period.start_date) + "–" + formatPeriodDay(period.end_date) +
       (period.status === "closed" ? " · закрыт" : " · открыт");
     const closeButton = document.getElementById("finance-period-close");
     const reopenButton = document.getElementById("finance-period-reopen");
@@ -435,10 +455,16 @@
     const cycleNote = document.getElementById("finance-cycle-note");
     const contributors = cycle.contributors || [];
     const configured = (cycle.income_dates || []).length;
+    const closeDayInput = document.getElementById("finance-cycle-close-day");
+    const cycleModeInput = document.getElementById("finance-cycle-mode");
+    if (closeDayInput) closeDayInput.value = String(cycle.close_day || 10);
+    if (cycleModeInput) cycleModeInput.value = cycle.cycle_mode || "salary_overlap";
     cycleSummary.replaceChildren();
     const closeDay = document.createElement("p");
-    closeDay.textContent = "Период закрывается " + (cycle.close_day || 9) +
-      "-го числа. Следующий цикл начинается на следующий день.";
+    closeDay.textContent = "Закрытие расчётного месяца: " + (cycle.close_day || 10) +
+      "-го числа. Правило: " + (cycle.cycle_mode === "calendar_shift" ? "сдвинутый период — доходы и расходы с " +
+        (Number(cycle.close_day || 10) + 1) + "-го по " + (cycle.close_day || 10) + "-е следующего месяца."
+        : "зарплатный цикл с перехлёстом — доходы за календарный месяц, расходы до дня закрытия следующего месяца.");
     cycleSummary.append(closeDay);
     contributors.forEach((person) => {
       const line = document.createElement("p");
