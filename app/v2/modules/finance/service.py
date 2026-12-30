@@ -700,7 +700,9 @@ def close_period_preview(db: Session, user: User, timezone_name: str = "Europe/M
     return {
         "period": serialize_period(period),
         "accounts": [{"id": item.id, "name": item.name, "balance": round(float(item.balance), 2)}
-                     for item in accounts if float(item.balance) > 0],
+                     for item in accounts],
+        "positive_accounts": [{"id": item.id, "name": item.name, "balance": round(float(item.balance), 2)}
+                              for item in accounts if round(float(item.balance), 2) > 0],
         "period_free_budget_balance": round(income - expense, 2),
     }
 
