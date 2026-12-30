@@ -170,6 +170,15 @@ class IncomeDateSetting(BaseModel):
 
 class FinanceCycleUpdate(BaseModel):
     income_dates: list[IncomeDateSetting] = Field(max_length=100)
+    close_day: int = Field(default=10, ge=1, le=28)
+    cycle_mode: str = Field(default="salary_overlap")
+
+    @field_validator("cycle_mode")
+    @classmethod
+    def validate_cycle_mode(cls, value: str) -> str:
+        if value not in {"salary_overlap", "calendar_shift"}:
+            raise ValueError("Правило периода должно быть salary_overlap или calendar_shift")
+        return value
 
     @model_validator(mode="after")
     def unique_income_dates(self):
@@ -179,8 +188,26 @@ class FinanceCycleUpdate(BaseModel):
         return self
 
 
+class FinancePeriodAllocation(BaseModel):
+    source_account_id: int = Field(gt=0)
+    action: str
+    target_account_id: int | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def validate_allocation(self):
+        if self.action not in {"keep", "to_auto_maintenance", "to_account", "to_general"}:
+            raise ValueError("Недопустимое действие распределения остатка")
+        if self.action == "to_account" and self.target_account_id is None:
+            raise ValueError("Для перевода на счёт укажите счёт назначения")
+        if self.action != "to_account" and self.target_account_id is not None:
+            raise ValueError("Счёт назначения разрешён только для действия to_account")
+        if self.target_account_id == self.source_account_id:
+            raise ValueError("Счёт назначения должен отличаться от исходного")
+        return self
+
+
 class FinancePeriodClose(BaseModel):
-    confirm: bool = True
+    allocations: list[FinancePeriodAllocation] = Field(default_factory=list, max_length=100)
 
 
 class FinanceAccountTransferCreate(BaseModel):
