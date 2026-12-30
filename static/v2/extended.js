@@ -509,7 +509,7 @@
   function renderVehicleLogs() {
     const logs=$("vehicle-log-list");if(!logs)return;logs.replaceChildren();
     const visible=vehicleLogs;
-    const count=$("vehicle-log-count");if(count){count.hidden=vehicleLogTotal===0;count.textContent=vehicleLogTotal===0?"":"Показано "+(vehicleLogOffset+1)+"–"+(vehicleLogOffset+visible.length)+" из "+vehicleLogTotal;}const filterDetails=$("vehicle-filters-details");if(filterDetails)filterDetails.hidden=vehicleLogTotal<5;
+    const count=$("vehicle-log-count");if(count){count.hidden=vehicleLogTotal===0;count.textContent=vehicleLogTotal===0?"":"Показано "+(vehicleLogOffset+1)+"–"+(vehicleLogOffset+visible.length)+" из "+vehicleLogTotal;}const filterDetails=$("vehicle-filters-details");if(filterDetails)filterDetails.hidden=false;
     const prev=$("vehicle-log-prev"),next=$("vehicle-log-next");
     const pagination=logs.closest("#vehicle-panel-journal")?.querySelector(".fc-vehicle-pagination");if(pagination)pagination.hidden=vehicleLogTotal<=vehicleLogLimit;
     if(prev)prev.disabled=vehicleLogOffset<=0;
