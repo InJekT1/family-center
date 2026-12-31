@@ -87,27 +87,19 @@
 
     <div id="dashboard-content" hidden>
     <section class="fc-heading" aria-labelledby="today-title">
-      <div>
+      <div class="fc-heading-greeting">
         <div class="fc-eyebrow">Семейная панель</div>
-        <h1 id="today-title" tabindex="-1">Сегодня</h1>
-        <p>Самое важное о семье — на одном экране.</p>
+        <h1 id="today-title" tabindex="-1">Добро пожаловать!</h1>
+        <p id="today-date-line">Четверг, 31 декабря</p>
       </div>
-      <div class="fc-heading-tools"><div class="fc-date-chip">{{ current_date }}</div><label class="fc-workspace-switch-label" for="workspace-switch">Пространство</label><select id="workspace-switch" class="fc-workspace-switch" aria-label="Выбрать пространство" hidden><option value="">Личное пространство</option></select><button class="fc-icon-button" type="button" id="refresh-button" aria-label="Обновить данные" title="Обновить данные">↻</button></div>
+      <div class="fc-heading-tools"><div class="fc-date-chip" id="today-weather-strip" role="status" aria-live="polite"><span id="today-weather-icon">🌤️</span><span id="today-weather-range">Погода загружается…</span><span id="today-weather-alert" hidden></span></div><label class="fc-workspace-switch-label" for="workspace-switch">Пространство</label><select id="workspace-switch" class="fc-workspace-switch" aria-label="Выбрать пространство" hidden><option value="">Личное пространство</option></select><button class="fc-icon-button" type="button" id="refresh-button" aria-label="Обновить данные" title="Обновить данные">↻</button></div>
     </section>
 
     <section class="fc-grid" aria-label="Сводка семьи">
-      <article class="fc-card fc-card-wide" id="today-priority-card" data-section="today">
-        <div class="fc-card-head">
-          <div class="fc-card-title"><span class="fc-card-icon">✦</span> Важные дела</div>
-          <div class="fc-priority-switch" role="group" aria-label="Период важных дел"><button type="button" data-priority-period="today" aria-pressed="true">Сегодня (<span id="today-priority-today-count">0</span>)</button><button type="button" data-priority-period="week" aria-pressed="false">7 дней (<span id="today-priority-week-count">0</span>)</button></div>
-        </div>
-        <div class="fc-priority-list" id="today-priority-list" aria-live="polite">
-          <div class="fc-empty">
-            <span class="fc-empty-symbol">✓</span>
-            <span>Здесь появятся дела, события и дни рождения на сегодня.</span>
-          </div>
-        </div>
-      </article>
+      <details class="fc-card fc-card-wide fc-today-priority-card" id="today-priority-details" data-section="today">
+        <summary class="fc-today-priority-summary"><span class="fc-today-priority-title">✦ Важные дела</span><span class="fc-today-priority-counts">Сегодня: <span id="today-priority-today-count">0</span> · 7 дней: <span id="today-priority-week-count">0</span></span></summary>
+        <div class="fc-priority-list" id="today-priority-list" aria-live="polite"><div class="fc-empty"><span class="fc-empty-symbol">✓</span><span>Здесь появятся дела, события и дни рождения.</span></div></div>
+      </details>
 
       <article class="fc-card fc-card-wide fc-today-fund-card" id="today-fund-balances" data-section="today" aria-label="Остатки по бюджету и фондам">
         <div class="fc-card-head">
@@ -1013,6 +1005,12 @@
             <select name="theme" aria-label="Тема оформления">
               <option value="dark">Тёмная тема</option><option value="light">Светлая тема</option>
             </select>
+            <details class="fc-meal-tools fc-weather-settings">
+              <summary>Место для прогноза погоды</summary>
+              <label class="fc-form-field">Город<input name="weather_city" maxlength="120" placeholder="Например, Бухарест"></label>
+              <div class="fc-meal-form-row"><label class="fc-form-field">Широта<input name="weather_latitude" type="number" step="any" min="-90" max="90" placeholder="44.4268"></label><label class="fc-form-field">Долгота<input name="weather_longitude" type="number" step="any" min="-180" max="180" placeholder="26.1025"></label></div>
+              <p class="fc-form-hint">Укажите город или обе координаты. Прогноз берётся из Open-Meteo.</p>
+            </details>
             <details class="fc-meal-tools">
               <summary>Доступы и голосовой ввод</summary>
               <p>Микрофон: <strong id="microphone-permission-status" class="fc-status">Проверяем…</strong></p>
