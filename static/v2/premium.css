@@ -2412,3 +2412,21 @@ body:has(dialog[open]){overflow:hidden}
 .fc-todo-preview-time{box-sizing:border-box;width:90px;min-width:80px;min-height:34px;padding:4px 5px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:12px}
 .fc-todo-create-time[hidden],.fc-todo-preview-time[hidden]{display:none!important}
 @media(max-width:390px){.fc-today-quick-input-row{grid-template-columns:minmax(0,1fr) 42px 42px!important}.fc-today-quick-input-row .fc-today-voice-button,.fc-today-create-time-toggle{width:42px;height:42px;min-height:42px}}
+
+
+/* Compact quick entry and safe mobile Today heading. */
+#today-quick-text:not(.is-list-mode) {
+  min-height: 44px;
+  padding: 10px 12px;
+  line-height: 1.35;
+  overflow-y: hidden;
+  resize: none;
+}
+@media (max-width: 600px) {
+  .fc-topbar { position: relative; top: auto; margin-bottom: 18px; }
+  .fc-heading { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin-top: 0; padding-top: 2px; }
+  .fc-heading-greeting { min-width: 0; }
+  .fc-heading h1 { max-width: 100%; overflow-wrap: anywhere; }
+  .fc-heading-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  #today-weather-strip { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+}
