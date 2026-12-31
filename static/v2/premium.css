@@ -2469,10 +2469,10 @@ body:has(dialog[open]){overflow:hidden}
 .fc-todo-row:last-child{border-bottom:0!important}
 .fc-todo-row>input[type=checkbox]{width:18px;height:18px;margin:0;justify-self:center}
 .fc-todo-title{min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.3;font-size:13px;font-weight:550}
-.fc-todo-time-badge{justify-self:end;max-width:100%;font-size:11px!important;padding:2px 7px!important;border-radius:999px!important;white-space:nowrap!important;line-height:1.25}
-.fc-todo-delete{width:26px!important;height:26px!important;min-width:26px!important;padding:0!important;border:0!important;border-radius:8px!important;background:transparent!important;color:var(--fc-muted);font-size:17px!important;line-height:1;transition:background .15s ease,color .15s ease}
+.fc-todo-time-badge{grid-column:3;justify-self:end;max-width:100%;font-size:11px!important;padding:2px 7px!important;border-radius:999px!important;white-space:nowrap!important;line-height:1.25}
+.fc-todo-delete{grid-column:4;width:26px!important;height:26px!important;min-width:26px!important;padding:0!important;border:0!important;border-radius:8px!important;background:transparent!important;color:var(--fc-muted);font-size:17px!important;line-height:1;transition:background .15s ease,color .15s ease}
 .fc-todo-delete:hover{background:var(--fc-surface-soft)!important;color:var(--fc-danger)!important;border:0!important}
-.fc-todo-time-editor{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.fc-todo-time-editor{grid-column:3;display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
 .fc-todo-time-editor .fc-todo-time-actions{display:flex;gap:3px}
 .fc-todo-row.is-completed{grid-template-columns:24px minmax(0,1fr)!important}
 @media(max-width:600px){
