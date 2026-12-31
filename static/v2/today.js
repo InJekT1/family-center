@@ -609,7 +609,7 @@
     const button=document.getElementById("today-quick-task");button.disabled=true;let added=0;
     try{
       for(const item of todos){await apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...item,repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});added++;}
-      input.value="";if(quickTodoCreateTime)quickTodoCreateTime.value="";renderQuickTodoPreview();await showDashboard();
+      input.value="";input.rows=1;input.classList.remove("is-list-mode");quickTodoListEnabled=false;quickTodoListMode?.setAttribute("aria-pressed","false");input.placeholder="Новое дело…";input.style.height="44px";if(quickTodoCreateTime)quickTodoCreateTime.value="";renderQuickTodoPreview();fitQuickTodoInput();await showDashboard();
       const note=document.getElementById("dashboard-note");if(note&&todos.length>1)note.textContent="Добавлено дел: "+added+".";
     }catch(error){if(added)input.value=todos.slice(added).map(item=>item.due_at?item.title+" в "+item.due_at.slice(11,16):item.title).join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
     finally{button.disabled=false;}
@@ -885,41 +885,13 @@
       const makeRow=(task,isDone)=>{
         const row=document.createElement("div");row.className="fc-todo-row"+(isDone?" is-completed":"");
         const check=document.createElement("input");check.type="checkbox";check.checked=Boolean(task.is_completed);check.setAttribute("aria-label",isDone?"Вернуть дело в активные":"Отметить дело выполненным");
-        check.addEventListener("change",async()=>{
-          check.disabled=true;
-          try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_completed:check.checked})});await showDashboard();}
-          catch(error){check.checked=!check.checked;check.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
-        });
+        check.addEventListener("change",async()=>{check.disabled=true;try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_completed:check.checked})});await showDashboard();}catch(error){check.checked=!check.checked;check.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});
         const content=document.createElement("div");content.className="fc-todo-copy";
         const title=document.createElement("span");title.className="fc-todo-title";title.textContent=task.title||"Без названия";content.append(title);
-        if(task.due_at){
-          const due=new Date(task.due_at),sameDay=due.getFullYear()+"-"+String(due.getMonth()+1).padStart(2,"0")+"-"+String(due.getDate()).padStart(2,"0")===todayKey;
-          const overdue=!isDone&&due.getTime()<Date.now();
-          const badge=document.createElement("small");badge.className="fc-todo-time-badge"+(overdue?" is-overdue":"");
-          badge.textContent=(overdue?"Просрочено · ":"")+due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-          content.append(badge);
-        }
+        if(task.due_at){const due=new Date(task.due_at),overdue=!isDone&&due.getTime()<Date.now();const badge=document.createElement("button");badge.type="button";badge.className="fc-todo-time-badge"+(overdue?" is-overdue":"");badge.textContent=(overdue?"Просрочено · ":"")+due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});badge.setAttribute("aria-label","Изменить срок дела");badge.addEventListener("click",()=>{const toggle=document.getElementById("today-todos-timing");if(toggle){toggle.setAttribute("aria-pressed","true");renderTodayTodos();requestAnimationFrame(()=>document.querySelector("#today-todos-list .fc-todo-time-input")?.focus());}});content.append(badge);}
         row.append(check,content);
-        if(timing&&!isDone){
-          const time=document.createElement("input");time.type="time";time.className="fc-todo-time-input";time.setAttribute("aria-label","Время выполнения дела");
-          if(task.due_at){const due=new Date(task.due_at);time.value=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");}
-          const previousValue=time.value;
-          const timeActions=document.createElement("div");timeActions.className="fc-todo-time-actions";
-          const saveTime=document.createElement("button");saveTime.type="button";saveTime.className="fc-todo-time-save";saveTime.textContent="✓";saveTime.setAttribute("aria-label","Сохранить время");
-          const cancelTime=document.createElement("button");cancelTime.type="button";cancelTime.className="fc-todo-time-cancel";cancelTime.textContent="✕";cancelTime.setAttribute("aria-label","Отменить изменение времени");
-          saveTime.addEventListener("click",async()=>{
-            saveTime.disabled=true;cancelTime.disabled=true;time.disabled=true;
-            const dueAt=time.value?todayKey+"T"+time.value+":00":null;
-            try{
-              await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:dueAt})});
-              task.due_at=dueAt;
-              const note=document.getElementById("dashboard-note");if(note)note.textContent="Время дела сохранено.";
-              renderTodayTodos();
-            }catch(error){time.disabled=false;saveTime.disabled=false;cancelTime.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
-          });
-          cancelTime.addEventListener("click",()=>{time.value=previousValue;renderTodayTodos();});
-          timeActions.append(saveTime,cancelTime);row.append(time,timeActions);
-        }
+        if(timing&&!isDone){const time=document.createElement("input");time.type="time";time.className="fc-todo-time-input";time.setAttribute("aria-label","Время выполнения дела");if(task.due_at){const due=new Date(task.due_at);time.value=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");}const actions=document.createElement("div");actions.className="fc-todo-time-actions";const save=document.createElement("button");save.type="button";save.className="fc-todo-time-save";save.textContent="✓";save.setAttribute("aria-label","Сохранить время");const cancel=document.createElement("button");cancel.type="button";cancel.className="fc-todo-time-cancel";cancel.textContent="✕";cancel.setAttribute("aria-label","Отменить изменение времени");save.addEventListener("click",async()=>{if(!time.value){const note=document.getElementById("dashboard-note");if(note)note.textContent="Выберите время или отмените изменение.";return;}save.disabled=true;cancel.disabled=true;time.disabled=true;const dueAt=todayKey+"T"+time.value+":00";try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:dueAt})});task.due_at=dueAt;const note=document.getElementById("dashboard-note");if(note)note.textContent="Дело перенесено на сегодня.";renderTodayTodos();}catch(error){time.disabled=false;save.disabled=false;cancel.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});cancel.addEventListener("click",()=>renderTodayTodos());actions.append(save,cancel);row.append(time,actions);}
+        if(!isDone){const remove=document.createElement("button");remove.type="button";remove.className="fc-todo-delete";remove.textContent="✕";remove.setAttribute("aria-label","Удалить дело: "+(task.title||"Без названия"));remove.title="Удалить дело";remove.addEventListener("click",async()=>{if(!window.confirm("Удалить дело «"+(task.title||"Без названия")+"»?"))return;remove.disabled=true;try{await apiRequest("/api/v2/tasks/"+task.id,{method:"DELETE"});await showDashboard();}catch(error){remove.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});row.append(remove);}
         return row;
       };
       list.replaceChildren();
@@ -1713,44 +1685,7 @@
     }
   });
 
-  const updateTodayGreetingAndWeather = async (snapshot) => {
-    const greeting = document.getElementById("today-title");
-    const dateLine = document.getElementById("today-date-line");
-    const today = new Date();
-    if (dateLine) dateLine.textContent = today.toLocaleDateString("ru-RU", { weekday:"long", day:"numeric", month:"long" }).replace(/^./, ch => ch.toLocaleUpperCase("ru-RU"));
-    let profile = {};
-    try {
-      profile = await apiRequest("/api/v2/profile");
-      const name = String(profile.display_name || "").trim();
-      if (greeting) { greeting.dataset.displayName = name; greeting.textContent = name ? "Привет, " + name + "!" : "Добро пожаловать!"; }
-    } catch (_) { if (greeting) { greeting.dataset.displayName = ""; greeting.textContent = "Добро пожаловать!"; } }
-    const city = String(profile.weather_city || "Москва").trim();
-    const latText = profile.weather_lat == null ? "" : String(profile.weather_lat);
-    const lonText = profile.weather_lon == null ? "" : String(profile.weather_lon);
-    let latitude = Number(latText), longitude = Number(lonText), locationLabel = city;
-    if (!(latText && lonText && Number.isFinite(latitude) && Number.isFinite(longitude))) {
-      if (!city) { const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"); if(icon)icon.textContent="🌤️";if(range)range.textContent="Укажите город в настройках";return; }
-      try {
-        const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(city) + "&count=1&language=ru&format=json");
-        const data = await geo.json(); const place = data.results?.[0];
-        if (!place) throw new Error("Город не найден");
-        latitude=Number(place.latitude);longitude=Number(place.longitude);locationLabel=place.name;
-      } catch (_) { const range=document.getElementById("today-weather-range");if(range)range.textContent="Не удалось определить город";return; }
-    }
-    try {
-      const cacheKey="fc-weather-cache-v1:"+latitude.toFixed(3)+":"+longitude.toFixed(3);
-      try{const cached=JSON.parse(window.sessionStorage.getItem(cacheKey)||"null");if(cached&&Date.now()-cached.savedAt<20*60*1000){const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"),alert=document.getElementById("today-weather-alert");if(icon)icon.textContent=cached.icon;if(range)range.textContent=cached.range;if(alert){alert.hidden=!cached.alert;alert.textContent=cached.alert||"";}return;}}catch(_){}
-      const url="https://api.open-meteo.com/v1/forecast?latitude="+encodeURIComponent(latitude)+"&longitude="+encodeURIComponent(longitude)+"&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=precipitation_probability,precipitation,rain,snowfall,weather_code&forecast_days=1&timezone=auto";
-      const response=await fetch(url);if(!response.ok)throw new Error("weather fetch");const data=await response.json();
-      const code=Number(data.daily?.weather_code?.[0]||0),max=Number(data.daily?.temperature_2m_max?.[0]),min=Number(data.daily?.temperature_2m_min?.[0]);
-      const weatherLabel=code>=71&&code<=77?"снег":code>=51&&code<=67||code>=80&&code<=82?"дождь":code===0?"ясно":code<=3?"облачно":code>=95?"гроза":"переменная облачность";
-      const weatherIcon=code>=71&&code<=77?"❄️":code>=51&&code<=67||code>=80&&code<=82?"🌧️":code===0?"☀️":code>=95?"⛈️":"🌤️";
-      const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"),alert=document.getElementById("today-weather-alert");
-      if(icon)icon.textContent=weatherIcon;if(range)range.textContent="от "+(min<0?"−":"")+Math.abs(Math.round(min))+"° до "+(max<0?"−":"")+Math.abs(Math.round(max))+"°, "+weatherLabel+(locationLabel?" · "+locationLabel:"");
-      if(alert){alert.hidden=true;alert.textContent="";const times=data.hourly?.time||[],now=Date.now();for(let i=0;i<times.length;i++){const stamp=Date.parse(times[i]);if(stamp<now||stamp>now+3*3600000)continue;const snow=Number(data.hourly.snowfall?.[i]||0),rain=Number(data.hourly.rain?.[i]||data.hourly.precipitation?.[i]||0);if(snow>0.05||rain>0.1){const hh=new Date(stamp).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});alert.textContent=(snow>0.05?"❄️ Ожидается снег около ":"🌧️ Ожидается дождь около ")+hh;alert.hidden=false;break;}}}
-      try{window.sessionStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),icon:icon?.textContent||"🌤️",range:range?.textContent||"",alert:alert&&!alert.hidden?alert.textContent:""}));}catch(_){}
-    } catch (_) { const range=document.getElementById("today-weather-range");if(range)range.textContent="Погода временно недоступна"; }
-  };
+  const updateTodayGreetingAndWeather = (snapshot) => window.FCV2UpdateTodayGreetingAndWeather?.(snapshot);
 
   const showDashboard = async (preloadedSnapshot = null) => {
     await loadWorkspaceOptions(true);

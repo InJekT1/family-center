@@ -1317,9 +1317,7 @@ html[data-fc-section="shopping"] #family-status-card {
 
 
 /* Mobile-first shopping workspace refinements. */
-@media (max-width: 768px) {
-  .fc-heading { display: none !important; }
-}
+/* Keep the Today greeting/date/weather visible on mobile. */
 #shopping-card #shopping-list .fc-shopping-row,
 #shopping-list .fc-shopping-row {
   min-height: 40px !important;
@@ -2429,4 +2427,31 @@ body:has(dialog[open]){overflow:hidden}
   .fc-heading h1 { max-width: 100%; overflow-wrap: anywhere; }
   .fc-heading-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
   #today-weather-strip { max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* Today heading visibility and compact iPhone layout */
+.fc-heading{display:flex!important;justify-content:space-between;align-items:center;gap:12px;margin:0 0 12px!important;padding:0!important}
+.fc-heading-greeting{min-width:0;flex:1}
+.fc-heading-greeting .fc-eyebrow{font-size:9px;letter-spacing:.12em}
+.fc-heading-greeting h1{margin:2px 0 3px!important;font-size:clamp(20px,4vw,27px)!important;line-height:1.12}
+.fc-heading-greeting p#today-date-line{margin:0!important;font-size:11px!important;line-height:1.3}
+.fc-heading-tools{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
+#today-weather-strip{display:flex;align-items:center;gap:5px;max-width:230px;min-width:0;padding:7px 9px;font-size:10px;line-height:1.2;white-space:normal}
+#today-weather-range{min-width:0}
+.fc-todos-head-actions{display:flex;align-items:center;gap:6px;margin-left:auto}
+.fc-todo-time-badge{border:0;cursor:pointer;font:inherit;text-align:left}
+.fc-todo-time-badge:focus-visible,.fc-todo-delete:focus-visible{outline:2px solid var(--fc-accent);outline-offset:2px}
+.fc-todo-delete{display:inline-grid;place-items:center;width:29px;height:29px;min-width:29px;border:1px solid var(--fc-border);border-radius:9px;background:transparent;color:var(--fc-muted);font-size:13px;cursor:pointer}
+.fc-todo-delete:hover{color:var(--fc-danger);border-color:var(--fc-danger)}
+.fc-todo-delete:disabled{opacity:.45}
+.fc-todo-row{grid-template-columns:22px minmax(0,1fr) auto auto}
+.fc-todo-row.is-completed{grid-template-columns:22px minmax(0,1fr)}
+@media(max-width:600px){
+ .fc-heading{flex-direction:row!important;align-items:center!important;gap:8px!important;margin-bottom:10px!important}
+ .fc-heading-greeting h1{font-size:20px!important}
+ .fc-heading-tools{flex:0 1 auto}
+ #today-weather-strip{max-width:155px;padding:6px 7px;font-size:9px}
+ .fc-heading-tools #refresh-button{display:none}
+ .fc-todo-row{grid-template-columns:20px minmax(0,1fr) auto auto;gap:6px;padding:7px 0}
+ .fc-todo-delete{width:26px;height:26px;min-width:26px}
 }

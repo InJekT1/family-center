@@ -118,7 +118,7 @@
       originalOrder.forEach(id => { const card=cards().find(item=>keyOf(item)===id); if(card)grid.appendChild(card); });
       apply(); save(state); renderOptions();
     });
-    const noCollapseCardIds = new Set(["today-fund-balances", "today-todos-card"]);
+    const noCollapseCardIds = new Set(["today-fund-balances"]);
     cards().forEach(card => {
       if (noCollapseCardIds.has(card.id)) {
         card.classList.remove("fc-user-collapsed");
