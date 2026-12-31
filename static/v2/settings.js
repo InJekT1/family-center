@@ -378,6 +378,7 @@
       });
       root.dataset.theme = updated.theme;
       try { window.localStorage.setItem("fc-v2-theme", updated.theme); } catch (_) {}
+      window.dispatchEvent(new Event("fc-v2-profile-updated"));
       document.getElementById("dashboard-note").textContent = "Профиль сохранён.";
     } catch (error) {
       document.getElementById("dashboard-note").textContent = error.message;
