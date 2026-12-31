@@ -2476,7 +2476,7 @@ body:has(dialog[open]){overflow:hidden}
 .fc-todo-time-editor .fc-todo-time-actions{display:flex;gap:3px}
 .fc-todo-row.is-completed{grid-template-columns:24px minmax(0,1fr)!important}
 @media(max-width:600px){
- #today-weather-strip{font-size:13px!important;padding:6px 9px!important;max-width:min(58vw,230px)}
+ #today-weather-strip{font-size:14px!important;padding:6px 9px!important;max-width:min(58vw,230px)}
  .fc-todo-row{grid-template-columns:24px minmax(0,1fr) auto 28px!important;gap:6px!important}
  .fc-todo-time-badge{font-size:10px!important;padding:2px 6px!important}
  .fc-todo-time-editor{gap:3px}
