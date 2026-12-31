@@ -2497,10 +2497,10 @@ body:has(dialog[open]){overflow:hidden}
 #today-todo-preview{margin-top:7px}
 .fc-todo-row{padding:6px 2px!important;min-height:36px!important;grid-template-columns:24px minmax(0,1fr) auto 28px!important;gap:6px!important}
 .fc-todo-row>input[type=checkbox]{width:20px!important;height:20px!important;min-width:20px!important}
-.fc-todo-title-button{display:block!important;width:100%;min-width:0;padding:2px 0!important;border:0!important;background:transparent!important;color:var(--fc-text)!important;text-align:left!important;font:inherit!important;font-size:13px!important;line-height:1.25!important;overflow-wrap:anywhere;white-space:normal}
+.fc-todo-delete{grid-column:4!important;grid-row:1!important}\n.fc-todo-title-button{display:block!important;width:100%;min-width:0;padding:2px 0!important;border:0!important;background:transparent!important;color:var(--fc-text)!important;text-align:left!important;font:inherit!important;font-size:13px!important;line-height:1.25!important;overflow-wrap:anywhere;white-space:normal}
 .fc-todo-title-button:focus-visible{outline:2px solid var(--fc-accent);outline-offset:2px;border-radius:4px}
 .fc-todo-time-badge.is-overdue{background:rgba(239,91,91,.13)!important;color:#e45d62!important;font-weight:650!important}
-.fc-todo-inline-editor{grid-column:2/-1;display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:6px;padding:7px 0 5px;min-width:0}
+.fc-todo-inline-editor{grid-column:2/-1;grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:6px;padding:7px 0 5px;min-width:0}
 .fc-todo-inline-editor[hidden]{display:none!important}
 .fc-todo-edit-title{min-width:0;width:100%;height:34px;padding:5px 8px;border:1px solid var(--fc-border);border-radius:8px;background:var(--fc-surface);color:var(--fc-text)}
 .fc-todo-inline-editor>button{width:30px;height:30px;border:0;border-radius:8px;background:var(--fc-accent);color:#fff;font-weight:700}
