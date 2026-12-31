@@ -154,6 +154,13 @@
     ["display_name", "birth_date", "gender", "theme"].forEach((key) => {
       if (profileForm.elements[key]) profileForm.elements[key].value = profile[key] || "";
     });
+    ["weather_city", "weather_latitude", "weather_longitude"].forEach((key) => {
+      if (profileForm.elements[key]) {
+        let saved = "";
+        try { saved = window.localStorage.getItem("fc-weather-" + key) || ""; } catch (_) {}
+        profileForm.elements[key].value = saved;
+      }
+    });
     Object.entries(profile.module_visibility || {}).forEach(([key, value]) => {
       if (profileForm.elements[key]) profileForm.elements[key].checked = Boolean(value);
     });
@@ -351,6 +358,10 @@
       gender: values.get("gender"),
       theme: values.get("theme")
     };
+    ["weather_city", "weather_latitude", "weather_longitude"].forEach((key) => {
+      const value = String(values.get(key) || "").trim();
+      try { window.localStorage.setItem("fc-weather-" + key, value); } catch (_) {}
+    });
     ["show_budget", "show_shopping", "show_tasks", "show_auto", "show_english",
       "show_chat", "show_health", "show_recipes", "show_bdays", "show_storage",
       "show_statuses"].forEach((key) => { payload[key] = values.get(key) === "on"; });
