@@ -214,6 +214,15 @@
     const membersList = document.getElementById("family-members");
     try {
       const family = await apiRequest("/api/v2/family");
+      if (!family.has_family) {
+        familyForm.hidden = true;
+        inviteAdmin.hidden = true;
+        const leaveButton = document.getElementById("family-leave-button");
+        if (leaveButton) leaveButton.hidden = true;
+        membersList.replaceChildren();
+        joinForm.hidden = false;
+        createForm.hidden = false;
+      } else {
       familyForm.hidden = false;
       familyForm.elements.name.value = family.name || "";
       const leaveButton = document.getElementById("family-leave-button");
@@ -304,15 +313,17 @@
         empty.textContent = "Пока нет участников.";
         membersList.append(empty);
       }
-    } catch (_) {
+      }
+    } catch (error) {
       familyForm.hidden = true;
       inviteAdmin.hidden = true;
       const leaveButton = document.getElementById("family-leave-button");
       if (leaveButton) leaveButton.hidden = true;
       membersList.replaceChildren();
-      joinForm.hidden = false;
-      createForm.hidden = false;
-
+      joinForm.hidden = true;
+      createForm.hidden = true;
+      const note = document.getElementById("dashboard-note");
+      if (note) note.textContent = "Не удалось загрузить семейные настройки: " + error.message;
     }
     await loadWorkspaceAccess();
     await loadAuthSessions();
