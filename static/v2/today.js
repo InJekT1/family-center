@@ -267,7 +267,7 @@
     });
     // Core Today cards must not inherit stale hidden/display state.
     if (section === "today") {
-      ["today-priority-card", "today-fund-balances"].forEach((id) => {
+      ["today-priority-details", "today-fund-balances"].forEach((id) => {
         const card = document.getElementById(id);
         if (card) {
           card.hidden = false;
@@ -555,6 +555,18 @@
   quickTodoVoiceStop?.addEventListener("click",stopTodoRecognition);
   const parseQuickTodos=value=>(window.FCV2Todos?.parseTodoUtterance(String(value||""),{listMode:quickTodoListEnabled})||[])
     .map(item=>({title:item.title,due_at:item.time?todayLocalDate()+"T"+item.time+":00":null})).filter(item=>item.title);
+  const quickTodoPreview=document.getElementById("today-todo-preview"),quickTodoCancel=document.getElementById("today-quick-cancel"),quickTodoSubmit=document.getElementById("today-quick-task");
+  const renderQuickTodoPreview=()=>{
+    const raw=quickTodoInput?.value.trim()||"",items=parseQuickTodos(raw);if(!quickTodoPreview)return;
+    quickTodoPreview.replaceChildren();
+    if(!raw){quickTodoPreview.hidden=true;if(quickTodoCancel)quickTodoCancel.hidden=true;if(quickTodoSubmit)quickTodoSubmit.textContent="✓ Подтвердить добавление";return;}
+    quickTodoPreview.hidden=false;if(quickTodoCancel)quickTodoCancel.hidden=false;
+    const heading=document.createElement("strong");heading.textContent="Предварительный просмотр · "+items.length+" "+(items.length===1?"дело":items.length<5?"дела":"дел");quickTodoPreview.append(heading);
+    const list=document.createElement("ol");items.forEach(item=>{const li=document.createElement("li");li.textContent=item.title+(item.due_at?" · "+item.due_at.slice(11,16):" · без времени");list.append(li);});quickTodoPreview.append(list);
+    if(quickTodoSubmit)quickTodoSubmit.textContent="✓ Добавить "+items.length;
+  };
+  quickTodoInput?.addEventListener("input",renderQuickTodoPreview);
+  quickTodoCancel?.addEventListener("click",()=>{if(quickTodoInput)quickTodoInput.value="";renderQuickTodoPreview();quickTodoInput?.focus();});
   document.getElementById("today-quick-task")?.addEventListener("click",async()=>{
     const input=quickTodoInput,raw=input?.value.trim();if(!raw){input?.focus();return;}
     const todos=parseQuickTodos(raw);
@@ -562,7 +574,7 @@
     const button=document.getElementById("today-quick-task");button.disabled=true;let added=0;
     try{
       for(const item of todos){await apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...item,repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});added++;}
-      input.value="";await showDashboard();
+      input.value="";renderQuickTodoPreview();await showDashboard();
       const note=document.getElementById("dashboard-note");if(note&&todos.length>1)note.textContent="Добавлено дел: "+added+".";
     }catch(error){if(added)input.value=todos.slice(added).map(item=>item.due_at?item.title+" в "+item.due_at.slice(11,16):item.title).join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
     finally{button.disabled=false;}
@@ -1690,6 +1702,8 @@
       } catch (_) { const range=document.getElementById("today-weather-range");if(range)range.textContent="Не удалось определить город";return; }
     }
     try {
+      const cacheKey="fc-weather-cache-v1:"+latitude.toFixed(3)+":"+longitude.toFixed(3);
+      try{const cached=JSON.parse(window.sessionStorage.getItem(cacheKey)||"null");if(cached&&Date.now()-cached.savedAt<20*60*1000){const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"),alert=document.getElementById("today-weather-alert");if(icon)icon.textContent=cached.icon;if(range)range.textContent=cached.range;if(alert){alert.hidden=!cached.alert;alert.textContent=cached.alert||"";}return;}}catch(_){}
       const url="https://api.open-meteo.com/v1/forecast?latitude="+encodeURIComponent(latitude)+"&longitude="+encodeURIComponent(longitude)+"&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=precipitation_probability,precipitation,rain,snowfall,weather_code&forecast_days=1&timezone=auto";
       const response=await fetch(url);if(!response.ok)throw new Error("weather fetch");const data=await response.json();
       const code=Number(data.daily?.weather_code?.[0]||0),max=Number(data.daily?.temperature_2m_max?.[0]),min=Number(data.daily?.temperature_2m_min?.[0]);
@@ -1698,6 +1712,7 @@
       const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"),alert=document.getElementById("today-weather-alert");
       if(icon)icon.textContent=weatherIcon;if(range)range.textContent="от "+(min<0?"−":"")+Math.abs(Math.round(min))+"° до "+(max<0?"−":"")+Math.abs(Math.round(max))+"°, "+weatherLabel+(locationLabel?" · "+locationLabel:"");
       if(alert){alert.hidden=true;alert.textContent="";const times=data.hourly?.time||[],now=Date.now();for(let i=0;i<times.length;i++){const stamp=Date.parse(times[i]);if(stamp<now||stamp>now+3*3600000)continue;const snow=Number(data.hourly.snowfall?.[i]||0),rain=Number(data.hourly.rain?.[i]||data.hourly.precipitation?.[i]||0);if(snow>0.05||rain>0.1){const hh=new Date(stamp).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});alert.textContent=(snow>0.05?"❄️ Ожидается снег около ":"🌧️ Ожидается дождь около ")+hh;alert.hidden=false;break;}}}
+      try{window.sessionStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),icon:icon?.textContent||"🌤️",range:range?.textContent||"",alert:alert&&!alert.hidden?alert.textContent:""}));}catch(_){}
     } catch (_) { const range=document.getElementById("today-weather-range");if(range)range.textContent="Погода временно недоступна"; }
   };
 

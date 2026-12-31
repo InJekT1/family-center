@@ -98,6 +98,7 @@
     <section class="fc-grid" aria-label="Сводка семьи">
       <details class="fc-card fc-card-wide fc-today-priority-card" id="today-priority-details" data-section="today">
         <summary class="fc-today-priority-summary"><span class="fc-today-priority-title">✦ Важные дела</span><span class="fc-today-priority-counts">Сегодня: <span id="today-priority-today-count">0</span> · 7 дней: <span id="today-priority-week-count">0</span></span></summary>
+        <div class="fc-priority-filter" role="group" aria-label="Фильтр важных дел"><button type="button" data-priority-filter="today" aria-pressed="true">Сегодня</button><button type="button" data-priority-filter="week" aria-pressed="false">7 дней</button></div>
         <div class="fc-priority-list" id="today-priority-list" aria-live="polite"><div class="fc-empty"><span class="fc-empty-symbol">✓</span><span>Здесь появятся дела, события и дни рождения.</span></div></div>
       </details>
 
@@ -122,14 +123,17 @@
         </div>
       </article>
 
+
 <section class="fc-today-quick-add" id="today-quick-add" data-section="today" aria-label="Быстрое добавление дел">
   <div class="fc-today-quick-input-row">
     <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Новое дело или надиктуйте…" aria-label="Новое дело"></textarea>
     <button type="button" class="fc-today-voice-button" id="today-todo-voice" aria-label="Голосовой ввод" title="Надиктовать дела">🎙</button>
   </div>
+  <div class="fc-todo-quick-preview" id="today-todo-preview" hidden aria-live="polite"></div>
   <div class="fc-today-quick-actions">
     <button type="button" class="fc-today-list-mode" id="today-todo-list-mode" aria-pressed="false">Списком</button>
-    <button type="button" id="today-quick-task">✓ В дела</button>
+    <button type="button" id="today-quick-task">✓ Подтвердить добавление</button>
+    <button type="button" id="today-quick-cancel" class="fc-todo-preview-cancel" hidden>Отмена</button>
   </div>
   <div class="fc-todo-voice-panel" id="today-todo-voice-panel" hidden><span class="fc-todo-recording-dot"></span><strong>Идёт запись</strong><span id="today-todo-voice-status" role="status" aria-live="polite">Слушаю вас…</span><button type="button" id="today-todo-voice-stop">Стоп</button></div>
 </section>

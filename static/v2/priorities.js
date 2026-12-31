@@ -4,7 +4,10 @@
     const date = new Date(value);
     return Number.isFinite(date.getTime()) ? [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-") : "";
   };
+  let selectedFilter="today";
+  document.querySelectorAll("[data-priority-filter]").forEach(button=>button.addEventListener("click",()=>{selectedFilter=button.dataset.priorityFilter;document.querySelectorAll("[data-priority-filter]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));if(window.FCV2PrioritiesSnapshot)render(window.FCV2PrioritiesSnapshot,window.FCV2PrioritiesContext||{});}));
   const render = (snapshot, context = {}) => {
+    window.FCV2PrioritiesSnapshot=snapshot;window.FCV2PrioritiesContext=context;
     const list=document.getElementById("today-priority-list");if(!list)return;
     const todayKey=snapshot.date||dateKey(new Date()),todayDate=new Date(todayKey+"T00:00:00"),weekEnd=new Date(todayDate);weekEnd.setDate(weekEnd.getDate()+7);
     const tasks=(snapshot.tasks?.items||[]).filter(task=>task.due_at&&!task.is_archived&&!task.is_completed);
@@ -21,9 +24,10 @@
     const todayCount=document.getElementById("today-priority-today-count"),weekCount=document.getElementById("today-priority-week-count");
     if(todayCount)todayCount.textContent=String(todayRows.length);if(weekCount)weekCount.textContent=String(weekRows.length);
     list.replaceChildren();
-    if(!weekRows.length){const empty=document.createElement("div");empty.className="fc-priority-empty";empty.textContent="На ближайшие 7 дней дел и событий нет";list.append(empty);return;}
+    if(!visibleRows.length){const empty=document.createElement("div");empty.className="fc-priority-empty";empty.textContent=selectedFilter==="today"?"На сегодня важных дел нет":"На ближайшие 7 дней дел и событий нет";list.append(empty);return;}
     let currentGroup="";
-    weekRows.forEach(item=>{
+    const visibleRows=selectedFilter==="today"?todayRows:weekRows;
+    visibleRows.forEach(item=>{
       const date=new Date(item.when),key=dateKey(item.when),group=key===todayKey?"Сегодня":date.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"short"});
       if(group!==currentGroup){const header=document.createElement("div");header.className="fc-priority-day-heading";header.textContent=group;list.append(header);currentGroup=group;}
       const row=document.createElement("div");row.className="fc-priority-row fc-priority-row-"+item.kind;
