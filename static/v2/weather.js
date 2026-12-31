@@ -5,7 +5,7 @@
   if(dateLine)dateLine.textContent=now.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}).replace(/^./,ch=>ch.toLocaleUpperCase("ru-RU"));
   let profile={};try{const r=await fetch("/api/v2/profile",{credentials:"same-origin"});if(r.ok)profile=await r.json();}catch(_){}
   const name=String(profile.display_name||"").trim();if(greeting){greeting.dataset.displayName=name;greeting.textContent=name?"Привет, "+name+"!":"Добро пожаловать!";}
-  const city=String(profile.weather_city||"Москва").trim()||"Москва";let lat=Number(profile.weather_lat),lon=Number(profile.weather_lon),place=city;
+  const city=String(profile.weather_city||"Москва").trim()||"Москва";let lat=profile.weather_lat==null?NaN:Number(profile.weather_lat),lon=profile.weather_lon==null?NaN:Number(profile.weather_lon),place=city;
   if(!Number.isFinite(lat)||!Number.isFinite(lon)){lat=55.7558;lon=37.6173;place="Москва";}
   const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"),alert=document.getElementById("today-weather-alert");
   try{const key="fc-weather-cache-v2:"+lat.toFixed(3)+":"+lon.toFixed(3);let cache=null;try{cache=JSON.parse(sessionStorage.getItem(key)||"null");}catch(_){}
