@@ -19,6 +19,7 @@ def get_family_overview(db: Session, user: User) -> dict | None:
         return None
     members = repository.list_members(db, family_id)
     result = {
+        "has_family": True,
         "id": family.id,
         "name": family.name,
         "members": [
