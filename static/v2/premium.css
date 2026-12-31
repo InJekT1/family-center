@@ -2516,3 +2516,15 @@ body:has(dialog[open]){overflow:hidden}
  .fc-todo-title-button{font-size:13px!important}
  .fc-todo-time-badge{font-size:10px!important;padding:2px 6px!important}
 }
+
+
+/* Compact, clean task controls in Today. */
+#today-quick-task{box-sizing:border-box!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;padding:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:20px!important}
+#today-todo-create-time{box-sizing:border-box!important;width:auto!important;min-width:110px!important;height:36px!important;min-height:36px!important;padding:4px 10px!important;flex:0 0 auto!important}
+#today-todo-list-mode{width:auto!important;min-height:36px!important;height:36px!important;padding:4px 11px!important;flex:0 0 auto!important}
+#today-todos-list .fc-todo-title-button{background:transparent!important;border:none!important;padding:2px 0!important;text-align:left!important;justify-content:flex-start!important;font-size:15px!important;font-weight:500!important;color:var(--text-primary)!important;box-shadow:none!important;border-radius:0!important}
+#today-todos-list .fc-todo-row{background:transparent!important;border-left:0!important;border-right:0!important;border-top:0!important;border-radius:0!important;box-shadow:none!important}
+#today-todos-list .fc-todo-time-badge{justify-self:end!important;border:0!important;border-radius:999px!important;padding:3px 8px!important;background:var(--fc-surface-soft)!important;color:var(--text-primary,var(--fc-text))!important;font-size:11px!important;white-space:nowrap!important}
+#today-todos-list .fc-todo-time-badge.is-overdue{background:rgba(239,91,91,.13)!important;color:#e45d62!important}
+#today-todos-list .fc-todo-delete{width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:0!important;border:0!important;background:transparent!important;font-size:17px!important}
+#today-todo-preview[hidden]{display:none!important}
