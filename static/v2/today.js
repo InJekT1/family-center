@@ -177,7 +177,7 @@
     [["calendar","События"],["birthdays","Дни рождения"]].forEach(([key,label])=>{const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed",String(key==="calendar"));b.textContent=label;b.dataset.familyCalendarTab=key;b.addEventListener("click",()=>{calendar.hidden=key!=="calendar";birth.hidden=key!=="birthdays";tabs.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));});tabs.append(b);});
     cal.querySelector(".fc-family-workspace-head").after(tabs);calendar.hidden=false;birth.hidden=true;
     const tools=document.getElementById("calendar-task-tools");if(tools){const d=document.createElement("details");d.className="fc-family-filters";const summary=document.createElement("summary");summary.textContent="Фильтры";d.append(summary,tools);calendar.querySelector(".fc-calendar-head")?.after(d);}
-    const date=document.getElementById("calendar-task-reschedule-date");if(date){date.hidden=true;const count=document.getElementById("calendar-task-selected-count");const update=()=>{date.hidden=!(count&&Number((count.textContent.match(/\\d+/)||[])[0])>0);};new MutationObserver(update).observe(count||date,{childList:true,subtree:true,characterData:true});}
+    const date=document.getElementById("calendar-task-reschedule-date");if(date){date.hidden=true;const count=document.getElementById("calendar-task-selected-count");const update=()=>{date.hidden=!(count&&Number((count.textContent.match(/\d+/)||[])[0])>0);};new MutationObserver(update).observe(count||date,{childList:true,subtree:true,characterData:true});}
   }
   const homeSearch=document.getElementById("home-search");if(homeSearch)homeSearch.placeholder="Найти вещь или комнату...";
   const homeCard=cards["storage-card"];if(homeCard){const filters=[...homeCard.querySelectorAll(".fc-calendar-task-tools")];filters.forEach(node=>{if(node.closest("details"))return;const d=document.createElement("details");d.className="fc-family-filters";const summary=document.createElement("summary");summary.textContent="Фильтры";d.append(summary,node);homeCard.insertBefore(d,homeCard.querySelector("#home-list"));});}
@@ -902,7 +902,7 @@
           const next=check.checked,oldParent=row.parentElement,oldNext=row.nextSibling;
           check.disabled=true;row.classList.toggle("is-completed",next);
           if(next){row.remove();completedList.append(row);completedWrap.hidden=false;}else{row.remove();list.append(row);}
-          const activeCount=document.getElementById("today-todos-active-count");if(activeCount){const n=Math.max(0,Number((activeCount.textContent.match(/\\d+/)||["0"])[0])+(next?-1:1));activeCount.textContent="· "+n;}
+          const activeCount=document.getElementById("today-todos-active-count");if(activeCount){const n=Math.max(0,Number((activeCount.textContent.match(/\d+/)||["0"])[0])+(next?-1:1));activeCount.textContent="· "+n;}
           try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_completed:next})});await renderTodayTodos();}
           catch(error){check.checked=!next;check.disabled=false;row.classList.toggle("is-completed",!next);if(oldParent)oldParent.insertBefore(row,oldNext);const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
         });
@@ -933,7 +933,7 @@
           title.addEventListener("click",openTitleEditor);
           row.querySelector(".fc-todo-time-badge")?.addEventListener("click",openTimeEditor);
         }
-        if(!isDone){const remove=document.createElement("button");remove.type="button";remove.className="fc-todo-delete";remove.textContent="×";remove.setAttribute("aria-label","Удалить дело: "+(task.title||"Без названия"));remove.title="Удалить дело";remove.addEventListener("click",async()=>{const parent=row.parentElement,next=row.nextSibling;row.remove();remove.disabled=true;const activeCount=document.getElementById("today-todos-active-count");if(activeCount){const n=Math.max(0,Number((activeCount.textContent.match(/\\d+/)||["0"])[0])-1);activeCount.textContent="· "+n;}try{await apiRequest("/api/v2/tasks/"+task.id,{method:"DELETE"});await renderTodayTodos();}catch(error){if(parent)parent.insertBefore(row,next);remove.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});row.append(remove);}
+        if(!isDone){const remove=document.createElement("button");remove.type="button";remove.className="fc-todo-delete";remove.textContent="×";remove.setAttribute("aria-label","Удалить дело: "+(task.title||"Без названия"));remove.title="Удалить дело";remove.addEventListener("click",async()=>{const parent=row.parentElement,next=row.nextSibling;row.remove();remove.disabled=true;const activeCount=document.getElementById("today-todos-active-count");if(activeCount){const n=Math.max(0,Number((activeCount.textContent.match(/\d+/)||["0"])[0])-1);activeCount.textContent="· "+n;}try{await apiRequest("/api/v2/tasks/"+task.id,{method:"DELETE"});await renderTodayTodos();}catch(error){if(parent)parent.insertBefore(row,next);remove.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});row.append(remove);}
         return row;
       };
       list.replaceChildren();
