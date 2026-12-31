@@ -295,9 +295,17 @@
     const eyebrow = document.querySelector(".fc-heading .fc-eyebrow");
     const description = document.querySelector(".fc-heading p");
     const grid = document.querySelector(".fc-grid");
-    if (heading) heading.textContent = meta.title;
+    if (heading) {
+      if (section === "today") {
+        const name = String(heading.dataset.displayName || "").trim();
+        heading.textContent = name ? "Привет, " + name + "!" : "Добро пожаловать!";
+        const dateLine = document.getElementById("today-date-line");
+        const localToday = new Date();
+        if (dateLine) dateLine.textContent = localToday.toLocaleDateString("ru-RU", { weekday:"long", day:"numeric", month:"long" }).replace(/^./, ch => ch.toLocaleUpperCase("ru-RU"));
+      } else heading.textContent = meta.title;
+    }
     if (eyebrow) eyebrow.textContent = meta.eyebrow;
-    if (description) description.textContent = meta.description;
+    if (description && section !== "today") description.textContent = meta.description;
     if (grid) grid.setAttribute("aria-label", meta.label);
     document.documentElement.dataset.fcSection = section;
     document.title = meta.title + " · Family Center";
@@ -502,6 +510,16 @@
   }
   const quickTodoInput=document.getElementById("today-quick-text");
   const quickTodoListMode=document.getElementById("today-todo-list-mode");
+  const quickTodoCreateTimeToggle=document.getElementById("today-todo-create-time-toggle");
+  const quickTodoCreateTime=document.getElementById("today-todo-create-time");
+  let quickTodoCreateTimeEnabled=false;
+  quickTodoCreateTimeToggle?.addEventListener("click",()=>{
+    quickTodoCreateTimeEnabled=!quickTodoCreateTimeEnabled;
+    quickTodoCreateTimeToggle.setAttribute("aria-pressed",String(quickTodoCreateTimeEnabled));
+    if(quickTodoCreateTime)quickTodoCreateTime.hidden=!quickTodoCreateTimeEnabled;
+    if(quickTodoCreateTimeEnabled)quickTodoCreateTime?.focus();
+    renderQuickTodoPreview();
+  });
   const quickTodoVoiceButton=document.getElementById("today-todo-voice");
   const quickTodoVoiceStop=document.getElementById("today-todo-voice-stop");
   const quickTodoVoicePanel=document.getElementById("today-todo-voice-panel");
@@ -559,10 +577,20 @@
   const renderQuickTodoPreview=()=>{
     const raw=quickTodoInput?.value.trim()||"",items=parseQuickTodos(raw);if(!quickTodoPreview)return;
     quickTodoPreview.replaceChildren();
-    if(!raw){quickTodoPreview.hidden=true;if(quickTodoCancel)quickTodoCancel.hidden=true;if(quickTodoSubmit)quickTodoSubmit.textContent="✓ Подтвердить добавление";return;}
+    if(!raw){quickTodoPreview.hidden=true;if(quickTodoCancel)quickTodoCancel.hidden=true;if(quickTodoSubmit)quickTodoSubmit.textContent="✓ Добавить";return;}
     quickTodoPreview.hidden=false;if(quickTodoCancel)quickTodoCancel.hidden=false;
     const heading=document.createElement("strong");heading.textContent="Предварительный просмотр · "+items.length+" "+(items.length===1?"дело":items.length<5?"дела":"дел");quickTodoPreview.append(heading);
-    const list=document.createElement("ol");items.forEach(item=>{const li=document.createElement("li");li.textContent=item.title+(item.due_at?" · "+item.due_at.slice(11,16):" · без времени");list.append(li);});quickTodoPreview.append(list);
+    const list=document.createElement("ol");
+    items.forEach((item,index)=>{
+      const li=document.createElement("li");const title=document.createElement("span");title.textContent=item.title;li.append(title);
+      if(quickTodoListEnabled&&quickTodoCreateTimeEnabled&&items.length>1){
+        const time=document.createElement("input");time.type="time";time.className="fc-todo-preview-time";time.setAttribute("aria-label","Время для дела "+(index+1));time.value=item.due_at?item.due_at.slice(11,16):"";
+        li.append(time);
+      }else{
+        const timeLabel=document.createElement("small");timeLabel.textContent=item.due_at?" · "+item.due_at.slice(11,16):" · без времени";li.append(timeLabel);
+      }
+      list.append(li);
+    });quickTodoPreview.append(list);
     if(quickTodoSubmit)quickTodoSubmit.textContent="✓ Добавить "+items.length;
   };
   quickTodoInput?.addEventListener("input",renderQuickTodoPreview);
@@ -571,10 +599,15 @@
     const input=quickTodoInput,raw=input?.value.trim();if(!raw){input?.focus();return;}
     const todos=parseQuickTodos(raw);
     if(!todos.length){if(quickTodoVoiceStatus)quickTodoVoiceStatus.textContent="Не удалось распознать дела. Разделите их запятыми или строками.";return;}
+    if(quickTodoListEnabled&&quickTodoCreateTimeEnabled&&todos.length>1){
+      quickTodoPreview?.querySelectorAll(".fc-todo-preview-time").forEach((time,index)=>{if(todos[index])todos[index].due_at=time.value?todayLocalDate()+"T"+time.value+":00":null;});
+    }else if(quickTodoCreateTimeEnabled&&quickTodoCreateTime?.value&&todos.length===1&&!todos[0].due_at){
+      todos[0].due_at=todayLocalDate()+"T"+quickTodoCreateTime.value+":00";
+    }
     const button=document.getElementById("today-quick-task");button.disabled=true;let added=0;
     try{
       for(const item of todos){await apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...item,repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});added++;}
-      input.value="";renderQuickTodoPreview();await showDashboard();
+      input.value="";if(quickTodoCreateTime)quickTodoCreateTime.value="";renderQuickTodoPreview();await showDashboard();
       const note=document.getElementById("dashboard-note");if(note&&todos.length>1)note.textContent="Добавлено дел: "+added+".";
     }catch(error){if(added)input.value=todos.slice(added).map(item=>item.due_at?item.title+" в "+item.due_at.slice(11,16):item.title).join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
     finally{button.disabled=false;}
@@ -861,7 +894,7 @@
           const due=new Date(task.due_at),sameDay=due.getFullYear()+"-"+String(due.getMonth()+1).padStart(2,"0")+"-"+String(due.getDate()).padStart(2,"0")===todayKey;
           const overdue=!isDone&&due.getTime()<Date.now();
           const badge=document.createElement("small");badge.className="fc-todo-time-badge"+(overdue?" is-overdue":"");
-          badge.textContent=overdue?"Просрочено · "+due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):(sameDay?due.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}));
+          badge.textContent=(overdue?"Просрочено · ":"")+due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
           content.append(badge);
         }
         row.append(check,content);
@@ -1681,13 +1714,14 @@
   const updateTodayGreetingAndWeather = async (snapshot) => {
     const greeting = document.getElementById("today-title");
     const dateLine = document.getElementById("today-date-line");
-    const today = new Date((snapshot.date || localDateString(new Date())) + "T12:00:00");
+    const today = new Date();
     if (dateLine) dateLine.textContent = today.toLocaleDateString("ru-RU", { weekday:"long", day:"numeric", month:"long" }).replace(/^./, ch => ch.toLocaleUpperCase("ru-RU"));
+    let profile = {};
     try {
-      const profile = await apiRequest("/api/v2/profile");
+      profile = await apiRequest("/api/v2/profile");
       const name = String(profile.display_name || "").trim();
-      if (greeting) greeting.textContent = name ? "Привет, " + name + "!" : "Добро пожаловать!";
-    } catch (_) { if (greeting) greeting.textContent = "Добро пожаловать!"; }
+      if (greeting) { greeting.dataset.displayName = name; greeting.textContent = name ? "Привет, " + name + "!" : "Добро пожаловать!"; }
+    } catch (_) { if (greeting) { greeting.dataset.displayName = ""; greeting.textContent = "Добро пожаловать!"; } }
     const city = String(profile.weather_city || "Москва").trim();
     const latText = profile.weather_lat == null ? "" : String(profile.weather_lat);
     const lonText = profile.weather_lon == null ? "" : String(profile.weather_lon);

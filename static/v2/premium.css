@@ -2401,3 +2401,14 @@ body:has(dialog[open]){overflow:hidden}
 .fc-todo-quick-preview ol{display:grid;gap:4px;margin:6px 0 0;padding-left:22px}.fc-todo-quick-preview li{overflow-wrap:anywhere;line-height:1.35}
 .fc-todo-preview-cancel{background:var(--fc-surface-soft)!important;color:var(--fc-muted)!important;border:1px solid var(--fc-border)!important}
 .fc-priority-filter{display:flex;gap:6px;padding:0 13px 9px}.fc-priority-filter button{min-height:30px;padding:5px 11px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-muted);font-size:11px;font-weight:650}.fc-priority-filter button[aria-pressed=true]{background:var(--fc-accent-soft,var(--fc-surface));border-color:var(--fc-accent);color:var(--fc-text)}
+
+/* Today task composer: compact three-column input and two-column action row. */
+.fc-today-quick-input-row{grid-template-columns:minmax(0,1fr) 42px 42px!important;gap:7px!important}
+.fc-today-quick-input-row .fc-today-voice-button,.fc-today-create-time-toggle{box-sizing:border-box;width:42px;height:42px;min-height:42px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:18px}
+.fc-today-create-time-toggle[aria-pressed=true]{border-color:var(--fc-accent);background:var(--fc-accent-soft,var(--fc-surface))}
+.fc-todo-create-time{box-sizing:border-box;width:100%;min-height:38px;padding:6px 9px;border:1px solid var(--fc-border);border-radius:10px;background:var(--fc-surface-soft);color:var(--fc-text)}
+.fc-today-quick-actions{grid-template-columns:auto minmax(0,1fr)!important}
+.fc-todo-quick-preview ol li{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.fc-todo-preview-time{box-sizing:border-box;width:90px;min-width:80px;min-height:34px;padding:4px 5px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:12px}
+.fc-todo-create-time[hidden],.fc-todo-preview-time[hidden]{display:none!important}
+@media(max-width:390px){.fc-today-quick-input-row{grid-template-columns:minmax(0,1fr) 42px 42px!important}.fc-today-quick-input-row .fc-today-voice-button,.fc-today-create-time-toggle{width:42px;height:42px;min-height:42px}}

@@ -131,12 +131,13 @@
   <div class="fc-today-quick-input-row">
     <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Новое дело или надиктуйте…" aria-label="Новое дело"></textarea>
     <button type="button" class="fc-today-voice-button" id="today-todo-voice" aria-label="Голосовой ввод" title="Надиктовать дела">🎙</button>
+    <button type="button" class="fc-today-create-time-toggle" id="today-todo-create-time-toggle" aria-label="Задать время для одиночного дела" aria-pressed="false" title="Тайминг">🕒</button>
   </div>
+  <input type="time" id="today-todo-create-time" class="fc-todo-create-time" aria-label="Время одиночного дела" hidden>
   <div class="fc-todo-quick-preview" id="today-todo-preview" hidden aria-live="polite"></div>
   <div class="fc-today-quick-actions">
     <button type="button" class="fc-today-list-mode" id="today-todo-list-mode" aria-pressed="false">Списком</button>
-    <button type="button" id="today-quick-task">✓ Подтвердить добавление</button>
-    <button type="button" id="today-quick-cancel" class="fc-todo-preview-cancel" hidden>Отмена</button>
+    <button type="button" id="today-quick-task">✓ Добавить</button>
   </div>
   <div class="fc-todo-voice-panel" id="today-todo-voice-panel" hidden><span class="fc-todo-recording-dot"></span><strong>Идёт запись</strong><span id="today-todo-voice-status" role="status" aria-live="polite">Слушаю вас…</span><button type="button" id="today-todo-voice-stop">Стоп</button></div>
 </section>
