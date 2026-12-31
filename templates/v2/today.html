@@ -7,6 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="/assets/v2/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/v2/icon-192.png">
   <script>
     if ("serviceWorker" in navigator) {
       let refreshing = false;
@@ -129,7 +132,7 @@
   <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">✓</span> Дела на сегодня</div><button type="button" class="fc-todos-timing-toggle" id="today-todos-timing" aria-pressed="false">🕒 Тайминг</button></div>
 <section class="fc-today-quick-add" id="today-quick-add" data-section="today" aria-label="Быстрое добавление дел">
   <div class="fc-today-quick-input-row">
-    <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Новое дело или надиктуйте…" aria-label="Новое дело"></textarea>
+    <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Новое дело…" aria-label="Новое дело"></textarea>
     <button type="button" class="fc-today-voice-button" id="today-todo-voice" aria-label="Голосовой ввод" title="Надиктовать дела">🎙</button>
     <button type="button" class="fc-today-create-time-toggle" id="today-todo-create-time-toggle" aria-label="Задать время для одиночного дела" aria-pressed="false" title="Тайминг">🕒</button>
   </div>
