@@ -118,14 +118,7 @@
       originalOrder.forEach(id => { const card=cards().find(item=>keyOf(item)===id); if(card)grid.appendChild(card); });
       apply(); save(state); renderOptions();
     });
-    const noCollapseCardIds = new Set(["today-fund-balances"]);
     cards().forEach(card => {
-      if (noCollapseCardIds.has(card.id)) {
-        card.classList.remove("fc-user-collapsed");
-        state.collapsed = (state.collapsed || []).filter(id => id !== card.id);
-        card.querySelectorAll(".fc-card-collapse").forEach(control => control.remove());
-        return;
-      }
       const head=card.querySelector(".fc-card-head"); if(!head) return;
       const initiallyCollapsed = Boolean(state.collapsed?.includes(card.id || card.dataset.fcUxKey));
       const cardLabel = labels[card.id]||card.querySelector(".fc-card-title")?.textContent?.trim()||"карточку";
