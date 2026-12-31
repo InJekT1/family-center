@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ...core.database import Base
@@ -36,6 +36,12 @@ class User(Base):
     mute_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     show_statuses: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     salary_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    weather_city: Mapped[str | None] = mapped_column(String(120), nullable=True, default="Москва")
+    weather_lat: Mapped[float | None] = mapped_column(Float, nullable=True, default=55.7558)
+    weather_lon: Mapped[float | None] = mapped_column(Float, nullable=True, default=37.6173)
+    weather_alerts_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_weather_alert_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
 
 
 class AuthSession(Base):

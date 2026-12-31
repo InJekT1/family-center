@@ -1688,9 +1688,9 @@
       const name = String(profile.display_name || "").trim();
       if (greeting) greeting.textContent = name ? "Привет, " + name + "!" : "Добро пожаловать!";
     } catch (_) { if (greeting) greeting.textContent = "Добро пожаловать!"; }
-    const city = (() => { try { return window.localStorage.getItem("fc-weather-weather_city") || ""; } catch (_) { return ""; } })().trim();
-    const latText = (() => { try { return window.localStorage.getItem("fc-weather-weather_latitude") || ""; } catch (_) { return ""; } })().trim();
-    const lonText = (() => { try { return window.localStorage.getItem("fc-weather-weather_longitude") || ""; } catch (_) { return ""; } })().trim();
+    const city = String(profile.weather_city || "Москва").trim();
+    const latText = profile.weather_lat == null ? "" : String(profile.weather_lat);
+    const lonText = profile.weather_lon == null ? "" : String(profile.weather_lon);
     let latitude = Number(latText), longitude = Number(lonText), locationLabel = city;
     if (!(latText && lonText && Number.isFinite(latitude) && Number.isFinite(longitude))) {
       if (!city) { const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"); if(icon)icon.textContent="🌤️";if(range)range.textContent="Укажите город в настройках";return; }

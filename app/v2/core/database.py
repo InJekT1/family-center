@@ -139,3 +139,26 @@ def get_db(session_factory) -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
+
+
+_USER_WEATHER_SCHEMA_COLUMNS = {
+    "weather_city": "VARCHAR(120) DEFAULT 'Москва'",
+    "weather_lat": "FLOAT DEFAULT 55.7558",
+    "weather_lon": "FLOAT DEFAULT 37.6173",
+    "weather_alerts_enabled": "BOOLEAN NOT NULL DEFAULT 1",
+    "last_weather_alert_key": "VARCHAR(80)",
+}
+
+
+def ensure_user_weather_schema(engine) -> None:
+    """Add weather preference columns to users table safely and idempotently on SQLite."""
+    if not engine.url.drivername.startswith("sqlite"):
+        return
+    if not inspect(engine).has_table("users"):
+        return
+    with engine.begin() as connection:
+        existing = {row[1] for row in connection.exec_driver_sql('PRAGMA table_info("users")').fetchall()}
+        for column_name, definition in _USER_WEATHER_SCHEMA_COLUMNS.items():
+            if column_name not in existing:
+                connection.execute(text(f'ALTER TABLE "users" ADD COLUMN "{column_name}" {definition}'))
+                existing.add(column_name)

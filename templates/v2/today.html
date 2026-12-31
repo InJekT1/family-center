@@ -1014,8 +1014,9 @@
             <details class="fc-meal-tools fc-weather-settings">
               <summary>Место для прогноза погоды</summary>
               <label class="fc-form-field">Город<input name="weather_city" maxlength="120" placeholder="Например, Бухарест"></label>
-              <div class="fc-meal-form-row"><label class="fc-form-field">Широта<input name="weather_latitude" type="number" step="any" min="-90" max="90" placeholder="44.4268"></label><label class="fc-form-field">Долгота<input name="weather_longitude" type="number" step="any" min="-180" max="180" placeholder="26.1025"></label></div>
-              <p class="fc-form-hint">Укажите город или обе координаты. Прогноз берётся из Open-Meteo.</p>
+              <div class="fc-meal-form-row"><label class="fc-form-field">Широта<input name="weather_lat" type="number" step="any" min="-90" max="90" placeholder="44.4268"></label><label class="fc-form-field">Долгота<input name="weather_lon" type="number" step="any" min="-180" max="180" placeholder="26.1025"></label></div>
+              <label class="fc-check-line"><input name="weather_alerts_enabled" type="checkbox" checked> Уведомлять за 2 часа до снега или дождя</label>
+              <p class="fc-form-hint">Город и координаты синхронизируются с профилем на сервере. Прогноз берётся из Open-Meteo.</p>
             </details>
             <details class="fc-meal-tools">
               <summary>Доступы и голосовой ввод</summary>

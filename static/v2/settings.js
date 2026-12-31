@@ -154,13 +154,10 @@
     ["display_name", "birth_date", "gender", "theme"].forEach((key) => {
       if (profileForm.elements[key]) profileForm.elements[key].value = profile[key] || "";
     });
-    ["weather_city", "weather_latitude", "weather_longitude"].forEach((key) => {
-      if (profileForm.elements[key]) {
-        let saved = "";
-        try { saved = window.localStorage.getItem("fc-weather-" + key) || ""; } catch (_) {}
-        profileForm.elements[key].value = saved;
-      }
-    });
+    if (profileForm.elements.weather_city) profileForm.elements.weather_city.value = profile.weather_city || "Москва";
+    if (profileForm.elements.weather_lat) profileForm.elements.weather_lat.value = profile.weather_lat ?? "";
+    if (profileForm.elements.weather_lon) profileForm.elements.weather_lon.value = profile.weather_lon ?? "";
+    if (profileForm.elements.weather_alerts_enabled) profileForm.elements.weather_alerts_enabled.checked = profile.weather_alerts_enabled !== false;
     Object.entries(profile.module_visibility || {}).forEach(([key, value]) => {
       if (profileForm.elements[key]) profileForm.elements[key].checked = Boolean(value);
     });
@@ -358,16 +355,23 @@
       gender: values.get("gender"),
       theme: values.get("theme")
     };
-    ["weather_city", "weather_latitude", "weather_longitude"].forEach((key) => {
-      const value = String(values.get(key) || "").trim();
-      try { window.localStorage.setItem("fc-weather-" + key, value); } catch (_) {}
-    });
+    payload.weather_city = String(values.get("weather_city") || "").trim();
+    payload.weather_alerts_enabled = values.get("weather_alerts_enabled") === "on";
     ["show_budget", "show_shopping", "show_tasks", "show_auto", "show_english",
       "show_chat", "show_health", "show_recipes", "show_bdays", "show_storage",
       "show_statuses"].forEach((key) => { payload[key] = values.get(key) === "on"; });
     const button = form.querySelector("button");
     button.disabled = true;
     try {
+      if (!payload.weather_city) throw new Error("Укажите город для прогноза погоды.");
+      const geoResponse = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(payload.weather_city) + "&count=1&language=ru&format=json");
+      if (!geoResponse.ok) throw new Error("Сервис поиска города временно недоступен.");
+      const geoData = await geoResponse.json();
+      const cityResult = geoData.results?.[0];
+      if (!cityResult) throw new Error("Не удалось найти указанный город.");
+      payload.weather_city = String(cityResult.name || payload.weather_city).slice(0, 120);
+      payload.weather_lat = Number(cityResult.latitude);
+      payload.weather_lon = Number(cityResult.longitude);
       const updated = await apiRequest("/api/v2/profile", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)

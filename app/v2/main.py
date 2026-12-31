@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .core.config import Settings
-from .core.database import Base, build_engine, build_session_factory, ensure_vehicle_schema, get_db
+from .core.database import Base, build_engine, build_session_factory, ensure_vehicle_schema, ensure_user_weather_schema, get_db
 from .modules.dashboard.router import build_dashboard_router
 from .modules.identity.auth import build_auth_router
 from .modules.tasks.router import build_tasks_router
@@ -31,6 +31,7 @@ from .modules.english_progress.module import build_english_progress_router
 from .modules.extended.router import build_extended_router
 from .modules.push.router import build_push_router
 from .modules.push.scheduler import push_scheduler_loop
+from .modules.weather_service import weather_alert_loop
 from .modules.push.models import PushSubscriptionV2
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -58,20 +59,26 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
     @asynccontextmanager
     async def lifespan(app):
         scheduler_task = None
+        weather_task = None
         if runtime_settings.environment.lower() != "test":
             scheduler_task = asyncio.create_task(
                 push_scheduler_loop(session_factory, runtime_settings.timezone_name),
                 name="family-center-v2-push-scheduler",
             )
+            weather_task = asyncio.create_task(
+                weather_alert_loop(session_factory),
+                name="family-center-v2-weather-alert-scheduler",
+            )
         try:
             yield
         finally:
-            if scheduler_task is not None:
-                scheduler_task.cancel()
-                try:
-                    await scheduler_task
-                except asyncio.CancelledError:
-                    pass
+            for task in (scheduler_task, weather_task):
+                if task is not None:
+                    task.cancel()
+                    try:
+                        await task
+                    except asyncio.CancelledError:
+                        pass
             if engine is not None:
                 engine.dispose()
 
@@ -85,6 +92,7 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
         # additive vehicle columns to both newly created and older tables.
         Base.metadata.create_all(bind=engine)
         ensure_vehicle_schema(engine)
+        ensure_user_weather_schema(engine)
         session_factory = build_session_factory(engine)
     application.state.session_factory = session_factory
 

@@ -23,6 +23,10 @@ class ProfilePatch(BaseModel):
     birth_date: str | None = Field(default=None, max_length=10)
     gender: str | None = Field(default=None, pattern="^(M|F)$")
     theme: str | None = Field(default=None, pattern="^(dark|light)$")
+    weather_city: str | None = Field(default=None, max_length=120)
+    weather_lat: float | None = Field(default=None, ge=-90, le=90)
+    weather_lon: float | None = Field(default=None, ge=-180, le=180)
+    weather_alerts_enabled: bool | None = None
     show_budget: bool | None = None
     show_shopping: bool | None = None
     show_tasks: bool | None = None
@@ -58,6 +62,10 @@ def serialize_profile(user: User) -> dict:
         "birth_date": user.birth_date or "",
         "gender": user.gender or "M",
         "theme": user.theme if user.theme in {"dark", "light"} else "dark",
+        "weather_city": user.weather_city or "Москва",
+        "weather_lat": user.weather_lat,
+        "weather_lon": user.weather_lon,
+        "weather_alerts_enabled": bool(user.weather_alerts_enabled),
         "module_visibility": {flag: bool(getattr(user, flag, True)) for flag in MODULE_FLAGS},
         "notifications": {
             "push_enabled": bool(user.push_enabled),
