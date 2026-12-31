@@ -105,7 +105,7 @@ def build_profile_router(session_dependency):
             if not changes["display_name"]:
                 raise HTTPException(status_code=422, detail="Имя не может быть пустым")
         for field, value in changes.items():
-            if value is None and field != "birth_date":
+            if value is None and field not in {"birth_date", "weather_city", "weather_lat", "weather_lon"}:
                 raise HTTPException(status_code=422, detail=f"Поле {field} не может быть пустым")
             setattr(user, field, value)
         db.commit()
