@@ -192,7 +192,10 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertTrue(response.json()["removed"])
-        self.assertEqual(self.member.get("/api/v2/family").status_code, 404)
+        no_family = self.member.get("/api/v2/family")
+        self.assertEqual(no_family.status_code, 200)
+        self.assertFalse(no_family.json()["has_family"])
+        self.assertEqual(no_family.json()["members"], [])
         with Session(self.engine) as db:
             member = db.get(User, 2)
             self.assertIsNone(member.family_id)
@@ -212,7 +215,10 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
         )
         self.assertEqual(member_leave.status_code, 200, member_leave.text)
         self.assertTrue(member_leave.json()["left"])
-        self.assertEqual(self.member.get("/api/v2/family").status_code, 404)
+        no_family = self.member.get("/api/v2/family")
+        self.assertEqual(no_family.status_code, 200)
+        self.assertFalse(no_family.json()["has_family"])
+        self.assertEqual(no_family.json()["members"], [])
         with Session(self.engine) as db:
             member = db.query(User).filter(User.username == "member").one()
             self.assertIsNone(member.family_id)
@@ -234,6 +240,13 @@ class V2ProfileFamilyApiTests(unittest.TestCase):
             self.assertEqual(second.get("/api/v2/auth/me").status_code, 401)
         finally:
             second.close()
+
+    def test_family_overview_returns_empty_state_for_user_without_membership(self):
+        response = self.outsider.get("/api/v2/family")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertFalse(response.json()["has_family"])
+        self.assertIsNone(response.json()["id"])
+        self.assertEqual(response.json()["members"], [])
 
     def test_create_family_for_user_without_membership(self):
         csrf = self.outsider.cookies.get("fc_v2_csrf")
