@@ -94,6 +94,12 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
         ensure_vehicle_schema(engine)
         ensure_user_weather_schema(engine)
         session_factory = build_session_factory(engine)
+    else:
+        # Also apply the additive SQLite migration when the app is built around
+        # an externally supplied SQLAlchemy session factory (e.g. embedded runtime).
+        bound_engine = getattr(session_factory, "kw", {}).get("bind") or getattr(session_factory, "bind", None)
+        if bound_engine is not None:
+            ensure_user_weather_schema(bound_engine)
     application.state.session_factory = session_factory
 
     @application.middleware("http")
