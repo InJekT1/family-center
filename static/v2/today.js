@@ -816,6 +816,7 @@
       const completedList=document.getElementById("today-todos-completed-list");
       const completedWrap=document.getElementById("today-todos-completed");
       if(!list||!completedList||!completedWrap)return;
+      if(list.querySelector(".fc-todo-time-input:focus"))return;
       const todayKey=snapshot.date||todayLocalDate();
       let all=snapshot.tasks?.items||[];
       try{const fullTaskList=await apiRequest("/api/v2/tasks?include_completed=true");if(Array.isArray(fullTaskList.items))all=fullTaskList.items;}catch(_){}
@@ -855,12 +856,22 @@
         if(timing&&!isDone){
           const time=document.createElement("input");time.type="time";time.className="fc-todo-time-input";time.setAttribute("aria-label","Время выполнения дела");
           if(task.due_at){const due=new Date(task.due_at);time.value=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");}
-          time.addEventListener("change",async()=>{
-            time.disabled=true;const dueAt=time.value?todayKey+"T"+time.value+":00":null;
-            try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:dueAt})});await showDashboard();}
-            catch(error){time.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
+          const previousValue=time.value;
+          const timeActions=document.createElement("div");timeActions.className="fc-todo-time-actions";
+          const saveTime=document.createElement("button");saveTime.type="button";saveTime.className="fc-todo-time-save";saveTime.textContent="✓";saveTime.setAttribute("aria-label","Сохранить время");
+          const cancelTime=document.createElement("button");cancelTime.type="button";cancelTime.className="fc-todo-time-cancel";cancelTime.textContent="✕";cancelTime.setAttribute("aria-label","Отменить изменение времени");
+          saveTime.addEventListener("click",async()=>{
+            saveTime.disabled=true;cancelTime.disabled=true;time.disabled=true;
+            const dueAt=time.value?todayKey+"T"+time.value+":00":null;
+            try{
+              await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:dueAt})});
+              task.due_at=dueAt;
+              const note=document.getElementById("dashboard-note");if(note)note.textContent="Время дела сохранено.";
+              renderTodayTodos();
+            }catch(error){time.disabled=false;saveTime.disabled=false;cancelTime.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
           });
-          row.append(time);
+          cancelTime.addEventListener("click",()=>{time.value=previousValue;renderTodayTodos();});
+          timeActions.append(saveTime,cancelTime);row.append(time,timeActions);
         }
         return row;
       };
@@ -1655,6 +1666,41 @@
     }
   });
 
+  const updateTodayGreetingAndWeather = async (snapshot) => {
+    const greeting = document.getElementById("today-title");
+    const dateLine = document.getElementById("today-date-line");
+    const today = new Date((snapshot.date || localDateString(new Date())) + "T12:00:00");
+    if (dateLine) dateLine.textContent = today.toLocaleDateString("ru-RU", { weekday:"long", day:"numeric", month:"long" }).replace(/^./, ch => ch.toLocaleUpperCase("ru-RU"));
+    try {
+      const profile = await apiRequest("/api/v2/profile");
+      const name = String(profile.display_name || "").trim();
+      if (greeting) greeting.textContent = name ? "Привет, " + name + "!" : "Добро пожаловать!";
+    } catch (_) { if (greeting) greeting.textContent = "Добро пожаловать!"; }
+    const city = (() => { try { return window.localStorage.getItem("fc-weather-weather_city") || ""; } catch (_) { return ""; } })().trim();
+    const latText = (() => { try { return window.localStorage.getItem("fc-weather-weather_latitude") || ""; } catch (_) { return ""; } })().trim();
+    const lonText = (() => { try { return window.localStorage.getItem("fc-weather-weather_longitude") || ""; } catch (_) { return ""; } })().trim();
+    let latitude = Number(latText), longitude = Number(lonText), locationLabel = city;
+    if (!(latText && lonText && Number.isFinite(latitude) && Number.isFinite(longitude))) {
+      if (!city) { const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"); if(icon)icon.textContent="🌤️";if(range)range.textContent="Укажите город в настройках";return; }
+      try {
+        const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(city) + "&count=1&language=ru&format=json");
+        const data = await geo.json(); const place = data.results?.[0];
+        if (!place) throw new Error("Город не найден");
+        latitude=Number(place.latitude);longitude=Number(place.longitude);locationLabel=place.name;
+      } catch (_) { const range=document.getElementById("today-weather-range");if(range)range.textContent="Не удалось определить город";return; }
+    }
+    try {
+      const url="https://api.open-meteo.com/v1/forecast?latitude="+encodeURIComponent(latitude)+"&longitude="+encodeURIComponent(longitude)+"&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=precipitation_probability,precipitation,rain,snowfall,weather_code&forecast_days=1&timezone=auto";
+      const response=await fetch(url);if(!response.ok)throw new Error("weather fetch");const data=await response.json();
+      const code=Number(data.daily?.weather_code?.[0]||0),max=Number(data.daily?.temperature_2m_max?.[0]),min=Number(data.daily?.temperature_2m_min?.[0]);
+      const weatherLabel=code>=71&&code<=77?"снег":code>=51&&code<=67||code>=80&&code<=82?"дождь":code===0?"ясно":code<=3?"облачно":code>=95?"гроза":"переменная облачность";
+      const weatherIcon=code>=71&&code<=77?"❄️":code>=51&&code<=67||code>=80&&code<=82?"🌧️":code===0?"☀️":code>=95?"⛈️":"🌤️";
+      const icon=document.getElementById("today-weather-icon"),range=document.getElementById("today-weather-range"),alert=document.getElementById("today-weather-alert");
+      if(icon)icon.textContent=weatherIcon;if(range)range.textContent="от "+(min<0?"−":"")+Math.abs(Math.round(min))+"° до "+(max<0?"−":"")+Math.abs(Math.round(max))+"°, "+weatherLabel+(locationLabel?" · "+locationLabel:"");
+      if(alert){alert.hidden=true;alert.textContent="";const times=data.hourly?.time||[],now=Date.now();for(let i=0;i<times.length;i++){const stamp=Date.parse(times[i]);if(stamp<now||stamp>now+3*3600000)continue;const snow=Number(data.hourly.snowfall?.[i]||0),rain=Number(data.hourly.rain?.[i]||data.hourly.precipitation?.[i]||0);if(snow>0.05||rain>0.1){const hh=new Date(stamp).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});alert.textContent=(snow>0.05?"❄️ Ожидается снег около ":"🌧️ Ожидается дождь около ")+hh;alert.hidden=false;break;}}}
+    } catch (_) { const range=document.getElementById("today-weather-range");if(range)range.textContent="Погода временно недоступна"; }
+  };
+
   const showDashboard = async (preloadedSnapshot = null) => {
     await loadWorkspaceOptions(true);
     applyWorkspacePermissions();
@@ -1669,6 +1715,7 @@
       snapshot = await response.json();
     }
     const currentDate = snapshot.date || localDateString(new Date());
+    updateTodayGreetingAndWeather(snapshot).catch(() => {});
     if (!selectedCalendarDate) selectedCalendarDate = currentDate;
     const agendaStart = new Date(selectedCalendarDate + "T00:00:00");
     const agendaEnd = new Date(selectedCalendarDate + "T23:59:59");
