@@ -19,7 +19,16 @@ def build_family_router(session_dependency):
     def get_family(user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         result = get_family_overview(db, user)
         if result is None:
-            raise HTTPException(status_code=404, detail="Вы пока не состоите в семье")
+            # Absence of family membership is a normal account state, not an API error.
+            return {
+                "has_family": False,
+                "id": None,
+                "name": "",
+                "members": [],
+                "is_admin": False,
+                "current_user_id": user.id,
+                "invite_code": None,
+            }
         return result
 
     @router.post("")
