@@ -581,7 +581,8 @@
   const renderQuickTodoPreview=()=>{
     const raw=quickTodoInput?.value.trim()||"",items=parseQuickTodos(raw);if(!quickTodoPreview)return;
     quickTodoPreview.replaceChildren();
-    if(!raw){quickTodoPreview.hidden=true;if(quickTodoCancel)quickTodoCancel.hidden=true;if(quickTodoSubmit)quickTodoSubmit.textContent="✓ Добавить";return;}
+    if(!raw){quickTodoPreview.hidden=true;if(quickTodoCancel)quickTodoCancel.hidden=true;return;}
+    if(!quickTodoListEnabled&&items.length<=1){quickTodoPreview.hidden=true;if(quickTodoCancel)quickTodoCancel.hidden=true;return;}
     quickTodoPreview.hidden=false;if(quickTodoCancel)quickTodoCancel.hidden=false;
     const heading=document.createElement("strong");heading.textContent="Предварительный просмотр · "+items.length+" "+(items.length===1?"дело":items.length<5?"дела":"дел");quickTodoPreview.append(heading);
     const list=document.createElement("ol");
@@ -595,7 +596,7 @@
       }
       list.append(li);
     });quickTodoPreview.append(list);
-    if(quickTodoSubmit)quickTodoSubmit.textContent="✓ Добавить "+items.length;
+    // The add button remains a compact plus icon in all modes.
   };
   const fitQuickTodoInput=()=>{if(!quickTodoInput)return;quickTodoInput.style.height="auto";quickTodoInput.style.height=Math.max(40,quickTodoInput.scrollHeight)+"px";};
   quickTodoInput?.addEventListener("input",()=>{
@@ -621,8 +622,8 @@
     }
     const button=document.getElementById("today-quick-task");button.disabled=true;let added=0;
     try{
-      for(const item of todos){await apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...item,repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})});added++;}
-      input.value="";input.rows=1;input.classList.remove("is-list-mode");quickTodoListEnabled=false;quickTodoListMode?.setAttribute("aria-pressed","false");input.placeholder="Новое дело…";input.style.height="40px";quickTodoCreateTimeEnabled=false;quickTodoCreateTimeToggle?.setAttribute("aria-pressed","false");if(quickTodoOptions)quickTodoOptions.hidden=true;if(quickTodoCreateTime)quickTodoCreateTime.value="";renderQuickTodoPreview();fitQuickTodoInput();await showDashboard();
+      await Promise.all(todos.map(item=>apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...item,repeat_interval:"once",is_shared:Boolean(latestDashboardSnapshot?.family?.id)})})));added=todos.length;
+      input.value="";input.rows=1;input.classList.remove("is-list-mode");quickTodoListEnabled=false;quickTodoListMode?.setAttribute("aria-pressed","false");input.placeholder="Новое дело…";input.style.height="40px";quickTodoCreateTimeEnabled=false;quickTodoCreateTimeToggle?.setAttribute("aria-pressed","false");if(quickTodoOptions)quickTodoOptions.hidden=true;if(quickTodoCreateTime)quickTodoCreateTime.value="";renderQuickTodoPreview();fitQuickTodoInput();await renderTodayTodos();
       const note=document.getElementById("dashboard-note");if(note&&todos.length>1)note.textContent="Добавлено дел: "+added+".";
     }catch(error){if(added)input.value=todos.slice(added).map(item=>item.due_at?item.title+" в "+item.due_at.slice(11,16):item.title).join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
     finally{button.disabled=false;}
@@ -897,7 +898,14 @@
       const makeRow=(task,isDone)=>{
         const row=document.createElement("div");row.className="fc-todo-row"+(isDone?" is-completed":"");
         const check=document.createElement("input");check.type="checkbox";check.checked=Boolean(task.is_completed);check.setAttribute("aria-label",isDone?"Вернуть дело в активные":"Отметить дело выполненным");
-        check.addEventListener("change",async()=>{check.disabled=true;try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_completed:check.checked})});await showDashboard();}catch(error){check.checked=!check.checked;check.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});
+        check.addEventListener("change",async()=>{
+          const next=check.checked,oldParent=row.parentElement,oldNext=row.nextSibling;
+          check.disabled=true;row.classList.toggle("is-completed",next);
+          if(next){row.remove();completedList.append(row);completedWrap.hidden=false;}else{row.remove();list.append(row);}
+          const activeCount=document.getElementById("today-todos-active-count");if(activeCount){const n=Math.max(0,Number((activeCount.textContent.match(/\\d+/)||["0"])[0])+(next?-1:1));activeCount.textContent="· "+n;}
+          try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_completed:next})});await renderTodayTodos();}
+          catch(error){check.checked=!next;check.disabled=false;row.classList.toggle("is-completed",!next);if(oldParent)oldParent.insertBefore(row,oldNext);const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
+        });
         const title=document.createElement("button");title.type="button";title.className="fc-todo-title fc-todo-title-button";title.textContent=task.title||"Без названия";title.setAttribute("aria-label","Изменить дело: "+title.textContent);
         row.append(check,title);
         if(task.due_at){const due=new Date(task.due_at),overdue=!isDone&&due<new Date(todayKey+"T00:00:00");if(Number.isFinite(due.getTime())){const badge=document.createElement("button");badge.type="button";badge.className="fc-todo-time-badge"+(overdue?" is-overdue":"");badge.textContent=overdue?due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):due.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});badge.setAttribute("aria-label","Изменить срок дела");row.append(badge);}}
@@ -912,19 +920,20 @@
           const time=document.createElement("input");time.type="time";time.className="fc-todo-time-input";time.setAttribute("aria-label","Время дела");
           if(task.due_at){const due=new Date(task.due_at);time.value=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");}
           const dateKey=(offset)=>{const d=new Date(todayKey+"T12:00:00");d.setDate(d.getDate()+offset);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
-          const patch=async(payload)=>{editor.querySelectorAll("button,input").forEach(node=>node.disabled=true);try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});await showDashboard();}catch(error){editor.querySelectorAll("button,input").forEach(node=>node.disabled=false);const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}};
+          const patch=async(payload)=>{editor.querySelectorAll("button,input").forEach(node=>node.disabled=true);try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});await renderTodayTodos();}catch(error){editor.querySelectorAll("button,input").forEach(node=>node.disabled=false);const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}};
           const saveName=()=>{const value=nameInput.value.trim();if(!value){nameInput.focus();return;}patch({title:value});};
-          saveTitle.addEventListener("click",saveName);nameInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();saveName();}});
+          saveTitle.addEventListener("click",saveName);nameInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();saveName();}if(event.key==="Escape"){editor.hidden=true;nameInput.value=task.title||"";}});
           today.addEventListener("click",()=>patch({due_at:dateKey(0)+(time.value?"T"+time.value+":00":"T23:59:00")}));
           tomorrow.addEventListener("click",()=>patch({due_at:dateKey(1)+(time.value?"T"+time.value+":00":"T23:59:00")}));
           clearDue.addEventListener("click",()=>patch({due_at:null}));
           time.addEventListener("change",()=>{if(time.value)patch({due_at:dateKey(0)+"T"+time.value+":00"});});
           controls.append(today,tomorrow,clearDue,time);editor.append(nameInput,saveTitle,controls);row.append(editor);
-          const openEditor=()=>{editor.hidden=!editor.hidden;if(!editor.hidden){nameInput.focus();nameInput.select();}};
-          title.addEventListener("click",openEditor);
-          row.querySelector(".fc-todo-time-badge")?.addEventListener("click",openEditor);
+          const openTitleEditor=()=>{editor.hidden=false;controls.hidden=true;nameInput.hidden=false;saveTitle.hidden=false;nameInput.focus();nameInput.select();};
+          const openTimeEditor=()=>{editor.hidden=false;controls.hidden=false;nameInput.hidden=true;saveTitle.hidden=true;time.focus();};
+          title.addEventListener("click",openTitleEditor);
+          row.querySelector(".fc-todo-time-badge")?.addEventListener("click",openTimeEditor);
         }
-        if(!isDone){const remove=document.createElement("button");remove.type="button";remove.className="fc-todo-delete";remove.textContent="×";remove.setAttribute("aria-label","Удалить дело: "+(task.title||"Без названия"));remove.title="Удалить дело";remove.addEventListener("click",async()=>{if(!window.confirm("Удалить дело «"+(task.title||"Без названия")+"»?"))return;remove.disabled=true;try{await apiRequest("/api/v2/tasks/"+task.id,{method:"DELETE"});await showDashboard();}catch(error){remove.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});row.append(remove);}
+        if(!isDone){const remove=document.createElement("button");remove.type="button";remove.className="fc-todo-delete";remove.textContent="×";remove.setAttribute("aria-label","Удалить дело: "+(task.title||"Без названия"));remove.title="Удалить дело";remove.addEventListener("click",async()=>{const parent=row.parentElement,next=row.nextSibling;row.remove();remove.disabled=true;const activeCount=document.getElementById("today-todos-active-count");if(activeCount){const n=Math.max(0,Number((activeCount.textContent.match(/\\d+/)||["0"])[0])-1);activeCount.textContent="· "+n;}try{await apiRequest("/api/v2/tasks/"+task.id,{method:"DELETE"});await renderTodayTodos();}catch(error){if(parent)parent.insertBefore(row,next);remove.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});row.append(remove);}
         return row;
       };
       list.replaceChildren();
@@ -932,7 +941,7 @@
         const overdueBar=document.createElement("div");overdueBar.className="fc-todos-overdue-bar";
         const label=document.createElement("strong");label.textContent="Просрочено: "+overdueTasks.length;
         const move=document.createElement("button");move.type="button";move.textContent="На сегодня";
-        move.addEventListener("click",async()=>{move.disabled=true;const todayStart=new Date(todayKey+"T00:00:00");try{for(const task of overdueTasks){const due=new Date(task.due_at);const time=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:todayKey+"T"+time+":00"})});}await showDashboard();}catch(error){move.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});
+        move.addEventListener("click",async()=>{move.disabled=true;move.textContent="Переносим…";const updates=overdueTasks.map(task=>{const due=new Date(task.due_at);const time=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");return apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:todayKey+"T"+time+":00"})});});try{await Promise.all(updates);await renderTodayTodos();}catch(error){move.disabled=false;move.textContent="На сегодня";const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});
         overdueBar.append(label,move);list.append(overdueBar);
       }
       if(!active.length){const empty=document.createElement("p");empty.className="fc-list-empty";empty.textContent="На сегодня пока нет активных дел.";list.append(empty);}
