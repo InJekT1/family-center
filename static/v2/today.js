@@ -888,7 +888,7 @@
         return ta-tb||String(a.title||"").localeCompare(String(b.title||""),"ru");
       });
       const done=relevant.filter(task=>task.is_completed).sort((a,b)=>Number(b.id||0)-Number(a.id||0));
-      const overdueTasks=active.filter(task=>{if(!task.due_at)return false;const due=new Date(task.due_at);return Number.isFinite(due.getTime())&&due<new Date(todayKey+"T00:00:00");});
+      const overdueTasks=active.filter(task=>{if(!task.due_at)return false;const due=new Date(task.due_at);return Number.isFinite(due.getTime())&&due.getTime()<Date.now();});
       const makeRow=(task,isDone)=>{
         const row=document.createElement("div");row.className="fc-todo-row"+(isDone?" is-completed":"");
         const check=document.createElement("input");check.type="checkbox";check.checked=Boolean(task.is_completed);check.setAttribute("aria-label",isDone?"Вернуть дело в активные":"Отметить дело выполненным");
