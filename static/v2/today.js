@@ -529,7 +529,7 @@
     quickTodoListEnabled=!quickTodoListEnabled;
     quickTodoListMode.setAttribute("aria-pressed",String(quickTodoListEnabled));
     quickTodoInput?.classList.toggle("is-list-mode",quickTodoListEnabled);
-    if(quickTodoInput){quickTodoInput.rows=quickTodoListEnabled?4:1;quickTodoInput.placeholder=quickTodoListEnabled?"Каждое дело с новой строки или через запятую…":"Дело или покупка…";}
+    if(quickTodoInput){quickTodoInput.rows=quickTodoListEnabled?4:1;quickTodoInput.placeholder=quickTodoListEnabled?"Каждое дело с новой строки…":"Новое дело…";fitQuickTodoInput();}
   });
   const stopTodoRecognition=()=>{
     if(!quickTodoRecognition)return;
@@ -551,7 +551,7 @@
         if(result.isFinal)quickTodoVoiceText+=" "+transcript;else interim+=" "+transcript;
       }
       const text=(quickTodoVoiceText+" "+interim).trim();
-      if(quickTodoInput&&text)quickTodoInput.value=text;
+      if(quickTodoInput&&text){quickTodoInput.value=text;quickTodoInput.dispatchEvent(new Event("input",{bubbles:true}));}
       if(quickTodoVoiceStatus)quickTodoVoiceStatus.textContent=text||"Слушаю вас…";
     };
     recognition.onerror=event=>{
@@ -593,7 +593,9 @@
     });quickTodoPreview.append(list);
     if(quickTodoSubmit)quickTodoSubmit.textContent="✓ Добавить "+items.length;
   };
-  quickTodoInput?.addEventListener("input",renderQuickTodoPreview);
+  const fitQuickTodoInput=()=>{if(!quickTodoInput)return;quickTodoInput.style.height="auto";quickTodoInput.style.height=Math.max(44,quickTodoInput.scrollHeight)+"px";};
+  quickTodoInput?.addEventListener("input",()=>{fitQuickTodoInput();renderQuickTodoPreview();});
+  fitQuickTodoInput();
   quickTodoCancel?.addEventListener("click",()=>{if(quickTodoInput)quickTodoInput.value="";renderQuickTodoPreview();quickTodoInput?.focus();});
   document.getElementById("today-quick-task")?.addEventListener("click",async()=>{
     const input=quickTodoInput,raw=input?.value.trim();if(!raw){input?.focus();return;}
