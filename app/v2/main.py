@@ -158,6 +158,15 @@ def create_app(settings: Settings | None = None, session_factory=None) -> FastAP
             headers={"Cache-Control": "no-cache"},
         )
 
+    @application.get("/apple-touch-icon.png", include_in_schema=False)
+    @application.get("/apple-touch-icon-precomposed.png", include_in_schema=False)
+    def apple_touch_icon():
+        return FileResponse(
+            PROJECT_ROOT / "static" / "icon-192.png",
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
     @application.get("/assets/v2/icon-192.png", include_in_schema=False)
     def pwa_icon_192():
         return FileResponse(PROJECT_ROOT / "static" / "icon-192.png", media_type="image/png",
