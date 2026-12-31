@@ -517,7 +517,8 @@
   quickTodoCreateTimeToggle?.addEventListener("click",()=>{
     quickTodoCreateTimeEnabled=!quickTodoCreateTimeEnabled;
     quickTodoCreateTimeToggle.setAttribute("aria-pressed",String(quickTodoCreateTimeEnabled));
-    if(quickTodoOptions)quickTodoOptions.hidden=!quickTodoCreateTimeEnabled;
+    if(quickTodoOptions)quickTodoOptions.hidden=!(quickTodoCreateTimeEnabled||quickTodoListEnabled);
+    if(quickTodoCreateTime)quickTodoCreateTime.hidden=!quickTodoCreateTimeEnabled;
     if(quickTodoCreateTimeEnabled)quickTodoCreateTime?.focus();
     renderQuickTodoPreview();
   });
@@ -531,6 +532,8 @@
     quickTodoListMode.setAttribute("aria-pressed",String(quickTodoListEnabled));
     quickTodoInput?.classList.toggle("is-list-mode",quickTodoListEnabled);
     if(quickTodoInput){quickTodoInput.rows=quickTodoListEnabled?4:1;quickTodoInput.placeholder=quickTodoListEnabled?"Каждое дело с новой строки…":"Новое дело…";fitQuickTodoInput();}
+    if(quickTodoOptions)quickTodoOptions.hidden=!(quickTodoListEnabled||quickTodoCreateTimeEnabled);
+    renderQuickTodoPreview();
   });
   const stopTodoRecognition=()=>{
     if(!quickTodoRecognition)return;
@@ -600,6 +603,8 @@
       quickTodoListEnabled=true;quickTodoListMode?.setAttribute("aria-pressed","true");
       quickTodoInput.classList.add("is-list-mode");quickTodoInput.rows=4;
       quickTodoInput.placeholder="Каждое дело с новой строки…";
+      if(quickTodoOptions)quickTodoOptions.hidden=false;
+      if(quickTodoCreateTime)quickTodoCreateTime.hidden=true;
     }
     fitQuickTodoInput();renderQuickTodoPreview();
   });
