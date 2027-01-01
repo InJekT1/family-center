@@ -15,7 +15,7 @@
       document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible" && !dashboard.hidden && Date.now() - state.lastSuccessfulRefreshAt > 20000) {
           workspaceAccess.workspaceOptionsLoaded = false;
-          refresh({ quiet: true }).catch(error => {
+          refresh({ quiet: true, background: true }).catch(error => {
             if (window.FCV2.dashboardNote) window.FCV2.dashboardNote.textContent = error.message;
           });
         }
