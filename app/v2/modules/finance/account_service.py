@@ -9,7 +9,7 @@ from .models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer,
 from .schemas import FinanceAccountTransferCreate
 from .constants import SHOPPING_FUND_NAMES, VEHICLE_FUND_NAMES
 from .period_rules import month_day as _month_day
-from .common import get_or_create_current_period, get_or_create_user_period, list_transactions, _account_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope
+from .common import get_or_create_current_period, get_or_create_user_period, get_or_create_transaction_period, list_transactions, _account_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope
 from .account_access import account_visibility_scope as _account_visibility_scope
 
 
@@ -79,25 +79,38 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
 
     if user.family_id:
         period = get_or_create_current_period(db, user.family_id, today, timezone_name)
-        # Income can belong to a separate salary-overlap period. Use the same
-        # date-window filtering as the finance ledger instead of period_id alone.
-        transactions = [
+        income_period = get_or_create_transaction_period(
+            db, user, "income", today, timezone_name
+        )
+        # Salary-overlap income is assigned to the calendar month, while
+        # expenses remain in the shifted close-day cycle. Read each window
+        # independently so income on the current month is available to funds.
+        income_rows = [
+            item for item in list_transactions(db, user, income_period.id)
+            if item.entry_type == "income" and item.family_id == user.family_id and not item.is_personal
+        ]
+        expense_rows = [
             item for item in list_transactions(db, user, period.id)
-            if item.family_id == user.family_id and not item.is_personal
+            if item.entry_type == "expense" and item.family_id == user.family_id and not item.is_personal
         ]
     else:
         period = get_or_create_user_period(db, user, today, timezone_name)
+        income_period = get_or_create_transaction_period(
+            db, user, "income", today, timezone_name
+        )
         personal_workspace_has_members = db.query(WorkspaceAccess.id).filter(
             WorkspaceAccess.owner_id == owner_id,
             WorkspaceAccess.is_active.is_(True),
         ).first() is not None
-        transactions = list_transactions(db, user, period.id)
-        if personal_workspace_has_members:
-            transactions = [item for item in transactions if not item.is_personal]
-    budget_balance = sum(
-        item.amount if item.entry_type == "income" else -item.amount
-        for item in transactions
-    )
+        income_rows = [
+            item for item in list_transactions(db, user, income_period.id)
+            if item.entry_type == "income" and (not personal_workspace_has_members or not item.is_personal)
+        ]
+        expense_rows = [
+            item for item in list_transactions(db, user, period.id)
+            if item.entry_type == "expense" and (not personal_workspace_has_members or not item.is_personal)
+        ]
+    budget_balance = sum(item.amount for item in income_rows) - sum(item.amount for item in expense_rows)
     fund_total = sum(by_name[name].balance for name in (*SHOPPING_FUND_NAMES, *VEHICLE_FUND_NAMES))
     general_balance = round(budget_balance - fund_total, 2)
     if round(by_name["Общий бюджет"].balance, 2) != general_balance:
