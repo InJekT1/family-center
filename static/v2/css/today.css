@@ -528,3 +528,58 @@
 .fc-meal-slot-card span { font-size:16px; font-weight:650; overflow-wrap:anywhere; }
 .fc-meal-slot-card:not(.is-filled) span { color:var(--fc-muted); font-weight:500; }
 #weekly-menu-ingredients-open { width:100%; min-height:46px; font-size:12px; }
+
+/* Today: single-line priority header, compact three-fund wallet and mini receipt. */
+#today-priority-details>.fc-today-priority-summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap}
+#today-priority-details .fc-today-priority-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:750}
+#today-priority-details .fc-priority-title-short{display:none}
+#today-priority-details .fc-today-priority-tools{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex:0 0 auto;min-width:0}
+#today-priority-details .fc-summary-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:4px 8px;border:1px solid var(--fc-border);border-radius:999px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;text-decoration:none;min-height:26px}
+#today-priority-details .fc-priority-filter{display:inline-flex;flex:0 0 auto;align-items:center;gap:2px;padding:2px;border:1px solid var(--fc-border);border-radius:999px;background:var(--fc-surface-soft)}
+#today-priority-details .fc-priority-filter button{min-height:24px;padding:3px 7px;border:0;border-radius:999px;background:transparent;color:var(--fc-muted);font-size:11px;white-space:nowrap}
+#today-priority-details .fc-priority-filter button[aria-pressed=true]{background:var(--fc-surface-raised);color:var(--fc-text)}
+#today-priority-details .fc-card-collapse{flex:0 0 25px;min-width:25px;min-height:25px}
+#today-priority-details .fc-priority-empty{padding:4px 0;margin-top:6px;font-size:12px;line-height:1.25}
+#today-budget-details .fc-today-disclosure-summary{margin-bottom:6px}
+#today-budget-details .fc-today-fund-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+#today-budget-details .fc-wallet-budget-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px}
+#today-budget-details .fc-wallet-budget-main{display:flex;align-items:baseline;justify-content:flex-start;gap:5px;min-width:0;padding:0;text-align:left;background:transparent}
+#today-budget-details .fc-wallet-budget-main>span{font-size:12px;white-space:nowrap}
+#today-budget-details .fc-wallet-budget-main>strong{font-size:17px;font-weight:700;white-space:nowrap}
+#today-budget-details .fc-wallet-budget-action{flex:0 0 auto;min-height:30px;padding:6px 10px;font-size:12px}
+#today-budget-details .fc-wallet-mini{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;padding:8px;border-radius:12px;text-align:left}
+#today-budget-details .fc-wallet-mini-title{display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+#today-budget-details .fc-wallet-mini>strong{display:block;max-width:100%;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
+#today-shopping-details .fc-today-shopping-mini-head{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap}
+#today-shopping-details .fc-today-shopping-heading{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:700;white-space:nowrap}
+#today-shopping-details .fc-today-shopping-count{flex:0 0 auto}
+#today-shopping-details .fc-today-shopping-mini-tools{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}
+#today-shopping-details .fc-today-shopping-open{flex:0 0 auto;min-height:28px;padding:5px 10px;font-size:12px;white-space:nowrap}
+#today-shopping-details .fc-today-shopping-row{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 2px}
+#today-shopping-details .fc-today-shopping-title{min-width:0;flex:1 1 auto;overflow-wrap:anywhere;font-size:12px}
+#today-shopping-details .fc-today-shopping-row>small{flex:0 0 auto;font-size:11px;color:var(--fc-muted)}
+#today-shopping-details .fc-today-shopping-row.is-purchased .fc-today-shopping-title,#today-shopping-details .fc-today-shopping-row.is-purchased>small{text-decoration:line-through;opacity:.55}
+#today-shopping-details .fc-today-shopping-basket-title{margin-top:5px;padding:7px 2px 3px;border-top:1px solid var(--fc-border);font-size:11px;font-weight:700;color:var(--fc-muted)}
+#today-shopping-details .fc-today-shopping-more{display:block;width:100%;padding:5px 2px;text-align:left;background:transparent;color:var(--fc-accent);font-size:11px}
+#today-shopping-details .fc-today-shopping-checkout{width:100%;min-height:36px;margin-top:7px;padding:7px 10px;border:1px solid var(--fc-accent);border-radius:10px;background:color-mix(in srgb,var(--fc-accent) 10%,var(--fc-surface));color:var(--fc-text);font-size:12px;font-weight:700}
+#shopping-checkout-dialog #shopping-checkout-form input[name=receipt_total]{font-size:16px!important}
+@media(max-width:430px){
+#today-priority-details>.fc-today-priority-summary{gap:4px}
+#today-priority-details .fc-today-priority-title{font-size:12px}
+#today-priority-details .fc-priority-title-full{display:none}
+#today-priority-details .fc-priority-title-short{display:inline}
+#today-priority-details .fc-today-priority-tools{gap:3px}
+#today-priority-details .fc-summary-chip{padding:4px 6px;font-size:11px}
+#today-priority-details .fc-priority-filter button{padding-inline:6px;font-size:10px}
+#today-priority-details .fc-card-collapse{flex-basis:23px;min-width:23px;min-height:23px}
+#today-budget-details .fc-today-fund-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#today-budget-details .fc-wallet-budget-main{display:grid;gap:1px}
+#today-budget-details .fc-wallet-budget-main>span{font-size:11px}
+#today-budget-details .fc-wallet-budget-main>strong{font-size:16px}
+#today-budget-details .fc-wallet-budget-action{padding:5px 8px;font-size:11px}
+#today-budget-details .fc-wallet-mini{padding:7px 6px}
+#today-budget-details .fc-wallet-mini-title{font-size:10px}
+#today-budget-details .fc-wallet-mini>strong{font-size:12px}
+#today-shopping-details .fc-today-shopping-heading{font-size:14px}
+#today-shopping-details .fc-today-shopping-open{padding:5px 8px;font-size:11px}
+}
