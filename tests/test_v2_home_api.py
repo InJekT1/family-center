@@ -28,7 +28,7 @@ class V2HomeApiTests(unittest.TestCase):
             ])
             db.commit()
         self.app = create_app(
-            Settings(session_secret="home-items-test-secret-at-least-32-bytes", database_url="sqlite://", cookie_secure=False),
+            Settings(session_secret="home-items-test-secret-at-least-32-bytes", database_url="sqlite://", timezone_name="UTC", cookie_secure=False),
             session_factory=self.factory,
         )
         self.owner = self._login("home-owner", "owner password long enough")
