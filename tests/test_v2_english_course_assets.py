@@ -3,6 +3,8 @@ import re
 import unittest
 from pathlib import Path
 
+from tests.v2_asset_helpers import read_v2_template, read_v2_styles
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -10,10 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 class V2EnglishCourseAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
+        cls.template = read_v2_template(ROOT)
         cls.script = (ROOT / "static/v2/english.js").read_text(encoding="utf-8")
         cls.level_practice = (ROOT / "static/v2/english_practice_levels.js").read_text(encoding="utf-8")
-        cls.styles = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
+        cls.styles = read_v2_styles(ROOT)
         cls.loader = (ROOT / "static/v2/english_loader.js").read_text(encoding="utf-8")
 
     def test_server_progress_summary_includes_due_review_and_mistake_counts(self):
@@ -447,15 +449,17 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
     def test_english_module_downloads_core_in_parallel_and_defers_large_advanced_packs(self):
         self.assertIn('Promise.all(sources.filter((src) => !loaded.has(src)).map(loadScript))', self.loader)
         self.assertIn('const deferredSources = [', self.loader)
-        self.assertIn('"/assets/v2/english_content_c1.js"', self.loader)
-        self.assertIn('"/assets/v2/english_content_c2.js"', self.loader)
+        self.assertIn('await ensureLoaded()', self.loader)
         self.assertIn('ensureDeferred().then(() => window.FCV2EnglishRefreshVocabulary?.()).catch', self.loader)
         self.assertIn('deferredSources.every((src) => loaded.has(src))', self.loader)
-        self.assertIn('link.rel = "prefetch"', self.loader)
-        self.assertIn('requestIdleCallback(prefetch', self.loader)
-        prefetch_block = self.loader.split('const prefetch = () => {', 1)[1].split('};', 1)[0]
-        self.assertIn('sources.forEach((src)', prefetch_block)
-        self.assertNotIn('deferredSources', prefetch_block)
+        sources_block = self.loader.split('const sources = [', 1)[1].split('];', 1)[0]
+        deferred_block = self.loader.split('const deferredSources = [', 1)[1].split('];', 1)[0]
+        self.assertNotIn('english_content_c1.js', sources_block)
+        self.assertNotIn('english_content_c2.js', sources_block)
+        self.assertIn('english_content_c1.js', deferred_block)
+        self.assertIn('english_content_c2.js', deferred_block)
+        self.assertNotIn('link.rel = "prefetch"', self.loader)
+        self.assertNotIn('requestIdleCallback(prefetch', self.loader)
 
     def test_lessons_have_five_words_rule_and_five_interactive_exercises(self):
         for marker in ('id="english-lesson-rule-title"', 'id="english-lesson-words"',
