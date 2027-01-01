@@ -168,7 +168,7 @@ class V2BootstrapTests(unittest.TestCase):
         # Salary-overlap income belongs to the current calendar month,
         # not to the shifted expense-cycle start month.
         dashboard_date = date.fromisoformat(self.client.get("/api/v2/dashboard/snapshot").json()["date"])
-        income_date = date(dashboard_date.year, dashboard_date.month, 20)
+        income_date = dashboard_date
         for entry_type, category, amount, occurred_on in (
             ("income", "Зарплата", 1250.00, income_date),
             ("expense", "Продукты", 320.00, date.today()),
