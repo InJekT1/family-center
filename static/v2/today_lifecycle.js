@@ -64,7 +64,7 @@
         label.textContent = pullDistance >= threshold
           ? "↻ Отпустите для обновления"
           : "↻ Потяните для обновления";
-        indicator.style.transform = "translate(-50%, " + Math.min(0, -150 + pullDistance * 1.65) + "%)";
+        indicator.style.transform = "translate(-50%, " + Math.min(0, -42 + pullDistance * 0.58) + "px)";
       };
       const end = async () => {
         if (!tracking) return;
