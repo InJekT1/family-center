@@ -742,3 +742,8 @@
   #today-shopping-details .fc-today-shopping-heading { font-size:12px; }
   #today-shopping-details .fc-today-shopping-open { padding-inline:6px; font-size:10px; }
 }
+
+@media (min-width:380px) and (max-width:430px) {
+  #today-priority-details .fc-priority-title-full { display:inline; }
+  #today-priority-details .fc-priority-title-short { display:none; }
+}
