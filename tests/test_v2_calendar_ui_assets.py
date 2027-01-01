@@ -17,7 +17,7 @@ def read_dashboard_template(root):
 
 
 def read_dashboard_scripts(root):
-    return "\\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
 
 
 class V2CalendarUiAssetTests(unittest.TestCase):
