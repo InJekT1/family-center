@@ -174,23 +174,14 @@
     refresh: () => showDashboard(),
     getWorkspaceOwnerId: () => selectedWorkspaceOwnerId
   });
-  refreshButton?.addEventListener("click", () => {
-    refresh().catch(error => { if (window.FCV2.dashboardNote) window.FCV2.dashboardNote.textContent = error.message; });
-  });
-
-  document.addEventListener("fc-workspace-access-changed", () => {
-    workspaceAccess.workspaceOptionsLoaded = false;
-    showDashboard().catch(error => {
-      const note = document.getElementById("dashboard-note");
-      if (note) note.textContent = error.message;
-    });
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !dashboard.hidden && Date.now() - lastSuccessfulRefreshAt > 20000) {
-      workspaceAccess.workspaceOptionsLoaded = false;
-      refresh({ quiet: true }).catch(error => {
-        if (window.FCV2.dashboardNote) window.FCV2.dashboardNote.textContent = error.message;
-      });
+  window.FCV2?.initTodayLifecycle?.({
+    refreshButton,
+    refresh,
+    showDashboard,
+    dashboard,
+    workspaceAccess,
+    state: {
+      get lastSuccessfulRefreshAt() { return lastSuccessfulRefreshAt; }
     }
   });
 
