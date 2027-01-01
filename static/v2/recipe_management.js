@@ -222,6 +222,4 @@
     } catch (error) { note.textContent = error.message; note.hidden = false; }
     finally { button.disabled = false; }
   });
-  document.querySelectorAll("[data-dialog-close]").forEach((button) => {
-  };
 })();
