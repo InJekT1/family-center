@@ -534,3 +534,14 @@ body:has(dialog[open]){overflow:hidden}
   white-space:nowrap;
   font-size:12px;
 }
+
+/* Compact Today disclosures and fund tiles. */
+.fc-today-disclosure-summary,.fc-today-priority-summary,.fc-today-shopping-mini-head{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;list-style:none}
+.fc-today-disclosure-summary::-webkit-details-marker,.fc-today-priority-summary::-webkit-details-marker,.fc-today-shopping-mini-head::-webkit-details-marker{display:none}
+.fc-today-disclosure-summary::marker,.fc-today-priority-summary::marker,.fc-today-shopping-mini-head::marker{content:""}
+.fc-card-collapse{display:inline-grid;place-items:center;min-width:25px;min-height:25px;flex:0 0 25px;border:1px solid var(--fc-border);border-radius:8px;color:var(--fc-muted);font-size:17px;font-weight:600;line-height:1}
+.fc-today-disclosure-summary{margin:-2px 0 9px}.fc-today-disclosure-summary .fc-card-title{display:flex;align-items:center;min-width:0}
+.fc-today-fund-grid{gap:7px}.fc-wallet-budget-main{padding:10px 12px}.fc-wallet-budget-main strong{font-size:19px}
+.fc-wallet-mini{padding:8px 10px}.fc-wallet-mini-title{font-size:11px}.fc-wallet-mini strong{font-size:14px;white-space:nowrap}
+.fc-priority-empty{padding:4px 0;margin-top:6px}.fc-today-quick-add{margin-block:5px 7px}
+@media(max-width:720px){.fc-grid{gap:10px!important}.fc-grid>.fc-card{padding:12px 14px!important}.fc-today-disclosure-summary{margin-bottom:7px}}
