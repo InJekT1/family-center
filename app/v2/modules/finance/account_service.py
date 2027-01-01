@@ -8,7 +8,7 @@ from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from .models import FinanceAccount, FinanceAccountEntry, FinanceAccountTransfer, FinanceIncomeSchedule, FinanceMandatoryPayment, FinanceTransaction
 from .schemas import FinanceAccountTransferCreate
 from .constants import SHOPPING_FUND_NAMES, VEHICLE_FUND_NAMES
-from .period_rules import month_day as _month_day
+from .period_rules import month_day as _month_day, configured_cycle_settings
 from .common import get_or_create_current_period, get_or_create_user_period, get_or_create_transaction_period, list_transactions, _account_scope, _can_manage_shared_finance, _shared_or_owned_scope, _mandatory_scope
 from .account_access import account_visibility_scope as _account_visibility_scope
 
@@ -77,10 +77,14 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
         payout = period.end_date
     days_left = max(1, (payout - today).days)
 
+    _, cycle_mode = configured_cycle_settings(
+        db, family_id=user.family_id, owner_id=owner_id
+    )
     if user.family_id:
         period = get_or_create_current_period(db, user.family_id, today, timezone_name)
-        income_period = get_or_create_transaction_period(
-            db, user, "income", period.start_date, timezone_name
+        income_period = (
+            get_or_create_transaction_period(db, user, "income", period.start_date, timezone_name)
+            if cycle_mode == "salary_overlap" else period
         )
         # Salary-overlap income is assigned to the calendar month, while
         # expenses remain in the shifted close-day cycle. Read each window
@@ -95,8 +99,9 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
         ]
     else:
         period = get_or_create_user_period(db, user, today, timezone_name)
-        income_period = get_or_create_transaction_period(
-            db, user, "income", period.start_date, timezone_name
+        income_period = (
+            get_or_create_transaction_period(db, user, "income", period.start_date, timezone_name)
+            if cycle_mode == "salary_overlap" else period
         )
         personal_workspace_has_members = db.query(WorkspaceAccess.id).filter(
             WorkspaceAccess.owner_id == owner_id,
