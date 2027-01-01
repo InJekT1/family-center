@@ -1253,30 +1253,14 @@
     const currentDate = snapshot.date || localDateString(new Date());
     updateTodayGreetingAndWeather(snapshot).catch(() => {});
     if (!selectedCalendarDate) selectedCalendarDate = currentDate;
-    const agendaStart = new Date(selectedCalendarDate + "T00:00:00");
-    const agendaEnd = new Date(selectedCalendarDate + "T23:59:59");
-    if (calendarViewMode === "week") {
-      const mondayOffset = (agendaStart.getDay() + 6) % 7;
-      agendaStart.setDate(agendaStart.getDate() - mondayOffset);
-      agendaEnd.setTime(agendaStart.getTime());
-      agendaEnd.setDate(agendaEnd.getDate() + 6);
-      agendaEnd.setHours(23, 59, 59, 999);
-    }
+    const calendarRange = window.FCV2TodayCalendar.buildAgendaQuery(selectedCalendarDate, calendarViewMode);
     const calendarDateInput = document.getElementById("calendar-date");
     const calendarView = document.getElementById("calendar-view-mode");
     if (calendarView) calendarView.value = calendarViewMode;
     if (calendarDateInput && calendarDateInput.value !== selectedCalendarDate) {
       calendarDateInput.value = selectedCalendarDate;
     }
-    const formatLocalDateTime = (value) => {
-      const pad = (part) => String(part).padStart(2, "0");
-      return value.getFullYear() + "-" + pad(value.getMonth() + 1) + "-" +
-        pad(value.getDate()) + "T" + pad(value.getHours()) + ":" + pad(value.getMinutes()) + ":" +
-        pad(value.getSeconds());
-    };
-    const agendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(agendaStart)) +
-      "&to_at=" + encodeURIComponent(formatLocalDateTime(agendaEnd)) +
-      "&include_undated=" + (calendarViewMode === "week" ? "true" : "false");
+    const agendaQuery = calendarRange.query;
     const priorityStart = new Date(currentDate + "T00:00:00");
     const priorityEnd = new Date(priorityStart); priorityEnd.setDate(priorityEnd.getDate() + 6); priorityEnd.setHours(23,59,59,999);
     const priorityAgendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(priorityStart)) + "&to_at=" + encodeURIComponent(formatLocalDateTime(priorityEnd)) + "&include_completed=true";
@@ -1369,26 +1353,14 @@
     }
   });
 
-  document.getElementById("calendar-view-mode")?.addEventListener("change", (event) => {
-    calendarViewMode = event.target.value === "week" ? "week" : "day";
-    showDashboard().catch((error) => {
+  window.FCV2TodayCalendar.init({
+    getDate: () => selectedCalendarDate,
+    setDate: (value) => { selectedCalendarDate = value; },
+    getViewMode: () => calendarViewMode,
+    setViewMode: (value) => { calendarViewMode = value; },
+    refresh: () => showDashboard().catch((error) => {
       document.getElementById("dashboard-note").textContent = error.message;
-    });
-  });
-  document.getElementById("calendar-date")?.addEventListener("change", (event) => {
-    if (!event.target.value) return;
-    selectedCalendarDate = event.target.value;
-    showDashboard().catch((error) => {
-      document.getElementById("dashboard-note").textContent = error.message;
-    });
-  });
-  document.getElementById("calendar-prev")?.addEventListener("click", () => shiftCalendarDate(-1));
-  document.getElementById("calendar-next")?.addEventListener("click", () => shiftCalendarDate(1));
-  document.getElementById("calendar-today")?.addEventListener("click", () => {
-    selectedCalendarDate = "";
-    showDashboard().catch((error) => {
-      document.getElementById("dashboard-note").textContent = error.message;
-    });
+    })
   });
 
   settingsController = window.FamilyCenterSettings?.init({
