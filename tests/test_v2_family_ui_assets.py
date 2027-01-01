@@ -1,6 +1,12 @@
 import unittest
 from pathlib import Path
 
+from tests.v2_asset_helpers import read_v2_template
+
+def _read_v2_scripts(root):
+    return "\\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
+
+
 def _read_v2_styles(root):
     css_dir = root / "static/v2/css"
     return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
@@ -12,7 +18,7 @@ def _read_v2_styles(root):
 class V2FamilyUiAssetTests(unittest.TestCase):
     def test_workspace_permission_controls_are_available(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(root)
         settings = (root / "static/v2/settings.js").read_text(encoding="utf-8")
         self.assertIn('id="workspace-access-form"', template)
         self.assertIn('id="workspace-access-members"', template)
@@ -38,16 +44,16 @@ class V2FamilyUiAssetTests(unittest.TestCase):
 
     def test_shopping_wake_lock_and_modal_dismissal_are_explicit(self):
         from pathlib import Path
-        html = Path("templates/v2/today.html").read_text(encoding="utf-8")
-        script = Path("static/v2/today.js").read_text(encoding="utf-8")
+        html = read_v2_template(Path(__file__).resolve().parents[1])
+        script = _read_v2_scripts(Path(__file__).resolve().parents[1])
         self.assertEqual(html.count('data-wake-lock-toggle'), 1)
         self.assertIn('navigator.wakeLock.request("screen")', script)
         self.assertIn('dialog.addEventListener("cancel"', script)
         self.assertIn('event.target === dialog', script)
 
     def test_shared_shopping_and_task_author_labels_are_rendered_compactly(self):
-        html = Path("templates/v2/today.html").read_text(encoding="utf-8")
-        script = Path("static/v2/today.js").read_text(encoding="utf-8")
+        html = read_v2_template(Path(__file__).resolve().parents[1])
+        script = _read_v2_scripts(Path(__file__).resolve().parents[1])
         css = _read_v2_styles(Path(__file__).resolve().parents[1])
         self.assertIn('Добавил: ', script)
         self.assertIn('workspace_member_count', script)
@@ -55,8 +61,8 @@ class V2FamilyUiAssetTests(unittest.TestCase):
 
     def test_workspace_selector_is_mobile_header_control_and_persists_context(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        template = read_v2_template(root)
+        script = _read_v2_scripts(root)
         styles = _read_v2_styles(root)
         self.assertIn('id="workspace-switch"', template)
         self.assertIn('X-Workspace-Owner-ID', script)
@@ -67,10 +73,10 @@ class V2FamilyUiAssetTests(unittest.TestCase):
 
     def test_guest_workspace_permissions_hide_inaccessible_sections_and_refresh_acl(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
-        today = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        template = read_v2_template(root)
+        today = _read_v2_scripts(root)
         settings = (root / "static/v2/settings.js").read_text(encoding="utf-8")
-        extended = (root / "static/v2/extended.js").read_text(encoding="utf-8")
+        extended = _read_v2_scripts(root)
         for selector in ("today-todos-card", "today-quick-task", "today-quick-shopping", "today-quick-add", "calendar-card", "birthdays-card", "finance-card",
                          "shopping-workspace", "health-card", "medication-card",
                          "storage-card", "vehicle-card", "family-chat-card",
@@ -118,7 +124,7 @@ class V2FamilyUiAssetTests(unittest.TestCase):
 
     def test_admin_can_copy_invitation_code_and_rotate_it(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(root)
         settings = (root / "static/v2/settings.js").read_text(encoding="utf-8")
         self.assertIn('id="family-invite-copy"', template)
         self.assertIn('id="family-invite-code"', template)
