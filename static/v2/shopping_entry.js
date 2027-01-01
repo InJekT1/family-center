@@ -26,6 +26,7 @@
   const clearProductEntry = () => {
     if (productInput) productInput.value = "";
     if (quickShoppingForm?.elements.quantity) quickShoppingForm.elements.quantity.value = "";
+    if (quickShoppingForm?.elements.quantity_unit) quickShoppingForm.elements.quantity_unit.value = "";
     if (productSuggestions) { productSuggestions.hidden = true; productSuggestions.replaceChildren(); }
     if (frequentProducts) { frequentProducts.hidden = true; frequentProducts.replaceChildren(); }
     productInput?.focus({ preventScroll: true });
@@ -258,7 +259,9 @@
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
-      await addShoppingProduct(title, form.elements.quantity?.value || "");
+      const amount = String(form.elements.quantity?.value || "").trim();
+      const unit = String(form.elements.quantity_unit?.value || "").trim();
+      await addShoppingProduct(title, amount ? amount + (unit ? " " + unit : "") : "");
       clearProductEntry();
       await showDashboard();
       if (quickStorePicker) quickStorePicker.value = selectedStore;
