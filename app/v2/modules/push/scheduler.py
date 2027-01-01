@@ -11,6 +11,8 @@ from ..identity.models import User
 from ..family.models import WorkspaceAccess
 from ..tasks.models import Task, TaskAssignee
 from ..calendar.models import CalendarEvent
+from ..birthdays.models import Birthday
+from ..finance.models import FinanceMandatoryPayment, FinanceMandatoryPaymentRun, FinancePeriod
 from ..extended.models import MedicationCourse, MedicationDose, VehicleProfile, ChatRoomV2, ChatMessageV2
 from .service import send_push_to_user
 
@@ -119,6 +121,50 @@ def run_push_scheduler_tick(session_factory, timezone_name="Europe/Moscow"):
 
         # OSAGO expiry: daily alert in the seven-day lead window (one alert per vehicle/day).
         today_date = minute.date()
+        # Birthdays: one family/workspace reminder at 09:00 on the birthday.
+        if minute.hour == 9:
+            birthdays = db.scalars(select(Birthday)).all()
+            for birthday in birthdays:
+                try:
+                    birth_date = datetime.strptime(birthday.birth_date, "%Y-%m-%d").date()
+                except (TypeError, ValueError):
+                    continue
+                if (birth_date.month, birth_date.day) != (today_date.month, today_date.day):
+                    continue
+                recipients = [u.id for u in _workspace_users_for_record(db, None, Birthday, birthday)]
+                _send_once(db, f"birthday:{birthday.id}:{today_date.isoformat()}", recipients,
+                           "🎂 День рождения", birthday.person_name, "/?section=family", "birthdays")
+
+        # Mandatory payment reminders; paid records in the current period are skipped.
+        if minute.hour == 9:
+            payments = db.scalars(select(FinanceMandatoryPayment).where(
+                FinanceMandatoryPayment.is_active.is_(True),
+                FinanceMandatoryPayment.due_day == today_date.day,
+            )).all()
+            for payment in payments:
+                period_query = select(FinancePeriod).where(
+                    FinancePeriod.start_date <= today_date, FinancePeriod.end_date >= today_date
+                )
+                if payment.family_id is not None:
+                    period_query = period_query.where(FinancePeriod.family_id == payment.family_id)
+                else:
+                    period_query = period_query.where(FinancePeriod.family_id.is_(None),
+                        FinancePeriod.workspace_owner_id == payment.workspace_owner_id)
+                period = db.scalar(period_query)
+                if period and db.scalar(select(FinanceMandatoryPaymentRun.id).where(
+                    FinanceMandatoryPaymentRun.mandatory_payment_id == payment.id,
+                    FinanceMandatoryPaymentRun.period_id == period.id,
+                )):
+                    continue
+                if payment.family_id is not None:
+                    recipients = [u.id for u in db.scalars(select(User).where(User.family_id == payment.family_id)).all()]
+                elif payment.owner_id:
+                    recipients = [payment.owner_id]
+                else:
+                    recipients = []
+                _send_once(db, f"mandatory-payment:{payment.id}:{today_date.isoformat()}", recipients,
+                           "💳 Срок обязательного платежа", payment.title, "/?section=finance", "finance")
+
         vehicles = db.scalars(select(VehicleProfile).where(VehicleProfile.osago_expires_on.is_not(None))).all()
         for vehicle in vehicles:
             try:
