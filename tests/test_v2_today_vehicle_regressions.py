@@ -12,11 +12,11 @@ class V2TodayVehicleRegressionTests(unittest.TestCase):
         template = read_v2_template(ROOT)
         customizer = (ROOT / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
 
-        self.assertIn('id="today-priority-card"', template)
+        self.assertIn('id="today-priority-details"', template)
         self.assertIn('id="today-fund-balances"', template)
         self.assertIn('id="today-todos-card"', template)
         self.assertIn(
-            'new Set(["today-priority-card", "today-fund-balances", "today-quick-add", "today-todos-card", "finance-card", "shopping-card"])',
+            'new Set(["today-priority-details", "today-fund-balances", "today-quick-add", "today-todos-card", "finance-card", "shopping-card"])',
             customizer,
         )
         self.assertIn('id !== "today-fund-balances"', customizer)
