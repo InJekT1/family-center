@@ -36,6 +36,23 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('start.setDate(start.getDate() - mondayOffset)', controller)
         self.assertIn('end.setHours(23, 59, 59, 999)', controller)
 
+    def test_dashboard_data_loader_is_loaded_before_orchestrator_and_preserves_data_contract(self):
+        template = read_dashboard_template(self.root)
+        loader = (self.root / "static/v2/today_data_loader.js").read_text(encoding="utf-8")
+        self.assertIn("today_data_loader.js", template)
+        self.assertLess(template.index("today_data_loader.js"), template.index("today.js"))
+        self.assertIn("window.FCV2TodayDataLoader = { load }", loader)
+        for endpoint in (
+            "/api/v2/finance/summary", "/api/v2/finance/accounts",
+            "/api/v2/calendar/events/agenda", "/api/v2/shopping/items/stores/summary",
+            "/api/v2/vehicles/funds", "/api/v2/health/medication-courses",
+            "/api/v2/birthdays",
+        ):
+            self.assertIn(endpoint, loader)
+        for field in ("snapshot.finance =", "snapshot.calendar_agenda =", "snapshot.priority_agenda =",
+                      "snapshot.shopping_funds =", "snapshot.vehicle_funds ="):
+            self.assertIn(field, loader)
+
     def test_calendar_events_can_be_duplicated_from_the_agenda(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
         self.assertIn("/api/v2/calendar/events/", script)
