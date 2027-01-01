@@ -25,6 +25,7 @@
 
       const atPageTop = () => window.scrollY <= 0 && document.documentElement.scrollTop <= 0;
       const blocked = () => Boolean(
+        dashboard?.hidden ||
         document.querySelector("dialog[open]") ||
         document.querySelector(".fc-english-app:not([hidden])")
       );
