@@ -48,7 +48,7 @@ class V2FamilyUiAssetTests(unittest.TestCase):
     def test_shared_shopping_and_task_author_labels_are_rendered_compactly(self):
         html = Path("templates/v2/today.html").read_text(encoding="utf-8")
         script = Path("static/v2/today.js").read_text(encoding="utf-8")
-        css = Path("static/v2/premium.css").read_text(encoding="utf-8")
+        css = _read_v2_styles(Path(__file__).resolve().parents[1])
         self.assertIn('Добавил: ', script)
         self.assertIn('workspace_member_count', script)
         self.assertIn('.fc-item-author', css)
