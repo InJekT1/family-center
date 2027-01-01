@@ -554,6 +554,7 @@
 #today-shopping-details .fc-today-shopping-heading{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:700;white-space:nowrap}
 #today-shopping-details .fc-today-shopping-count{flex:0 0 auto}
 #today-shopping-details .fc-today-shopping-mini-tools{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}
+#today-shopping-details .fc-today-shopping-add{display:inline-flex;align-items:center;justify-content:center;flex:0 0 28px;width:28px;min-width:28px;min-height:28px;padding:4px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:16px;line-height:1}
 #today-shopping-details .fc-today-shopping-open{flex:0 0 auto;min-height:28px;padding:5px 10px;font-size:12px;white-space:nowrap}
 #today-shopping-details .fc-today-shopping-row{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 2px}
 #today-shopping-details .fc-today-shopping-title{min-width:0;flex:1 1 auto;overflow-wrap:anywhere;font-size:12px}
