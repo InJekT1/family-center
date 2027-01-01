@@ -2594,3 +2594,65 @@ body:has(dialog[open]){overflow:hidden}
 .fc-today-shopping-empty{padding:7px 2px;color:var(--fc-muted);font-size:12px}
 .fc-app{padding-bottom:max(105px,calc(95px + env(safe-area-inset-bottom)))!important}
 @media(max-width:430px){.fc-today-priority-title{font-size:12px!important}.fc-today-priority-tools .fc-priority-filter button{min-height:28px;padding:3px 6px;font-size:10px}.fc-summary-chip{min-height:29px;padding:4px 9px;font-size:11px}}
+
+
+/* Final iPhone input and Today priority summary alignment override. */
+.fc-today-quick-input-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+#today-quick-text:not(.is-list-mode) {
+  flex: 1 1 0% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  line-height: 22px !important;
+  padding: 9px 12px !important;
+  font-size: 16px !important;
+  resize: none !important;
+  box-sizing: border-box !important;
+}
+#today-todo-voice,
+#today-todo-create-time-toggle,
+#today-quick-task {
+  width: 42px !important;
+  height: 42px !important;
+  min-width: 42px !important;
+  min-height: 42px !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+.fc-today-priority-summary {
+  list-style: none !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  cursor: pointer !important;
+}
+.fc-today-priority-summary::-webkit-details-marker {
+  display: none !important;
+}
+.fc-today-summary-chips {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  margin-top: 10px !important;
+}
+.fc-summary-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 12px !important;
+  border-radius: 999px !important;
+  border: 1px solid var(--fc-border) !important;
+  background: var(--fc-surface-soft) !important;
+  font-size: 12px !important;
+  text-decoration: none !important;
+}
