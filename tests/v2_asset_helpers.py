@@ -2,7 +2,7 @@ from pathlib import Path
 import re
 
 
-_INCLUDE = re.compile(r'{%\\s*include\\s+["\\']([^"\\']+)["\\']\\s*%}')
+_INCLUDE = re.compile(r'{%\s*include\s+["\']([^"\']+)["\']\s*%}')
 
 
 def read_v2_template(root: Path, relative: str = "templates/v2/today.html") -> str:
@@ -26,7 +26,7 @@ def read_v2_template(root: Path, relative: str = "templates/v2/today.html") -> s
 
 
 def read_v2_styles(root: Path) -> str:
-    css_dir = root / "static/v2/css"
+    return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
     return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
         "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
     ))
