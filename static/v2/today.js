@@ -1382,7 +1382,7 @@
 
   window.FCV2?.initAuthForms?.({
     loginForm, loginMessage, loginButton, loginPassword, getCsrf,
-    showDashboard, clearDashboardNote
+    getCsrfToken: () => csrfToken, showDashboard, clearDashboardNote
   });
   window.FCV2?.initFinanceForms?.({ apiRequest, showDashboard });
   window.FCV2?.initQuickTaskEntry?.({
