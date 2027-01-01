@@ -131,7 +131,8 @@
   if (budgetBalance) {
     const budgetTile = budgetBalance.closest(".fc-wallet-budget-tile");
     const updateBudgetTone = () => {
-      const amount = Number(String(budgetBalance.textContent || "").replace(/[^0-9,.-]/g, "").replace(",", "."));
+      const rawAmount = String(budgetBalance.textContent || "").replace(/−/g, "-").replace(/[^0-9,.-]/g, "").replace(",", ".");
+      const amount = Number(rawAmount);
       if (budgetTile) budgetTile.classList.toggle("is-negative", Number.isFinite(amount) && amount < 0);
     };
     updateBudgetTone();
