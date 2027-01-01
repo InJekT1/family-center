@@ -22,7 +22,8 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
 
     def test_authenticated_app_defaults_to_today_and_restores_current_session(self):
         script = _read_v2_scripts(self.root)
-        self.assertIn('setSection(initialized ? savedSection : "today")', script)
+        self.assertIn('setSection(preserveSection || initialized ? savedSection : "today")', script)
+        self.assertIn("setView(true, false, true)", script)
         self.assertIn('window.sessionStorage.getItem("fc-v2-session-initialized")', script)
         self.assertIn('window.localStorage.getItem("fc-v2-section")', script)
 
