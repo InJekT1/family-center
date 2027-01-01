@@ -58,7 +58,7 @@
 
   // Shopping stays a single section with three compact views. The existing
   // AJAX handlers and API endpoints remain the source of truth for all data.
-  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: () => latestDashboardSnapshot, renderDashboard });
+  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: () => latestDashboardSnapshot, renderDashboard: (snapshot) => renderDashboard(snapshot) });
   const sectionMeta = {
     today: { title: "Сегодня", eyebrow: "Семейная панель", description: "Самое важное — коротко и на одном экране.", label: "Главное за сегодня" },
     family: { title: "Семья и быт", eyebrow: "Совместные и бытовые дела", description: "Календарь, дни рождения, автомобиль и дом.", label: "Раздел семьи и быта" },
