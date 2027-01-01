@@ -19,7 +19,7 @@
   try { const savedOwner = Number(window.localStorage.getItem("fc-v2-workspace-owner")); if (Number.isInteger(savedOwner) && savedOwner > 0) selectedWorkspaceOwnerId = savedOwner; } catch (_) {}
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
 
-  window.FCV2?.initFamilyHubSummaries?.({ getSnapshot: () => latestDashboardSnapshot });
+  window.FCV2?.initFamilyHubSummaries?.({ getSnapshot: getDashboardSnapshot });
   window.FCV2?.initFamilyWorkspaces?.({ getSnapshot: () => latestDashboardSnapshot, updateSummaries: (snapshot) => window.FCV2.updateFamilyHubSummaries(snapshot) });
   window.FCV2?.initStatusUI?.({ getDashboard: () => dashboard, refresh: () => refresh() });
 
@@ -58,52 +58,15 @@
 
 
   const todayLocalDate = () => {
-    if (latestDashboardSnapshot?.date) return latestDashboardSnapshot.date;
+    if (dashboardState.latestDashboardSnapshot?.date) return latestDashboardSnapshot.date;
     const d = new Date();
     return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   };
 
-  let latestDashboardSnapshot = null;
-  let showAllDashboardTasks = false;
-  let showAllDatedMeals = false;
+  const dashboardState = window.FCV2.createTodayDashboardState();
+  const selectedShoppingIds = dashboardState.selectedShoppingIds;
+  const getDashboardSnapshot = () => dashboardState.latestDashboardSnapshot;
 
-  let shoppingSearch = "";
-  let shoppingStoreFilter = "";
-  let showAllShoppingItems = false;
-  let shoppingSelectionMode = false;
-  let selectedShoppingIds = new Set();
-  let showAllShoppingStores = false;
-  let activeShoppingStoreGroup = "";
-  const expandedShoppingStores = new Set();
-  let shoppingAccordionInitialized = false;
-  try { const savedStores = JSON.parse(localStorage.getItem("fc-v2-shopping-expanded-stores") || "[]"); if (Array.isArray(savedStores)) savedStores.forEach((name) => expandedShoppingStores.add(String(name))); } catch (_) {}
-
-  const dashboardState = {
-    get latestDashboardSnapshot() { return latestDashboardSnapshot; },
-    set latestDashboardSnapshot(value) { latestDashboardSnapshot = value; },
-    get showAllDashboardTasks() { return showAllDashboardTasks; },
-    set showAllDashboardTasks(value) { showAllDashboardTasks = value; },
-    get showAllDatedMeals() { return showAllDatedMeals; },
-    set showAllDatedMeals(value) { showAllDatedMeals = value; },
-    get shoppingSearch() { return shoppingSearch; },
-    set shoppingSearch(value) { shoppingSearch = value; },
-    get shoppingStoreFilter() { return shoppingStoreFilter; },
-    set shoppingStoreFilter(value) { shoppingStoreFilter = value; },
-    get showAllShoppingItems() { return showAllShoppingItems; },
-    set showAllShoppingItems(value) { showAllShoppingItems = value; },
-    get shoppingSelectionMode() { return shoppingSelectionMode; },
-    set shoppingSelectionMode(value) { shoppingSelectionMode = value; },
-    get selectedShoppingIds() { return selectedShoppingIds; },
-    set selectedShoppingIds(value) { selectedShoppingIds = value; },
-    get showAllShoppingStores() { return showAllShoppingStores; },
-    set showAllShoppingStores(value) { showAllShoppingStores = value; },
-    get expandedShoppingStores() { return expandedShoppingStores; },
-    set expandedShoppingStores(value) { expandedShoppingStores = value; },
-    get activeSection() { return activeSection; },
-    set activeSection(value) { activeSection = value; },
-    get shoppingAccordionInitialized() { return shoppingAccordionInitialized; },
-    set shoppingAccordionInitialized(value) { shoppingAccordionInitialized = value; }
-  };
   const dashboardControllerState = {
     get selectedWorkspaceOwnerId() { return selectedWorkspaceOwnerId; },
     set selectedWorkspaceOwnerId(value) { selectedWorkspaceOwnerId = value; },
@@ -226,8 +189,8 @@
     selectedShoppingIds,
     shoppingState: {
       selectedIds: selectedShoppingIds,
-      get selectionMode() { return shoppingSelectionMode; },
-      set selectionMode(value) { shoppingSelectionMode = Boolean(value); }
+      get selectionMode() { return dashboardState.shoppingSelectionMode; },
+      set selectionMode(value) { dashboardState.shoppingSelectionMode = value; }
     }
   }) || {};
   loadShoppingFunds = featureBootstrap.loadShoppingFunds || loadShoppingFunds;
