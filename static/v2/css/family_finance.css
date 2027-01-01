@@ -1,0 +1,530 @@
+#vehicle-card .fc-vehicle-funds{margin:14px 0 12px;padding:12px;border:1px solid var(--fc-border);border-radius:16px;background:var(--fc-surface-soft)}
+#vehicle-card .fc-vehicle-section-head,#vehicle-card .fc-vehicle-log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+#vehicle-card .fc-vehicle-funds-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#vehicle-card .fc-vehicle-fund{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid var(--fc-border);border-radius:13px;background:var(--fc-surface)}
+#vehicle-card .fc-vehicle-fund>span{font-size:12px;color:var(--fc-muted)}
+#vehicle-card .fc-vehicle-fund>strong{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#vehicle-card .fc-vehicle-fund-topup{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-fund-actions{display:flex;gap:5px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-add-link{min-height:30px;padding:4px 7px;font-size:12px}
+#vehicle-card .fc-vehicle-presets{display:flex;gap:6px;overflow:visible;padding:2px 0 8px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-calc-result{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#vehicle-card .fc-vehicle-calc-result>div{min-width:0;padding:9px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface-soft)}
+#vehicle-card .fc-vehicle-calc-result span{font-size:11px;line-height:1.3}
+#vehicle-card .fc-vehicle-calc-result strong{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:420px){#vehicle-card .fc-vehicle-calc-result{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}#vehicle-card .fc-vehicle-calc-result>div{padding:6px}#vehicle-card .fc-vehicle-calc-result strong{font-size:12px}}
+#vehicle-card .fc-vehicle-journal-actions{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-journal-actions .fc-meal-tools{flex:0 0 auto;margin:7px 0}
+#vehicle-card .fc-vehicle-journal-actions summary{padding:7px 10px;min-height:34px}
+#vehicle-card .fc-vehicle-section-head #vehicle-rollover-fuel{flex:0 0 34px;margin:0;padding:0;min-height:34px}
+#vehicle-card .fc-vehicle-fund-topup input{flex:1 1 90px;min-width:0;width:100%;min-height:36px;padding:6px 8px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-text)}
+#vehicle-card #vehicle-rollover-fuel{margin-top:9px;padding:6px 0;color:var(--fc-accent)}
+#vehicle-card .fc-vehicle-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0;padding:4px;border-radius:12px;background:var(--fc-surface-soft)}
+#vehicle-card .fc-vehicle-tabs button{min-width:0;min-height:38px;padding:6px 8px;border:0;border-radius:9px;background:transparent;color:var(--fc-muted);font-size:12px;font-weight:650;line-height:1.2}
+#vehicle-card .fc-vehicle-tabs button.is-active{background:var(--fc-surface-raised);color:var(--fc-text);box-shadow:0 1px 5px rgba(0,0,0,.08)}
+#vehicle-card .fc-vehicle-panel{min-width:0;padding:4px 0}
+#vehicle-card .fc-vehicle-panel h3{margin:4px 0 12px;font-size:16px}
+#vehicle-card .fc-vehicle-panel[hidden],#vehicle-card #vehicle-workspace[hidden],#vehicle-card #vehicle-form-slot[hidden]{display:none!important}
+#vehicle-card .fc-vehicle-calc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#vehicle-card .fc-vehicle-calc-grid label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--fc-muted)}
+#vehicle-card .fc-vehicle-calc-grid input{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--fc-border);border-radius:10px;background:var(--fc-surface);color:var(--fc-text);font-variant-numeric:tabular-nums}
+#vehicle-card .fc-vehicle-calc-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+#vehicle-card .fc-vehicle-calc-result>div{display:grid;gap:4px;min-width:0;padding:10px;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface-soft)}
+#vehicle-card .fc-vehicle-calc-result span{font-size:11px;color:var(--fc-muted)}
+#vehicle-card .fc-vehicle-calc-result strong{font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#vehicle-card .fc-vehicle-calc-result .is-total{border-color:color-mix(in srgb,var(--fc-accent) 40%,var(--fc-border));background:color-mix(in srgb,var(--fc-accent) 9%,var(--fc-surface))}
+#vehicle-card .fc-vehicle-calc-result .is-total strong{color:var(--fc-accent)}
+#vehicle-card .fc-vehicle-presets{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
+#vehicle-card .fc-vehicle-presets button{flex:0 0 auto;min-height:32px;padding:6px 10px;border:1px solid var(--fc-border);border-radius:999px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:11px}
+#vehicle-card .fc-vehicle-trip-stops{margin:10px 0;padding:12px;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface-soft);font-size:13px}
+#vehicle-card .fc-vehicle-trip-stops ol{display:grid;gap:6px;margin:8px 0 0;padding-left:22px}
+#vehicle-card .fc-vehicle-maintenance{margin:12px 0;padding:11px;border:1px solid var(--fc-border);border-radius:14px;background:var(--fc-surface-soft)}
+#vehicle-card .fc-vehicle-maintenance-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid var(--fc-border)}
+#vehicle-card .fc-vehicle-maintenance-row>div:first-child{flex:1 1 160px;min-width:0;display:grid;gap:3px}
+#vehicle-card .fc-vehicle-maintenance-row small{color:var(--fc-muted);font-size:11px}
+#vehicle-card .fc-vehicle-pagination{display:flex;justify-content:flex-end;gap:7px;margin-top:8px}
+#vehicle-card .fc-meal-tools{margin:8px 0}
+#vehicle-card #vehicle-log-list .fc-finance-row{align-items:center}
+@media(max-width:600px){
+ #vehicle-card .fc-vehicle-overview{align-items:flex-start;flex-direction:column}
+ #vehicle-card .fc-vehicle-overview-actions{justify-content:flex-start;width:100%}
+ #vehicle-card .fc-vehicle-funds{padding:9px}
+ #vehicle-card .fc-vehicle-funds-grid{gap:7px}
+ #vehicle-card .fc-vehicle-fund{padding:9px}
+ #vehicle-card .fc-vehicle-fund>strong{font-size:18px}
+ #vehicle-card .fc-vehicle-tabs button{font-size:11px;padding:5px 3px}
+ #vehicle-card .fc-vehicle-calc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #vehicle-card .fc-vehicle-calc-grid label{font-size:11px}
+ #vehicle-card .fc-vehicle-calc-grid input{padding:7px 8px}
+}
+@media(max-width:360px){#vehicle-card .fc-vehicle-calc-grid{grid-template-columns:minmax(0,1fr)}#vehicle-card .fc-vehicle-tabs button{font-size:10px}}
+
+/* Vehicle weekly mileage, maintenance procurement alert and quick presets */
+#vehicle-card .fc-vehicle-mileage-quick{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+#vehicle-card .fc-vehicle-mileage-editor{display:flex;align-items:end;gap:8px;margin:6px 0;max-width:320px}
+#vehicle-card .fc-vehicle-maintenance-warning{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin:8px 0;border:1px solid var(--fc-warning,#d89a35);border-radius:12px;background:color-mix(in srgb,var(--fc-warning,#d89a35) 12%,transparent)}
+#vehicle-card .fc-vehicle-maintenance-warning.is-overdue{border-color:var(--fc-danger,#d95b5b);background:color-mix(in srgb,var(--fc-danger,#d95b5b) 12%,transparent)}
+#vehicle-card .fc-vehicle-osago-warning{font-size:.82rem;padding:5px 9px;border-radius:8px;background:color-mix(in srgb,var(--fc-warning,#d89a35) 14%,transparent);color:var(--fc-warning,#d89a35)}
+#vehicle-card .fc-vehicle-maintenance-presets{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+#vehicle-card .fc-vehicle-maintenance-presets button{font-size:.78rem;padding:6px 8px}
+
+/* Finance quick-entry form: keep controls readable and checkbox compact */
+#quick-finance-form { display:grid; grid-template-columns:minmax(104px,.8fr) minmax(140px,1.2fr) minmax(92px,.75fr) 44px; align-items:center; }
+#quick-finance-form select[name="entry_type"] { width:100%; min-width:104px; padding-inline:10px; white-space:nowrap; }
+#quick-finance-form input[name="category"] { width:100%; min-width:140px; padding-inline:10px; }
+#quick-finance-form input[name="amount"] { width:100%; min-width:0; }
+#quick-finance-form .fc-finance-comment { grid-column:1 / 3; width:100%; min-width:0; }
+#quick-finance-form .fc-finance-date { grid-column:3 / 5; min-width:0; }
+#quick-finance-form .fc-check-line { grid-column:1 / -1; display:flex; align-items:center; gap:9px; width:max-content; max-width:100%; min-width:0; }
+#quick-finance-form input[type="checkbox"] { width:20px; height:20px; min-height:20px; flex-shrink:0; flex-basis:20px; padding:0; margin:0; }
+#finance-transaction-search { width:100%; min-width:0; flex:1 1 260px; }
+@media (max-width:720px) { #quick-finance-form { grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:7px; } #quick-finance-form select[name="entry_type"] { grid-column:1; min-width:0; font-size:12px; } #quick-finance-form input[name="category"] { grid-column:2; min-width:0; font-size:12px; } #quick-finance-form input[name="amount"] { grid-column:1; } #quick-finance-form button[type="submit"] { grid-column:2; justify-self:start; } #quick-finance-form .fc-finance-comment { grid-column:1 / -1; } #quick-finance-form .fc-finance-date { grid-column:1 / -1; } }
+
+
+/* Family and household fullscreen workspaces: compact hub and native-phone layout. */
+html[data-fc-family-workspace] body { overflow: hidden; }
+.fc-family-hub-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.fc-family-hub-tile { display:grid; gap:8px; align-content:start; min-width:0; padding:14px; border:1px solid var(--fc-border); border-radius:17px; background:linear-gradient(145deg,var(--fc-surface-raised),var(--fc-surface)); color:var(--fc-text); text-align:left; }
+.fc-family-hub-tile strong { font-size:14px; line-height:1.25; }
+.fc-family-hub-tile small { color:var(--fc-muted); font-size:11px; line-height:1.4; }
+.fc-family-hub-tile .fc-family-tile-icon { display:grid; place-items:center; width:34px; height:34px; border-radius:11px; background:var(--fc-surface-soft); color:var(--fc-accent); font-size:18px; }
+.fc-family-hub-tile .fc-family-tile-open { justify-self:start; margin-top:3px; padding:6px 9px; border:1px solid var(--fc-border); border-radius:9px; font-size:11px; font-weight:700; }
+.fc-family-workspace { position:fixed!important; inset:0; z-index:1000; display:block; box-sizing:border-box; width:100%; height:100dvh; min-height:100dvh; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; background:var(--fc-bg); padding:calc(16px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom)); border:0; border-radius:0; box-shadow:none; }
+.fc-family-workspace[hidden] { display:none!important; }
+.fc-family-workspace-head { position:sticky; top:calc(-16px - env(safe-area-inset-top)); z-index:2; display:flex; align-items:center; gap:10px; margin:calc(-16px - env(safe-area-inset-top)) -16px 14px; padding:calc(12px + env(safe-area-inset-top)) 16px 12px; border-bottom:1px solid var(--fc-border); background:var(--fc-bg); }
+.fc-family-workspace-head button { flex:0 0 auto; min-height:38px; padding:7px 10px; border:1px solid var(--fc-border); border-radius:11px; background:var(--fc-surface-soft); color:var(--fc-text); font-size:12px; font-weight:700; }
+.fc-family-workspace-head strong { min-width:0; font-size:16px; }
+.fc-family-workspace > .fc-card { width:100%; max-width:none; margin:0; }
+.fc-family-workspace details.fc-family-filters > summary { cursor:pointer; padding:10px 12px; border:1px solid var(--fc-border); border-radius:11px; background:var(--fc-surface-soft); }
+.fc-family-workspace .fc-calendar-controls { display:flex; flex-wrap:wrap; gap:6px; min-width:0; }
+.fc-family-workspace #calendar-today { flex:0 0 auto; min-width:64px; padding-inline:10px; white-space:nowrap; }
+.fc-family-workspace #calendar-task-reschedule-date[hidden] { display:none!important; }
+.fc-family-workspace #home-search { width:100%; min-width:0; }
+.fc-family-workspace #home-search::placeholder { opacity:1; }
+@media(max-width:480px) { .fc-family-hub-grid{gap:8px}.fc-family-hub-tile{padding:12px}.fc-family-hub-tile strong{font-size:13px}.fc-family-workspace{padding-left:10px;padding-right:10px}.fc-family-workspace-head strong{font-size:15px} }
+
+.fc-family-inner-tabs{display:flex;gap:8px;flex-wrap:wrap}.fc-family-inner-tabs button{min-height:36px;padding:8px 12px;border:1px solid var(--fc-border);border-radius:10px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:12px}.fc-family-inner-tabs button[aria-pressed=true]{border-color:var(--fc-accent);background:var(--fc-accent-soft)}.fc-family-workspace .fc-card{flex:0 0 auto}.fc-family-workspace .fc-card[hidden]{display:none!important}.fc-family-workspace .fc-family-filters{margin:8px 0}.fc-family-workspace .fc-family-filters>summary{cursor:pointer;min-height:38px;display:flex;align-items:center;padding:8px 12px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface-soft)}.fc-family-workspace .fc-vehicle-settings{margin-top:8px}.fc-family-workspace #vehicle-form-slot>.fc-family-filters{width:100%}.fc-family-workspace #calendar-task-reschedule-date[hidden]{display:none!important}
+
+
+
+
+/* iPhone Today: compact priority switch, wallet grid and one-line capture. */
+.fc-priority-switch{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface-soft);white-space:nowrap}.fc-priority-switch button{min-height:30px;padding:5px 9px;border:0;border-radius:8px;background:transparent;color:var(--fc-muted);font-size:11px;font-weight:700}.fc-priority-switch button[aria-pressed=true]{background:var(--fc-accent-soft);color:var(--fc-text)}.fc-priority-empty{padding:14px 10px;color:var(--fc-muted);font-size:12px;text-align:center}.fc-priority-row{display:flex;align-items:center;gap:10px;min-width:0;padding:9px 2px;border-bottom:1px solid var(--fc-border)}.fc-priority-row:last-child{border-bottom:0}.fc-priority-check{width:19px;height:19px;flex:0 0 19px;accent-color:var(--fc-accent)}.fc-priority-kind{width:19px;flex:0 0 19px;text-align:center;color:var(--fc-accent);font-size:18px}.fc-priority-copy{display:grid;gap:3px;min-width:0}.fc-priority-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:650}.fc-priority-title.is-completed{text-decoration:line-through;color:var(--fc-muted)}.fc-priority-meta,.fc-priority-more{color:var(--fc-muted);font-size:10px}.fc-today-fund-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fc-wallet-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:11px;border:1px solid var(--fc-border);border-radius:15px;background:linear-gradient(145deg,var(--fc-surface-raised),var(--fc-surface))}.fc-wallet-main{display:flex;flex-direction:column;align-items:flex-start;gap:7px;width:100%;padding:0;border:0;background:transparent;color:var(--fc-text);text-align:left}.fc-wallet-main span{color:var(--fc-muted);font-size:11px}.fc-wallet-main strong{font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.fc-wallet-action{align-self:flex-start;min-height:31px;padding:6px 9px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-accent);font-size:11px;font-weight:750}.fc-today-quick-add{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:9px;border:1px solid var(--fc-border);border-radius:14px;background:var(--fc-surface)}.fc-today-quick-add input{min-width:0;min-height:38px;padding:8px 10px;border:1px solid var(--fc-border);border-radius:10px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:12px}.fc-today-quick-add button{min-height:36px;padding:7px 9px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:11px;font-weight:750;white-space:nowrap}.fc-today-action-dialog{width:min(440px,calc(100vw - 24px));max-width:none;max-height:min(84dvh,720px);overflow:auto;padding:16px;border:1px solid var(--fc-border);border-radius:20px;background:var(--fc-surface);color:var(--fc-text)}.fc-today-action-dialog::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(4px)}.fc-today-action-dialog .fc-meal-form{display:grid;gap:12px}.fc-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.fc-dialog-head h2{margin:0;font-size:17px}.fc-dialog-head button{width:34px;height:34px;border:1px solid var(--fc-border);border-radius:10px;background:var(--fc-surface-soft);color:var(--fc-text)}.fc-budget-modes,.fc-category-chips{display:flex;gap:6px;flex-wrap:wrap}.fc-budget-modes button,.fc-category-chips button{min-height:34px;padding:7px 10px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:11px}.fc-budget-modes button[aria-pressed=true]{border-color:var(--fc-accent);background:var(--fc-accent-soft)}.fc-today-action-dialog label{display:grid;gap:5px;color:var(--fc-muted);font-size:12px}.fc-today-action-dialog input,.fc-today-action-dialog select{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--fc-border);border-radius:10px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:15px}.fc-dialog-error{margin:0;color:var(--fc-danger,#d66);font-size:12px}.fc-today-action-dialog [hidden]{display:none!important}
+@media(max-width:480px){.fc-today-fund-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fc-wallet-card{padding:10px;border-radius:13px}.fc-wallet-main strong{font-size:16px}.fc-today-quick-add{grid-template-columns:minmax(0,1fr) auto auto;gap:5px;padding:7px}.fc-today-quick-add input{font-size:11px}.fc-today-quick-add button{padding-inline:7px;font-size:10px}.fc-card-head:has(.fc-priority-switch){align-items:center;gap:7px}.fc-priority-switch button{padding-inline:7px;font-size:10px}}
+
+/* Prevent Safari iOS focus zoom: keep form controls at a readable 16px on phone widths. */
+@media (max-width: 720px) {
+  .fc-card input,
+  .fc-card select,
+  .fc-card textarea,
+  .fc-shopping-dialog input,
+  .fc-shopping-dialog select,
+  .fc-shopping-dialog textarea,
+  .fc-today-quick-add input {
+    font-size: 16px !important;
+  }
+}
+
+/* Vehicle compact premium refinement and rollover dialog. */
+#vehicle-card .fc-vehicle-identity{display:grid;gap:5px;min-width:0}
+#vehicle-card .fc-vehicle-identity>strong{font-size:18px;letter-spacing:-.025em}
+#vehicle-card .fc-vehicle-mileage{font-size:clamp(28px,7vw,36px);font-weight:750;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--fc-text)}
+#vehicle-card .fc-vehicle-mileage-button{width:max-content}
+#vehicle-card .fc-vehicle-oil-progress{display:grid;gap:8px;width:100%;margin-top:5px}
+#vehicle-card .fc-vehicle-oil-track{height:6px;overflow:hidden;border-radius:999px;background:var(--fc-border)}
+#vehicle-card .fc-vehicle-oil-track span{display:block;height:100%;border-radius:inherit;background:var(--fc-accent);transition:width .2s ease}
+#vehicle-card .fc-vehicle-edit summary{display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface);color:var(--fc-text);font-size:18px;list-style:none}
+#vehicle-card .fc-vehicle-edit summary::-webkit-details-marker{display:none}
+#vehicle-card .fc-vehicle-delete{margin-top:8px;color:var(--fc-red)}
+.fc-vehicle-choice-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.52);backdrop-filter:blur(8px)}
+.fc-vehicle-choice-dialog{width:min(440px,100%);padding:20px;border:1px solid var(--fc-border);border-radius:var(--fc-radius-card);background:var(--fc-surface);color:var(--fc-text);box-shadow:var(--fc-shadow)}
+.fc-vehicle-choice-dialog>strong{font-size:16px}
+.fc-vehicle-choice-dialog>p{margin:12px 0 18px;color:var(--fc-muted);font-size:14px;line-height:1.55}
+.fc-vehicle-choice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fc-vehicle-choice-actions button{min-width:0;min-height:44px;white-space:normal}
+@media(max-width:420px){.fc-vehicle-choice-actions{grid-template-columns:1fr}}
+
+#vehicle-card .fc-vehicle-rollover-banner{display:grid;grid-template-columns:minmax(0,1fr) auto 28px;align-items:center;gap:8px;margin-top:10px;padding:10px;border:1px solid var(--fc-border);border-radius:14px;background:var(--fc-surface-raised)}
+#vehicle-card .fc-vehicle-rollover-copy{display:grid;gap:3px;min-width:0}
+#vehicle-card .fc-vehicle-rollover-copy strong{font-size:12px}
+#vehicle-card .fc-vehicle-rollover-copy span{font-size:11px;color:var(--fc-muted);line-height:1.35}
+#vehicle-card .fc-vehicle-rollover-dismiss{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--fc-border);border-radius:9px;background:var(--fc-surface);color:var(--fc-muted);font-size:19px}
+@media(max-width:380px){#vehicle-card .fc-vehicle-rollover-banner{grid-template-columns:minmax(0,1fr) 28px}#vehicle-card .fc-vehicle-rollover-banner>.fc-small-button{grid-column:1/-1}}
+
+#vehicle-card .fc-vehicle-edit-dialog{width:min(560px,calc(100% - 28px));max-height:min(86dvh,760px);overflow:auto;padding:16px;border:1px solid var(--fc-border);border-radius:var(--fc-radius-card);background:var(--fc-surface);color:var(--fc-text);box-shadow:var(--fc-shadow)}
+#vehicle-card .fc-vehicle-edit-dialog::backdrop{background:rgba(0,0,0,.52);backdrop-filter:blur(7px)}
+#vehicle-card .fc-vehicle-edit-dialog>.fc-small-button:first-child{display:block;margin:0 0 12px auto}
+#vehicle-card .fc-vehicle-edit-dialog .fc-vehicle-delete{margin-top:12px}
+#vehicle-card .fc-vehicle-edit-trigger{width:36px;height:36px;border-radius:12px;flex:0 0 36px}
+#vehicle-card .fc-vehicle-calc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#vehicle-card .fc-vehicle-calc-grid label{min-width:0;font-size:12px}
+#vehicle-card .fc-vehicle-calc-grid input{min-width:0;width:100%;min-height:40px;padding:8px 10px}
+
+/* Vehicle editor/fund roll-over polish */
+#vehicle-edit-details.fc-vehicle-edit-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:min(620px,100%);max-width:100%;max-height:min(90dvh,820px);overflow:auto;padding:16px;border:1px solid var(--fc-border);border-radius:22px 22px 0 0;background:var(--fc-surface);color:var(--fc-text);box-shadow:var(--fc-shadow)}
+#vehicle-edit-details::backdrop{background:rgba(0,0,0,.48);backdrop-filter:blur(6px)}
+#vehicle-edit-details #vehicle-form{display:grid;gap:12px}
+#vehicle-edit-details #vehicle-form .fc-meal-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#vehicle-edit-details>.fc-dialog-head{position:sticky;top:-16px;z-index:2;margin:-16px -16px 8px;padding:14px 16px;background:var(--fc-surface);border-bottom:1px solid var(--fc-border)}
+#vehicle-edit-details .fc-vehicle-delete{margin-top:8px}
+#vehicle-card .fc-vehicle-overview{flex-direction:row;align-items:center}
+#vehicle-card .fc-vehicle-overview-actions{width:auto;justify-content:flex-end;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-fund-actions{display:flex;gap:4px;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-fund-actions .fc-small-button{padding:6px 8px;min-height:32px;font-size:12px;white-space:nowrap}
+.fc-vehicle-rollover-banner{display:flex;align-items:center;gap:8px;grid-column:1/-1;padding:10px;border:1px solid var(--fc-border);border-radius:13px;background:var(--fc-surface);color:var(--fc-text);font-size:13px}
+.fc-vehicle-rollover-banner>span{flex:1;min-width:0}
+.fc-vehicle-rollover-banner .fc-icon-button{width:30px;height:30px;flex:0 0 30px}
+#vehicle-card .fc-vehicle-calc-result{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#vehicle-card .fc-vehicle-calc-result>div{min-width:0;padding:10px;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface)}
+#vehicle-card .fc-vehicle-calc-result>div:last-child{grid-column:1/-1}
+@media(max-width:520px){#vehicle-edit-details.fc-vehicle-edit-dialog{padding:12px}#vehicle-edit-details>.fc-dialog-head{top:-12px;margin:-12px -12px 8px;padding:12px}#vehicle-card .fc-vehicle-overview{gap:8px}#vehicle-card .fc-vehicle-identity{min-width:0;flex:1}#vehicle-card .fc-vehicle-overview-actions{gap:4px}#vehicle-card .fc-vehicle-picker{max-width:110px}#vehicle-card .fc-vehicle-fund{padding:8px}#vehicle-card .fc-vehicle-fund>strong{font-size:16px}#vehicle-card .fc-vehicle-fund-actions{flex-wrap:wrap}#vehicle-card .fc-vehicle-calc-result{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Compact full-screen vehicle workspace: single heading, tight summary and iPhone first-fold layout. */
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card{border:0!important;background:transparent!important;padding:0!important;overflow:visible!important;box-shadow:none!important}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card>.fc-card-head{display:none!important}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-overview{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px 0;border:0;border-radius:0;background:transparent}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-identity{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-identity>strong{grid-column:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-identity>span:not(.fc-vehicle-mileage){grid-column:1;display:none}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-mileage-quick{grid-column:2;grid-row:1;justify-self:end;gap:3px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-mileage{font-size:12px!important;font-weight:700;white-space:nowrap}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-mileage-button{min-height:26px;padding:2px 5px;border:0;background:transparent;font-size:12px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-mileage-editor{grid-column:1/-1;margin:2px 0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-oil-progress{grid-column:1/-1;display:flex;flex-direction:column-reverse;gap:3px;margin:2px 0 0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-oil{padding:0;background:transparent;font-size:11px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-oil-track{height:6px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-overview-actions{grid-column:2;grid-row:1;align-self:start;justify-content:flex-end;gap:3px;overflow:visible}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-edit-trigger{width:32px;height:32px;min-height:32px;flex-basis:32px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-overview-actions .fc-vehicle-edit-trigger{position:relative}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-overview-actions .fc-vehicle-picker{max-width:95px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-funds{margin:5px 0 7px;padding:0;border:0;background:transparent}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-section-head{margin:0;justify-content:flex-end;min-height:0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-section-head>strong,
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-general-balance{display:none!important}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-funds-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-fund{gap:5px;padding:8px;border-radius:11px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-fund>span{font-size:11px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-fund>strong{font-size:15px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-fund-actions{gap:4px;flex-wrap:nowrap}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-fund-actions .fc-small-button{flex:1;min-width:0;padding:4px 5px;min-height:27px;font-size:10px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-tabs{margin:7px 0 5px;gap:3px;padding:3px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-tabs button{min-height:34px;padding:4px 2px;font-size:10px;white-space:normal}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-panel{padding:0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-panel h3{margin:3px 0 7px;font-size:14px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-journal-actions{gap:5px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-journal-actions .fc-meal-tools{margin:3px 0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible;padding:0 0 6px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-presets button{min-width:0;white-space:normal;padding:5px 3px;font-size:10px;line-height:1.2}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-grid{gap:5px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-grid label{gap:3px;font-size:10px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-grid input{min-height:34px;padding:5px 7px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result{gap:5px;margin:6px 0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result>div{padding:7px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result strong{font-size:13px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result .fc-vehicle-month-combined{grid-column:1/-1}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-range-combined{grid-column:1/-1}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-trip-stops{margin:5px 0;padding:7px;font-size:11px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-trip-stops ol{gap:3px;margin:4px 0 0}
+@media(max-width:420px){.fc-family-workspace[data-family-workspace="vehicle"]{padding-left:9px;padding-right:9px}.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-fund-actions .fc-small-button{font-size:9px}.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-tabs button{font-size:9px}}
+
+/* Journal blank states and maintenance empty line are intentionally low-height. */
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-maintenance{margin:6px 0;padding:7px;border:0;background:transparent}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-maintenance .fc-vehicle-section-head{margin-bottom:3px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-maintenance-empty{margin:3px 0;padding:4px 0;border:0;background:transparent;font-size:11px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-list .fc-list-empty{margin:6px 0;padding:8px 0;border:0;background:transparent;font-size:12px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-cost-summary[hidden],
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-count[hidden]{display:none!important}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-filters-details[hidden]{display:none!important}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-details>summary.fc-primary-button{min-height:32px;padding:6px 10px;font-size:11px}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card #vehicle-log-details{margin:3px 0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-journal-actions #vehicle-filters-details{margin:3px 0}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-journal-actions #vehicle-filters-details>summary{min-height:32px;padding:6px 9px;font-size:11px}
+
+/* Final alignment: avoid collisions between the mileage chip and settings icon. */
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-mileage-quick{grid-column:1/-1;grid-row:2;justify-self:start}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-overview-actions{grid-column:2;grid-row:1;align-self:center}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-grid label:nth-child(5){grid-column:1/-1}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result .fc-vehicle-month-combined{grid-column:1/-1}
+.fc-family-workspace[data-family-workspace="vehicle"] #vehicle-card .fc-vehicle-calc-result .is-total{grid-column:1/-1}
+
+/* Mobile PWA feedback and modal scroll protection */
+.fc-toast{position:fixed;z-index:1200;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);width:min(calc(100vw - 24px),520px);margin:0;padding:11px 14px;border:1px solid color-mix(in srgb,var(--fc-green) 45%,transparent);border-radius:14px;background:color-mix(in srgb,var(--fc-green) 16%,var(--fc-surface));color:var(--fc-green);box-shadow:0 8px 28px rgba(0,0,0,.24);font-size:13px;font-weight:600;pointer-events:none}
+.fc-toast.is-error{border-color:color-mix(in srgb,var(--fc-red) 55%,transparent);background:color-mix(in srgb,var(--fc-red) 16%,var(--fc-surface));color:var(--fc-red)}
+.fc-toast[hidden],.fc-offline-banner[hidden]{display:none!important}
+.fc-offline-banner{position:sticky;top:0;z-index:100;background:color-mix(in srgb,var(--fc-red) 15%,var(--fc-surface));color:var(--fc-red);border:1px solid color-mix(in srgb,var(--fc-red) 40%,transparent);border-radius:10px;padding:7px 10px;margin:6px 12px;font-size:12px;text-align:center}
+#refresh-button.is-spinning{animation:fc-refresh-spin .8s linear infinite}
+@keyframes fc-refresh-spin{to{transform:rotate(360deg)}}
+body:has(dialog[open]){overflow:hidden}
+.fc-nav-item,button{user-select:none;-webkit-user-select:none}
+
+/* 2026-12 compact mobile redesign */
+.fc-topbar{display:none!important}.fc-heading-tools{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}.fc-heading-tools .fc-workspace-switch-label{display:none}.fc-heading-tools .fc-workspace-switch{width:auto;max-width:145px;min-height:34px;font-size:12px}.fc-heading-tools #refresh-button{width:34px;height:34px;min-height:34px}.fc-settings-account-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:10px 0}.fc-settings-account-actions button{min-width:0;white-space:normal}.fc-vehicle-fund-controls{display:flex;gap:7px;margin:7px 0}.fc-vehicle-fund-controls button{flex:1;min-width:0;min-height:36px;font-size:12px}.fc-vehicle-funds-grid{display:grid;gap:3px!important}.fc-vehicle-fund{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;align-items:center;gap:2px 8px!important;padding:7px 9px!important;border-radius:9px!important}.fc-vehicle-fund>span{grid-column:1;font-size:11px!important}.fc-vehicle-fund>strong{grid-column:2;grid-row:1/3;font-size:14px!important}.fc-vehicle-fund-actions{display:none!important}.fc-vehicle-calc-dialog{width:min(560px,calc(100% - 24px));max-width:none;max-height:88dvh;overflow:auto;margin:auto;padding:14px;border:1px solid var(--fc-border);border-radius:18px;background:var(--fc-surface);color:var(--fc-text)}.fc-vehicle-calc-dialog::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(5px)}.fc-vehicle-calc-dialog .fc-dialog-head{position:sticky;top:-14px;z-index:2;margin:-14px -14px 10px;padding:12px 14px;background:var(--fc-surface);border-bottom:1px solid var(--fc-border)}.fc-vehicle-calculator-summary{margin:8px 0;padding:9px 11px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface-soft);font-size:12px}
+
+/* Compact mobile vehicle UX completion */
+.fc-vehicle-journal-actions{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.fc-vehicle-journal-actions>button,.fc-vehicle-journal-actions>details{flex:1;min-width:0}.fc-vehicle-journal-actions>button{white-space:nowrap}.fc-vehicle-month-spend{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;margin:8px 0;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface-soft)}.fc-vehicle-month-spend strong{font-size:12px;line-height:1.35}.fc-vehicle-month-spend button{white-space:nowrap;font-size:11px}.fc-vehicle-trip-car-options{display:grid;gap:8px;margin:10px 0}.fc-vehicle-trip-car-options button{text-align:left;white-space:normal;line-height:1.35}.fc-vehicle-planned-trip{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid var(--fc-border);border-radius:12px}.fc-vehicle-planned-trip strong{display:block;font-size:13px}.fc-vehicle-planned-trip small{display:block;font-size:11px;color:var(--fc-muted);margin-top:3px}.fc-vehicle-planned-trip button{flex-shrink:0}.fc-vehicle-calc-dialog .fc-meal-form{gap:10px}.fc-vehicle-calc-dialog .fc-form-field{display:flex;flex-direction:column;gap:5px}.fc-vehicle-calc-dialog [hidden]{display:none!important}
+
+
+/* Finance salary-cycle settings and month-close allocation wizard */
+.fc-finance-cycle-settings{display:grid;grid-template-columns: minmax(0,1fr) minmax(0,1.4fr);gap:10px;margin:8px 0 12px}
+.fc-finance-cycle-settings label{display:grid;gap:5px;font-size:12px;color:var(--fc-muted)}
+.fc-finance-cycle-settings input,.fc-finance-cycle-settings select{width:100%;min-height:42px;padding:8px 10px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface);color:var(--fc-text);font-size:14px}
+.fc-finance-close-wizard{position:fixed;inset:0;margin:auto;width:min(620px,calc(100% - 24px));max-width:none;max-height:min(90dvh,820px);overflow:auto;padding:16px;border:1px solid var(--fc-border);border-radius:20px;background:var(--fc-surface);color:var(--fc-text);box-shadow:var(--fc-shadow)}
+.fc-finance-close-wizard::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(6px)}
+.fc-finance-close-wizard form{display:grid;gap:12px}
+.fc-finance-close-wizard .fc-dialog-head{position:sticky;top:-16px;z-index:2;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:-16px -16px 0;padding:14px 16px;background:var(--fc-surface);border-bottom:1px solid var(--fc-border)}
+.fc-finance-close-wizard .fc-dialog-head h3{margin:0;font-size:16px;line-height:1.35}
+.fc-finance-close-wizard .fc-dialog-head p{margin:5px 0 0}
+.fc-finance-close-free-balance{margin:0;padding:10px 12px;border:1px solid var(--fc-border);border-radius:12px;background:var(--fc-surface-soft);font-size:13px;line-height:1.45}
+.fc-finance-close-accounts{display:grid;gap:7px}
+.fc-finance-close-allocation{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:10px;padding:10px;border:1px solid var(--fc-border);border-radius:13px;background:var(--fc-surface)}
+.fc-finance-close-allocation-info{display:grid;gap:3px;min-width:0}
+.fc-finance-close-allocation-info strong{font-size:13px;overflow-wrap:anywhere}
+.fc-finance-close-allocation-info span{font-size:12px;color:var(--fc-muted);font-variant-numeric:tabular-nums}
+.fc-finance-close-allocation select{min-width:0;width:100%;min-height:40px;padding:7px 8px;border:1px solid var(--fc-border);border-radius:10px;background:var(--fc-surface);color:var(--fc-text);font-size:12px;white-space:normal}
+.fc-finance-close-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid var(--fc-border)}
+.fc-finance-close-actions button{white-space:normal;line-height:1.3}
+@media(max-width:480px){.fc-finance-cycle-settings{grid-template-columns:1fr;gap:8px}.fc-finance-close-wizard{padding:12px;border-radius:16px}.fc-finance-close-wizard .fc-dialog-head{top:-12px;margin:-12px -12px 0;padding:12px}.fc-finance-close-allocation{grid-template-columns:1fr;gap:7px}.fc-finance-close-actions{display:grid;grid-template-columns:1fr}.fc-finance-close-actions button{min-height:42px}}
+
+/* Compact mobile month-close allocation sheet, matching shopping dialogs. */
+@media (max-width:600px) {
+.fc-finance-close-wizard{width:100%;max-width:none;max-height:min(88dvh,900px);margin:auto 0 0;padding:18px 14px calc(16px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+.fc-finance-close-wizard .fc-dialog-head{top:-18px;margin:-18px -14px 0;padding:14px}
+.fc-finance-close-accounts{gap:8px}
+.fc-finance-close-allocation{grid-template-columns:minmax(0,1fr);gap:8px;padding:11px;border-radius:14px}
+.fc-finance-close-allocation-info{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+.fc-finance-close-allocation-info strong{font-size:14px}
+.fc-finance-close-allocation-info span{white-space:nowrap;font-size:13px}
+.fc-finance-close-allocation select{min-height:44px;font-size:13px}
+.fc-finance-close-actions{display:grid;grid-template-columns:1fr;gap:8px}
+.fc-finance-close-actions button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.fc-finance-close-wizard[open]{animation:none}}
+
+/* Unified compact vehicle overview and fund panel. */
+#vehicle-card{overflow:hidden}#vehicle-card .fc-vehicle-card-head{margin-bottom:5px;padding-bottom:0}#vehicle-card .fc-vehicle-card-head .fc-card-link{display:none}#vehicle-card #vehicle-summary{margin:0}
+#vehicle-card .fc-vehicle-overview{display:block;padding:10px 11px 9px;border-radius:15px 15px 0 0;border-bottom:0;gap:0}#vehicle-card .fc-vehicle-identity{display:grid;gap:7px}
+#vehicle-card .fc-vehicle-identity-line{display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap;overflow:hidden}#vehicle-card .fc-vehicle-identity-line strong{font-size:15px;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}#vehicle-card .fc-vehicle-identity-line span{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vehicle-card .fc-vehicle-overview-actions{flex:0 0 auto;flex-wrap:nowrap;gap:5px}#vehicle-card .fc-vehicle-picker{max-width:112px;min-width:72px;font-size:12px;padding:5px}#vehicle-card .fc-vehicle-add-link{min-height:34px;padding:5px 8px;font-size:12px}#vehicle-card .fc-vehicle-summary-settings{width:34px;height:34px;min-height:34px;flex:0 0 34px;padding:0}
+#vehicle-card .fc-vehicle-mileage-osago-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}#vehicle-card .fc-vehicle-mileage-quick{min-width:0}#vehicle-card .fc-vehicle-mileage-badge{display:flex;align-items:center;gap:5px;border:0;border-radius:9px;padding:4px 7px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:13px;font-weight:700;white-space:nowrap}#vehicle-card .fc-vehicle-mileage-badge .fc-vehicle-mileage-button{width:20px;min-width:20px;min-height:22px;height:22px;padding:0;border:0;background:transparent;font-size:12px}
+#vehicle-card .fc-vehicle-osago{max-width:50%;font-size:11px;line-height:1.2;padding:5px 7px;border-radius:8px;background:var(--fc-surface-soft);color:var(--fc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#vehicle-card .fc-vehicle-osago.is-overdue{background:color-mix(in srgb,var(--fc-danger,#c44) 12%,var(--fc-surface));color:var(--fc-danger,#c44)}#vehicle-card .fc-vehicle-osago.is-warning{background:color-mix(in srgb,var(--fc-warning,#b7791f) 12%,var(--fc-surface));color:var(--fc-warning,#b7791f)}
+#vehicle-card .fc-vehicle-oil-progress{width:100%;margin-top:0}#vehicle-card .fc-vehicle-oil{display:block;width:100%;padding:0;background:transparent;font-size:11px;line-height:1.3}#vehicle-card .fc-vehicle-oil-track{width:100%;height:4px;margin-top:5px}
+#vehicle-card .fc-vehicle-funds{margin:0;padding:9px 10px 10px;border:1px solid var(--fc-border);border-top:0;border-radius:0 0 15px 15px;background:var(--fc-surface-raised)}#vehicle-card .fc-vehicle-section-head{display:none}#vehicle-card .fc-vehicle-funds-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#vehicle-card .fc-vehicle-fund{gap:4px;padding:8px 9px;border-radius:11px}#vehicle-card .fc-vehicle-fund>span{font-size:11px}#vehicle-card .fc-vehicle-fund>strong{font-size:18px;line-height:1.15;white-space:nowrap}
+#vehicle-card .fc-vehicle-fund-controls{display:flex;align-items:stretch;gap:6px;flex-wrap:nowrap;margin-top:8px}#vehicle-card .fc-vehicle-fund-controls button{height:42px;min-height:42px;max-height:42px;flex:1 1 0;min-width:0;padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}#vehicle-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{flex:0 0 42px;width:42px;padding:0;font-size:18px}#vehicle-card .fc-vehicle-fund-controls #vehicle-rollover-fuel[hidden]{display:none!important}
+@media(max-width:390px){#vehicle-card .fc-vehicle-overview{padding:8px 9px}#vehicle-card .fc-vehicle-identity-line{gap:5px}#vehicle-card .fc-vehicle-identity-line strong{font-size:14px}#vehicle-card .fc-vehicle-identity-line span{font-size:11px}#vehicle-card .fc-vehicle-picker{max-width:92px}#vehicle-card .fc-vehicle-fund-controls{gap:4px}#vehicle-card .fc-vehicle-fund-controls button{font-size:11px;padding:0 4px}#vehicle-card .fc-vehicle-fund>strong{font-size:16px}}
+
+#vehicle-card .fc-vehicle-identity-line{justify-content:space-between;align-items:center}
+#vehicle-card .fc-vehicle-identity-line>span{flex:1 1 0}
+#vehicle-card .fc-vehicle-identity-line .fc-vehicle-overview-actions{margin-left:auto}
+@media(max-width:390px){#vehicle-card .fc-vehicle-identity-line strong{max-width:38%;}#vehicle-card .fc-vehicle-identity-line>span{max-width:25%;}}
+
+/* Tight vehicle card alignment and equal-height fund actions for iPhone width. */
+#vehicle-card .fc-vehicle-identity-line{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;white-space:nowrap;overflow:hidden}
+#vehicle-card .fc-vehicle-identity-line>strong{flex:0 1 auto;min-width:0;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vehicle-card .fc-vehicle-identity-line>span{flex:0 1 auto;min-width:0;max-width:26%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vehicle-card .fc-vehicle-identity-line .fc-vehicle-overview-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto;min-width:0;margin-left:auto;gap:4px;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-fund-controls{display:flex;align-items:stretch;justify-content:space-between;gap:5px;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-fund-controls button{height:40px;min-height:40px;max-height:40px;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vehicle-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{flex:1 1 0;width:auto;min-width:0;padding:0 6px;font-size:16px}
+@media(max-width:390px){#vehicle-card .fc-vehicle-identity-line>strong{max-width:29%;font-size:13px}#vehicle-card .fc-vehicle-identity-line>span{max-width:23%;font-size:10px}#vehicle-card .fc-vehicle-picker{max-width:78px;min-width:62px;padding:4px;font-size:10px}#vehicle-card .fc-vehicle-add-link{padding:4px 5px;font-size:10px;min-height:30px}#vehicle-card .fc-vehicle-summary-settings{width:30px;height:30px;min-height:30px;flex-basis:30px}}
+
+/* Unified vehicle hero: summary, oil progress and two funds share one surface. */
+#vehicle-card .fc-vehicle-hero-card{min-width:0;overflow:hidden;border:1px solid var(--fc-border);border-radius:16px;background:var(--fc-surface-raised)}
+#vehicle-card .fc-vehicle-hero-card #vehicle-summary{display:block!important;visibility:visible!important;margin:0;padding:0;border:0;background:transparent}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-overview{width:100%;box-sizing:border-box;margin:0;padding:10px 11px 8px;border:0;border-radius:0;background:transparent}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-oil-progress{display:grid;width:100%;min-width:0;box-sizing:border-box;margin:5px 0 0;gap:5px}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-oil-track{display:block;width:100%;box-sizing:border-box}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-funds{box-sizing:border-box;width:100%;margin:0;padding:8px 10px 10px;border:0;border-top:1px solid color-mix(in srgb,var(--fc-border) 55%,transparent);border-radius:0;background:transparent}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-section-head{display:none!important}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-funds-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%;min-width:0}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls{display:flex;align-items:stretch;gap:5px;flex-wrap:nowrap;width:100%;min-width:0;margin:8px 0 0}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls button{box-sizing:border-box;height:40px;min-height:40px;max-height:40px;flex:1 1 0;min-width:0;padding:0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(10px,2.8vw,12px);line-height:1}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{flex:1 1 0;width:auto;min-width:0;padding:0 4px;font-size:16px}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls #vehicle-rollover-fuel[hidden]{display:none!important}
+@media(max-width:390px){#vehicle-card .fc-vehicle-hero-card .fc-vehicle-overview{padding:8px 9px 7px}#vehicle-card .fc-vehicle-hero-card .fc-vehicle-funds{padding:7px 8px 9px}#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls{gap:4px}#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls button{padding:0 3px;font-size:10px}#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund>strong{font-size:16px}}
+
+
+/* iPhone 375–390px: stable vehicle hero, compact controls and dedicated refuel sheet. */
+#vehicle-card,#vehicle-card .fc-vehicle-hero-card,#vehicle-card .fc-vehicle-overview,#vehicle-card .fc-vehicle-identity,#vehicle-card .fc-vehicle-identity-line,#vehicle-card .fc-vehicle-funds,#vehicle-card .fc-vehicle-funds-grid,#vehicle-card .fc-vehicle-fund{box-sizing:border-box;min-width:0;max-width:100%}
+#vehicle-card{overflow:hidden}
+#vehicle-card .fc-vehicle-overview{display:block;width:100%;padding:9px 10px 8px}
+#vehicle-card .fc-vehicle-identity{display:block;width:100%}
+#vehicle-card .fc-vehicle-identity-line{display:flex;align-items:center;justify-content:flex-start;gap:7px;width:100%;min-width:0;overflow:visible;white-space:nowrap}
+#vehicle-card .fc-vehicle-title,#vehicle-card .fc-vehicle-title-picker{flex:1 1 auto;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:750}
+#vehicle-card .fc-vehicle-title-picker{width:auto;max-width:38%;flex:0 1 auto;padding:0 14px 0 0;border:0;background:transparent;color:var(--fc-text);appearance:auto}
+#vehicle-card .fc-vehicle-osago{flex:0 1 auto;max-width:116px;min-width:0;margin:0;padding:5px 6px;font-size:10px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vehicle-card .fc-vehicle-overview-actions{display:flex;align-items:center;justify-content:flex-end;flex:0 0 auto;min-width:max-content;margin:0 0 0 auto;gap:5px;flex-wrap:nowrap}
+#vehicle-card .fc-vehicle-add-link{height:32px;min-height:32px;padding:0 7px;margin:0;font-size:11px;line-height:1;white-space:nowrap}
+#vehicle-card .fc-vehicle-summary-settings{width:32px;height:32px;min-height:32px;flex:0 0 32px;padding:0;margin:0}
+#vehicle-card .fc-vehicle-oil-progress{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;width:100%;min-width:0;margin:7px 0 0}
+#vehicle-card .fc-vehicle-oil{display:block;width:100%;min-width:0;margin:0;padding:0;font-size:11px;line-height:1.25;white-space:normal}
+#vehicle-card .fc-vehicle-oil-track{display:block;width:100%;height:5px;margin:0;overflow:hidden}
+#vehicle-card .fc-vehicle-funds{width:100%;min-width:0;padding:8px 9px 9px}
+#vehicle-card .fc-vehicle-funds-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;min-width:0}
+#vehicle-card .fc-vehicle-fund{display:flex!important;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding:10px 12px;border-radius:12px;background:var(--fc-surface-soft);border:1px solid var(--fc-border);min-width:0;overflow:hidden}
+#vehicle-card .fc-vehicle-fund>span{display:block;max-width:100%;font-size:11px!important;line-height:1.2;color:var(--fc-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vehicle-card .fc-vehicle-fund>strong{display:block;max-width:100%;font-size:16px!important;font-weight:700;line-height:1.2;white-space:nowrap;letter-spacing:-.02em}
+#vehicle-card .fc-vehicle-fund-controls{display:grid!important;grid-template-columns:1.2fr 1fr auto;gap:8px;align-items:stretch;width:100%;min-width:0;margin:8px 0 0}
+#vehicle-card .fc-vehicle-fund-controls button{box-sizing:border-box;width:100%;min-width:0;height:40px;min-height:40px;max-height:40px;margin:0!important;padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1;font-size:11px}
+#vehicle-card .fc-vehicle-fund-controls #vehicle-fund-manage{margin:0!important}
+#vehicle-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{width:auto;min-width:40px;padding:0 8px;font-size:16px}
+#vehicle-card .fc-vehicle-fund-controls #vehicle-rollover-fuel[hidden]{display:none!important}
+#vehicle-refuel-dialog{width:min(420px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:min(84dvh,620px);box-sizing:border-box;overflow:auto;margin:auto;padding:14px;border:1px solid var(--fc-border);border-radius:18px;background:var(--fc-surface);color:var(--fc-text)}
+#vehicle-refuel-dialog::backdrop{background:rgba(0,0,0,.56);backdrop-filter:blur(5px)}
+#vehicle-refuel-dialog .fc-dialog-head{position:sticky;top:-14px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-14px -14px 12px;padding:12px 14px;background:var(--fc-surface);border-bottom:1px solid var(--fc-border)}
+#vehicle-refuel-dialog .fc-dialog-head h2{margin:0;font-size:16px}
+#vehicle-refuel-form{display:grid;gap:10px;min-width:0}
+#vehicle-refuel-form label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--fc-muted)}
+#vehicle-refuel-form input,#vehicle-refuel-form select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:8px 10px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:15px}
+#vehicle-refuel-form button[type=submit]{width:100%;min-height:44px;margin-top:3px}
+@media(max-width:390px){
+ #vehicle-card .fc-vehicle-overview{padding:8px 8px 7px}
+ #vehicle-card .fc-vehicle-identity-line{gap:5px}
+ #vehicle-card .fc-vehicle-title,#vehicle-card .fc-vehicle-title-picker{font-size:14px}
+ #vehicle-card .fc-vehicle-osago{max-width:104px;padding:5px;font-size:9px}
+ #vehicle-card .fc-vehicle-overview-actions{gap:4px}
+ #vehicle-card .fc-vehicle-add-link{height:30px;min-height:30px;padding:0 5px;font-size:10px}
+ #vehicle-card .fc-vehicle-summary-settings{width:30px;height:30px;min-height:30px;flex-basis:30px}
+ #vehicle-card .fc-vehicle-fund-controls{gap:8px}
+ #vehicle-card .fc-vehicle-fund-controls button{font-size:10px;padding:0 5px}
+ #vehicle-card .fc-vehicle-fund{padding:9px 10px}
+ #vehicle-card .fc-vehicle-fund>strong{font-size:16px!important}
+}
+
+
+/* Vehicle hero polish: distinct financial tier and a fixed rollover control. */
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-funds{
+  margin-top:12px;
+  padding-top:12px;
+  border-top:1px solid var(--fc-border);
+}
+#vehicle-card .fc-vehicle-hero-card .fc-vehicle-fund-controls #vehicle-rollover-fuel{
+  box-sizing:border-box;
+  width:40px;
+  min-width:40px;
+  height:40px;
+  min-height:40px;
+  max-height:40px;
+  flex:0 0 40px;
+  padding:0;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+#vehicle-card .fc-vehicle-osago-action{
+  appearance:none;
+  -webkit-appearance:none;
+  border:1px solid var(--fc-border);
+  cursor:pointer;
+  font:inherit;
+}
+#vehicle-card .fc-vehicle-osago-action:focus-visible{
+  outline:2px solid var(--fc-accent,var(--fc-text));
+  outline-offset:2px;
+}
+
+
+/* Vehicle journal: aligned actions, compact modal forms and latest entries. */
+#vehicle-card .fc-vehicle-journal-actions{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  align-items:stretch;
+}
+#vehicle-card .fc-vehicle-journal-actions>button{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  height:40px;
+  min-height:40px;
+  margin:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  white-space:nowrap;
+}
+#vehicle-card #vehicle-log-dialog,
+#vehicle-card #vehicle-maintenance-dialog{
+  width:min(440px,calc(100vw - 28px));
+  max-width:calc(100vw - 28px);
+  max-height:min(82dvh,720px);
+  overflow:auto;
+}
+#vehicle-card #vehicle-log-dialog .fc-meal-form,
+#vehicle-card #vehicle-maintenance-dialog .fc-inline-form{
+  display:grid;
+  gap:10px;
+}
+#vehicle-card #vehicle-log-dialog .fc-meal-form>label,
+#vehicle-card #vehicle-maintenance-dialog .fc-inline-form>label{
+  display:grid;
+  gap:5px;
+  min-width:0;
+  color:var(--fc-muted);
+  font-size:12px;
+}
+#vehicle-card #vehicle-log-dialog input,
+#vehicle-card #vehicle-log-dialog select,
+#vehicle-card #vehicle-log-dialog textarea,
+#vehicle-card #vehicle-maintenance-dialog input,
+#vehicle-card #vehicle-maintenance-dialog textarea{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+}
+#vehicle-card .fc-vehicle-maintenance-presets{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  padding:6px 10px;
+  margin-bottom:10px;
+  border:1px solid var(--fc-border);
+  border-radius:999px;
+}
+#vehicle-card .fc-vehicle-maintenance-presets button{
+  min-height:30px;
+  padding:5px 9px;
+  border:1px solid var(--fc-border);
+  border-radius:999px;
+  white-space:nowrap;
+  font-size:11px;
+}
+#vehicle-card .fc-vehicle-recent-logs{
+  margin:12px 0;
+  padding:10px;
+  border:1px solid var(--fc-border);
+  border-radius:13px;
+  background:var(--fc-surface-soft);
+}
+#vehicle-card .fc-vehicle-recent-logs .fc-vehicle-section-head{margin-bottom:6px}
+#vehicle-card .fc-vehicle-recent-log{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto 28px;
+  gap:8px;
+  align-items:center;
+  padding:8px 0;
+  border-top:1px solid var(--fc-border);
+}
+#vehicle-card .fc-vehicle-recent-log-copy{display:grid;gap:3px;min-width:0}
+#vehicle-card .fc-vehicle-recent-log-copy strong{font-size:13px;overflow-wrap:anywhere}
+#vehicle-card .fc-vehicle-recent-log-copy small{font-size:10px;color:var(--fc-muted);line-height:1.35}
+#vehicle-card .fc-vehicle-recent-log-amount{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#vehicle-card .fc-vehicle-recent-log>button{width:28px;height:28px;min-height:28px;padding:0;font-size:18px}
+
+
+/* Vehicle card: two equal actions, tappable fund wallets and unclipped OSAGO. */
+#vehicle-card .fc-vehicle-fund-controls{
+  display:grid!important;
+  grid-template-columns:1fr 1fr!important;
+  gap:8px!important;
+  align-items:stretch;
+  width:100%;
+  min-width:0;
+  margin-top:8px;
+}
+#vehicle-card .fc-vehicle-fund-controls>button{
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  height:42px!important;
+  min-height:42px!important;
+  max-height:42px!important;
