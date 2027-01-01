@@ -107,10 +107,10 @@
   const dashboardControllerState = {
     get selectedWorkspaceOwnerId() { return selectedWorkspaceOwnerId; },
     set selectedWorkspaceOwnerId(value) { selectedWorkspaceOwnerId = value; },
-    get selectedCalendarDate() { return selectedCalendarDate; },
-    set selectedCalendarDate(value) { selectedCalendarDate = value; },
-    get calendarViewMode() { return calendarViewMode; },
-    set calendarViewMode(value) { calendarViewMode = value; },
+    get selectedCalendarDate() { return calendarState.selectedDate; },
+    set selectedCalendarDate(value) { calendarState.selectedDate = value; },
+    get calendarViewMode() { return calendarState.viewMode; },
+    set calendarViewMode(value) { calendarState.viewMode = value; },
     get settingsController() { return settingsController; },
     set settingsController(value) { settingsController = value; },
     get lastSuccessfulRefreshAt() { return lastSuccessfulRefreshAt; },
@@ -126,21 +126,8 @@
     state: dashboardState
   }) || (() => {});
 
-  let selectedCalendarDate = "";
-  let calendarViewMode = "day";
-  const localDateString = (value) => {
-    const pad = (part) => String(part).padStart(2, "0");
-    return value.getFullYear() + "-" + pad(value.getMonth() + 1) + "-" + pad(value.getDate());
-  };
-  const shiftCalendarDate = (days) => {
-    if (!selectedCalendarDate) selectedCalendarDate = localDateString(new Date());
-    const next = new Date(selectedCalendarDate + "T12:00:00");
-    next.setDate(next.getDate() + days * (calendarViewMode === "week" ? 7 : 1));
-    selectedCalendarDate = localDateString(next);
-    showDashboard().catch((error) => {
-      document.getElementById("dashboard-note").textContent = error.message;
-    });
-  };
+  const calendarState = window.FCV2TodayCalendar.createState();
+  const localDateString = calendarState.localDateString;
 
   let settingsController = null;
   const workspaceState = {
@@ -208,11 +195,7 @@
   });
 
   window.FCV2TodayCalendar.init({
-    getDate: () => selectedCalendarDate,
-    setDate: (value) => { selectedCalendarDate = value; },
-    getViewMode: () => calendarViewMode,
-    getTodayDate: () => localDateString(new Date()),
-    setViewMode: (value) => { calendarViewMode = value; },
+    state: calendarState,
     refresh: () => showDashboard().catch((error) => {
       document.getElementById("dashboard-note").textContent = error.message;
     })
