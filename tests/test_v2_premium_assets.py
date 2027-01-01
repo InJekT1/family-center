@@ -107,6 +107,8 @@ class PremiumDashboardAssetTests(unittest.TestCase):
     def test_today_compact_headers_and_mini_shopping_checkout(self):
         self.assertIn('id="today-summary-tasks"', self.template)
         self.assertIn('id="today-summary-shopping"', self.template)
+        self.assertIn('id="today-shopping-add"', self.template)
+        self.assertIn('#quick-shopping-form input[name=title]', self.script)
         self.assertNotIn('fc-today-summary-chips', self.template)
         self.assertIn('fc-priority-title-short', self.template)
         self.assertIn('grid-template-columns:repeat(3,minmax(0,1fr))', self.css)
