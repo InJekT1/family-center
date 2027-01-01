@@ -2,7 +2,6 @@
   window.FCV2Vehicle = {
     create({ getContext, getSnapshot, note, empty, dateLabel, loadAll }) {
       let vehicleLogs=[], activeVehicleId=null, vehiclePreviousId=null, vehicleCreating=false, vehicleActiveTab="journal", vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, vehicleCatalog=[], tripSelectedCar=null, tripCustomSelected=false;
-      let plannedVehicleTrips=[];
       const $ = (id) => document.getElementById(id);
       function bindTwoStepDelete(button, action) {
         const originalLabel=button.textContent;
@@ -23,9 +22,6 @@
         Object.entries(attrs).forEach(([key,val])=>input.setAttribute(key,String(val)));
         label.append(caption,input);return label;
       }
-      const plannedTripsRead=()=>{try{return JSON.parse(localStorage.getItem("fc-v2-planned-vehicle-trips")||"[]").filter(item=>item&&item.id);}catch(_){return [];}};
-      plannedVehicleTrips=plannedTripsRead();
-      const plannedTripsWrite=()=>{try{localStorage.setItem("fc-v2-planned-vehicle-trips",JSON.stringify(plannedVehicleTrips));}catch(_){note("Не удалось сохранить план поездок на этом устройстве.");}};
         function vehicleChoiceModal(message, acceptLabel, declineLabel) {
           return new Promise(resolve => {
             const overlay=document.createElement("div");overlay.className="fc-vehicle-choice-overlay";
