@@ -20,7 +20,7 @@
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
 
   window.FCV2?.initFamilyHubSummaries?.({ getSnapshot: getDashboardSnapshot });
-  window.FCV2?.initFamilyWorkspaces?.({ getSnapshot: () => latestDashboardSnapshot, updateSummaries: (snapshot) => window.FCV2.updateFamilyHubSummaries(snapshot) });
+  window.FCV2?.initFamilyWorkspaces?.({ getSnapshot: getDashboardSnapshot, updateSummaries: (snapshot) => window.FCV2.updateFamilyHubSummaries(snapshot) });
   window.FCV2?.initStatusUI?.({ getDashboard: () => dashboard, refresh: () => refresh() });
 
   let activeSection = "today";
@@ -33,7 +33,7 @@
 
   // Shopping stays a single section with three compact views. The existing
   // AJAX handlers and API endpoints remain the source of truth for all data.
-  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: () => latestDashboardSnapshot, renderDashboard: (snapshot) => renderDashboard(snapshot) });
+  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: getDashboardSnapshot, renderDashboard: (snapshot) => renderDashboard(snapshot) });
   const navigationState = {
     get activeSection() { return activeSection; },
     set activeSection(value) { activeSection = value; }
@@ -58,7 +58,7 @@
 
 
   const todayLocalDate = () => {
-    if (dashboardState.latestDashboardSnapshot?.date) return latestDashboardSnapshot.date;
+    if (dashboardState.latestDashboardSnapshot?.date) return dashboardState.latestDashboardSnapshot.date;
     const d = new Date();
     return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   };
@@ -128,13 +128,13 @@
 
   window.FCV2?.initTodayWalletActions?.({
     apiRequest,
-    getSnapshot: () => latestDashboardSnapshot,
+    getSnapshot: getDashboardSnapshot,
     getTodayDate: () => todayLocalDate(),
     refresh: () => showDashboard()
   });
   window.FCV2?.initQuickEntry?.({
     apiRequest,
-    getSnapshot: () => latestDashboardSnapshot,
+    getSnapshot: getDashboardSnapshot,
     getTodayDate: () => todayLocalDate(),
     refresh: () => showDashboard(),
     getWorkspaceOwnerId: () => selectedWorkspaceOwnerId
@@ -184,7 +184,7 @@
     showDashboard,
     setView,
     apiRequest,
-    getSnapshot: () => latestDashboardSnapshot,
+    getSnapshot: getDashboardSnapshot,
     renderDashboard,
     selectedShoppingIds,
     shoppingState: {
