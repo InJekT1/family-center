@@ -2,7 +2,7 @@
       <details class="fc-card fc-card-wide fc-today-priority-card" id="today-priority-details" data-section="today">
         <summary class="fc-today-priority-summary">
           <span class="fc-today-priority-title">✦ Важные дела</span>
-          <span class="fc-today-priority-tools">
+          <span class="fc-today-priority-tools"><span class="fc-card-collapse" aria-hidden="true">−</span>
             <span class="fc-priority-filter" role="group" aria-label="Период важных событий"><button type="button" data-priority-filter="today" aria-pressed="true">Сегодня</button><button type="button" data-priority-filter="week" aria-pressed="false">7 дней</button></span>
           </span>
         </summary>
@@ -13,31 +13,29 @@
         <div class="fc-priority-list" id="today-priority-list" aria-live="polite"><div class="fc-empty"><span class="fc-empty-symbol">✓</span><span>Здесь появятся дела, события и дни рождения.</span></div></div>
       </details>
 
-      <article class="fc-card fc-card-wide fc-today-fund-card" id="today-fund-balances" data-section="today" aria-label="Остатки по бюджету и фондам">
-        <div class="fc-card-head">
-          <div class="fc-card-title"><span class="fc-card-icon">₽</span> Бюджет и фонды</div>
-        </div>
-        <div class="fc-today-fund-grid">
+      <details class="fc-card fc-card-wide fc-today-fund-card" id="today-budget-details" data-section="today" aria-label="Остатки по бюджету и фондам" open>
+        <summary class="fc-today-disclosure-summary"><span class="fc-card-title"><span class="fc-card-icon">₽</span> Бюджет и фонды</span><span class="fc-card-collapse" aria-hidden="true">−</span></summary>
+        <div class="fc-today-fund-grid" id="today-fund-balances">
           <article class="fc-wallet-card fc-wallet-budget-row">
             <button type="button" class="fc-wallet-main fc-wallet-budget-main" data-wallet-open="finance"><span>Общий бюджет</span><strong id="today-fund-budget">—</strong></button>
             <button type="button" class="fc-wallet-action fc-wallet-budget-action" data-wallet-action="budget">⇄ Операция</button>
           </article>
-          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-open="finance">
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-action="products">
             <span class="fc-wallet-mini-title">🥬 Продукты</span><strong id="today-fund-products">—</strong>
           </button>
-          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-open="finance">
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-action="home">
             <span class="fc-wallet-mini-title">🏠 Дом</span><strong id="today-fund-home">—</strong>
           </button>
-          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-open="finance">
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-action="fuel">
             <span class="fc-wallet-mini-title">⛽ Бензин</span><strong id="today-fund-fuel">—</strong>
           </button>
         </div>
-      </article>
+      </details>
 
 
 
-<article class="fc-card fc-card-wide fc-today-todos-card" id="today-todos-card" data-section="today">
-  <div class="fc-card-head"><div class="fc-card-title"><span class="fc-card-icon">✓</span> Дела на сегодня <span class="fc-todos-active-count" id="today-todos-active-count" aria-live="polite">· 0</span></div></div>
+<details class="fc-card fc-card-wide fc-today-todos-card" id="today-todos-details" data-section="today" open>
+  <summary class="fc-today-disclosure-summary"><span class="fc-card-title"><span class="fc-card-icon">✓</span> Дела на сегодня <span class="fc-todos-active-count" id="today-todos-active-count" aria-live="polite">· 0</span></span><span class="fc-card-collapse" aria-hidden="true">−</span></summary>
 <section class="fc-today-quick-add" id="today-quick-add" data-section="today" aria-label="Быстрое добавление дел">
   <div class="fc-today-quick-input-row">
     <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Новое дело…" aria-label="Новое дело"></textarea>
@@ -55,9 +53,9 @@
 
   <div class="fc-today-todos-list" id="today-todos-list" aria-live="polite"><p class="fc-list-empty">Загрузка дел…</p></div>
   <details class="fc-todos-completed" id="today-todos-completed" hidden><summary>Выполнено (<span id="today-todos-completed-count">0</span>)</summary><div class="fc-today-todos-completed-list" id="today-todos-completed-list"></div></details>
-</article>
+</details>
 
-<details class="fc-card fc-card-wide fc-today-shopping-mini" id="today-shopping-mini" data-section="today" open>
-  <summary class="fc-today-shopping-mini-head"><span>🛒 Актуальные покупки <span class="fc-today-shopping-count" id="today-shopping-mini-count">0</span></span><button type="button" class="fc-today-shopping-open" id="today-shopping-open">Покупки ↗</button></summary>
+<details class="fc-card fc-card-wide fc-today-shopping-mini" id="today-shopping-details" data-section="today" open>
+  <summary class="fc-today-shopping-mini-head"><span>🛒 Актуальные покупки <span class="fc-today-shopping-count" id="today-shopping-mini-count">0</span></span><span class="fc-card-collapse" aria-hidden="true">−</span><button type="button" class="fc-today-shopping-open" id="today-shopping-open">Покупки ↗</button></summary>
   <div class="fc-today-shopping-mini-list" id="today-shopping-mini-list"><p class="fc-list-empty">Загрузка списка…</p></div>
 </details>
