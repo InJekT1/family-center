@@ -49,6 +49,7 @@ def _quantity(number: str, unit: str) -> str:
     elif raw_unit.startswith("миллилитр") or raw_unit == "мл": normalized = "мл"
     elif raw_unit.startswith("десят") or raw_unit == "дес": normalized = "дес"
     elif raw_unit.startswith("упаков") or raw_unit == "уп": normalized = "уп"
+    elif raw_unit.startswith("зубчик"): normalized = "зубч"
     else: normalized = "шт"
     if normalized == "кг" and value == 0.5: value = 0.5
     return f"{value:g} {normalized}"
