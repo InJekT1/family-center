@@ -10,6 +10,9 @@
   const logoutButton = document.getElementById("logout-button");
   const refreshButton = document.getElementById("refresh-button");
   let lastSuccessfulRefreshAt = 0;
+  let dashboardController = null;
+  const showDashboard = (...args) => dashboardController?.showDashboard(...args) || Promise.resolve();
+  const refresh = (...args) => dashboardController?.refresh(...args) || Promise.resolve();
 
 
   let csrfToken = "";
@@ -144,6 +147,18 @@
     get shoppingAccordionInitialized() { return shoppingAccordionInitialized; },
     set shoppingAccordionInitialized(value) { shoppingAccordionInitialized = value; }
   };
+  const dashboardControllerState = {
+    get selectedWorkspaceOwnerId() { return selectedWorkspaceOwnerId; },
+    set selectedWorkspaceOwnerId(value) { selectedWorkspaceOwnerId = value; },
+    get selectedCalendarDate() { return selectedCalendarDate; },
+    set selectedCalendarDate(value) { selectedCalendarDate = value; },
+    get calendarViewMode() { return calendarViewMode; },
+    set calendarViewMode(value) { calendarViewMode = value; },
+    get settingsController() { return settingsController; },
+    set settingsController(value) { settingsController = value; },
+    get lastSuccessfulRefreshAt() { return lastSuccessfulRefreshAt; },
+    set lastSuccessfulRefreshAt(value) { lastSuccessfulRefreshAt = value; }
+  };
   const renderDashboard = window.FCV2?.initDashboardRenderer?.({
     apiRequest,
     showDashboard: (...args) => showDashboard(...args),
@@ -188,64 +203,21 @@
 
   const updateTodayGreetingAndWeather = (snapshot) => window.FCV2UpdateTodayGreetingAndWeather?.(snapshot);
 
-  const showDashboard = async (preloadedSnapshot = null) => {
-    await loadWorkspaceOptions(true);
-    applyWorkspacePermissions();
-    const workspaceHeader = selectedWorkspaceOwnerId
-      ? { "X-Workspace-Owner-ID": String(selectedWorkspaceOwnerId) } : {};
-    let snapshot;
-    if (preloadedSnapshot && preloadedSnapshot.workspaceOwnerId === selectedWorkspaceOwnerId) {
-      snapshot = preloadedSnapshot.data;
-    } else {
-      const response = await fetch("/api/v2/dashboard/snapshot", { credentials: "same-origin", headers: workspaceHeader });
-      if (!response.ok) throw new Error("Сессия завершена. Войдите снова.");
-      snapshot = await response.json();
-    }
-    const currentDate = snapshot.date || localDateString(new Date());
-    updateTodayGreetingAndWeather(snapshot).catch(() => {});
-    if (!selectedCalendarDate) selectedCalendarDate = currentDate;
-    const calendarRange = window.FCV2TodayCalendar.buildAgendaQuery(selectedCalendarDate, calendarViewMode);
-    const calendarDateInput = document.getElementById("calendar-date");
-    const calendarView = document.getElementById("calendar-view-mode");
-    if (calendarView) calendarView.value = calendarViewMode;
-    if (calendarDateInput && calendarDateInput.value !== selectedCalendarDate) {
-      calendarDateInput.value = selectedCalendarDate;
-    }
-    const agendaQuery = calendarRange.query;
-    const priorityStart = new Date(currentDate + "T00:00:00");
-    const priorityEnd = new Date(priorityStart); priorityEnd.setDate(priorityEnd.getDate() + 6); priorityEnd.setHours(23,59,59,999);
-    const priorityAgendaQuery = "?from_at=" + encodeURIComponent(formatLocalDateTime(priorityStart)) + "&to_at=" + encodeURIComponent(formatLocalDateTime(priorityEnd)) + "&include_completed=true";
-    snapshot = await window.FCV2TodayDataLoader.load({ apiRequest, snapshot, agendaQuery, priorityAgendaQuery });
-    const title = document.getElementById("today-title");
-    if (snapshot.family?.name) title.textContent = "Сегодня · " + snapshot.family.name;
-    renderDashboard(snapshot);
-    // Reassert section isolation after the complete data refresh.
-    setSection(activeSection);
-    if (settingsController) {
-      await settingsController.load().catch(() => {
-        // Settings are loaded in the background; unavailable legacy family endpoints
-        // must not surface a false save-error message on the dashboard.
-      });
-    }
-    if (dashboard.hidden) setView(true);
-    lastSuccessfulRefreshAt = Date.now();
-  };
+  dashboardController = window.FCV2?.initDashboardController?.({
+    apiRequest,
+    loadWorkspaceOptions,
+    applyWorkspacePermissions,
+    updateTodayGreetingAndWeather,
+    localDateString,
+    formatLocalDateTime,
+    renderDashboard,
+    setSection,
+    setView,
+    dashboard,
+    refreshButton,
+    state: dashboardControllerState
+  }) || { showDashboard: async () => {}, refresh: async () => {} };
 
-  const refresh = async ({ quiet = false } = {}) => {
-    if (refreshButton && !quiet) {
-      refreshButton.disabled = true;
-      refreshButton.classList.add("is-spinning");
-    }
-    try {
-      await showDashboard();
-      if (!quiet && window.FCV2.dashboardNote) window.FCV2.dashboardNote.textContent = "Данные обновлены.";
-    } finally {
-      if (refreshButton && !quiet) {
-        refreshButton.disabled = false;
-        refreshButton.classList.remove("is-spinning");
-      }
-    }
-  };
   window.FCV2?.initTodayWalletActions?.({
     apiRequest,
     getSnapshot: () => latestDashboardSnapshot,
