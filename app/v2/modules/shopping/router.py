@@ -1,5 +1,6 @@
 from ...core.workspaces import has_workspace_permission, require_workspace_user
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..identity.auth import require_csrf
