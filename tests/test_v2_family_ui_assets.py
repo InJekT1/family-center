@@ -1,6 +1,13 @@
 import unittest
 from pathlib import Path
 
+def _read_v2_styles(root):
+    css_dir = root / "static/v2/css"
+    return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
+        "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
+    ))
+
+
 
 class V2FamilyUiAssetTests(unittest.TestCase):
     def test_workspace_permission_controls_are_available(self):
@@ -50,7 +57,7 @@ class V2FamilyUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
         self.assertIn('id="workspace-switch"', template)
         self.assertIn('X-Workspace-Owner-ID', script)
         self.assertIn('fc-v2-workspace-owner', script)
