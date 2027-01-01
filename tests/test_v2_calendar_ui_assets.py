@@ -20,6 +20,22 @@ class V2CalendarUiAssetTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
 
+    def test_extracted_today_calendar_controller_is_loaded_before_orchestrator(self):
+        template = read_dashboard_template(self.root)
+        controller = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
+        self.assertIn("today_calendar_controller.js", template)
+        self.assertLess(template.index("today_calendar_controller.js"), template.index("today.js"))
+        self.assertIn("window.FCV2TodayCalendar = { buildAgendaQuery, init }", controller)
+        self.assertIn("getTodayDate()", controller)
+        self.assertIn('getViewMode() === "week" ? 7 : 1', controller)
+
+    def test_calendar_query_includes_undated_backlog_only_for_week_view(self):
+        controller = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
+        self.assertIn('const buildAgendaQuery = (selectedDate, viewMode)', controller)
+        self.assertIn('"&include_undated=" + (viewMode === "week" ? "true" : "false")', controller)
+        self.assertIn('start.setDate(start.getDate() - mondayOffset)', controller)
+        self.assertIn('end.setHours(23, 59, 59, 999)', controller)
+
     def test_calendar_events_can_be_duplicated_from_the_agenda(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
         self.assertIn("/api/v2/calendar/events/", script)
