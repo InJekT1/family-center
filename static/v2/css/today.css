@@ -907,20 +907,6 @@
   min-height: 26px !important;
   padding: 0 !important;
 }
-.fc-todo-row > .fc-todo-inline-editor { display: none; }
-.fc-todo-row > .fc-todo-inline-editor:not([hidden]) {
-  position: absolute;
-  z-index: 4;
-  left: 0;
-  right: 0;
-  top: 100%;
-  display: block;
-  width: 100%;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--fc-surface);
-}
-
 /* Keep the complete "🥬 Продукты" label visible in the four fund tiles. */
 #today-budget-details .fc-wallet-mini { padding: 7px 3px !important; }
 #today-budget-details .fc-wallet-mini-title {
