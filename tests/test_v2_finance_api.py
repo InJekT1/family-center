@@ -141,6 +141,10 @@ class V2FinanceApiTests(unittest.TestCase):
 
 
     def test_vehicle_funds_can_be_topped_up_and_fuel_balance_rolled_over(self):
+        # Exercise vehicle-fund operations independently of salary-overlap income windows.
+        with Session(self.engine) as db:
+            db.add(FinanceCycleSettings(family_id=self.family_id, close_day=10, cycle_mode="calendar_shift"))
+            db.commit()
         income = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "income", "category": "Доход", "amount": 1000,
             "comment": "Для автомобильных фондов", "is_shared": True,
