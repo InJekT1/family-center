@@ -81,7 +81,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
 
     def test_calendar_supports_day_and_monday_to_sunday_week_views(self):
         template = read_dashboard_template(self.root)
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = read_dashboard_scripts(self.root)
         self.assertIn('id="calendar-view-mode"', template)
         self.assertIn('value="day">День', template)
         self.assertIn('value="week">Неделя', template)
@@ -110,7 +110,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
 
     def test_dated_menu_shopping_form_calls_bulk_add_api(self):
         template = read_dashboard_template(self.root)
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = read_dashboard_scripts(self.root)
         self.assertIn('id="dated-menu-shopping-form"', template)
         self.assertIn('type="date" name="from_date"', template)
         self.assertIn('type="date" name="to_date"', template)
@@ -121,7 +121,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
 
     def test_weekly_menu_slots_are_directly_editable_from_the_day_view(self):
         template = read_dashboard_template(self.root)
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = read_dashboard_scripts(self.root)
         self.assertIn('id="quick-meal-form"', template)
         self.assertIn('item = document.createElement("button")', script)
         self.assertIn('hiddenForm.elements.day_index.value = String(window.FCV2.selectedWeekDay)', script)
@@ -141,7 +141,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
 
     def test_quick_shopping_item_accepts_quantity_and_store(self):
         template = read_dashboard_template(self.root)
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = read_dashboard_scripts(self.root)
         self.assertIn('name="quantity" maxlength="60"', template)
         self.assertIn('quantity: values.get("quantity") || ""', script)
         self.assertIn('store_name: values.get("store_name") || ""', script)
