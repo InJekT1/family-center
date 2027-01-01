@@ -1,7 +1,7 @@
 (() => {
   window.FCV2 = window.FCV2 || {};
   window.FCV2.initAuthForms = function ({
-    loginForm, loginMessage, loginButton, loginPassword, getCsrf,
+    loginForm, loginMessage, loginButton, loginPassword, getCsrf, getCsrfToken,
     showDashboard, clearDashboardNote
   }) {
   const registrationForm = document.getElementById("registration-form");
@@ -26,12 +26,12 @@
     button.disabled = true;
     registrationMessage.textContent = "";
     try {
-      if (!csrfToken) await getCsrf();
+      if (!getCsrfToken()) await getCsrf();
       const values = new FormData(registrationForm);
       const response = await fetch("/api/v2/auth/register", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
         body: JSON.stringify({
           display_name: values.get("display_name"),
           username: values.get("username"),
@@ -54,12 +54,12 @@
     loginButton.disabled = true;
     loginMessage.textContent = "";
     try {
-      if (!csrfToken) await getCsrf();
+      if (!getCsrfToken()) await getCsrf();
       const form = new FormData(loginForm);
       const response = await fetch("/api/v2/auth/login", {
         method: "POST",
         credentials: "same-origin",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
         body: JSON.stringify({ username: form.get("username"), password: form.get("password") })
       });
       if (!response.ok) {
