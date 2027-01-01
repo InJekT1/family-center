@@ -877,79 +877,94 @@
       const completedList=document.getElementById("today-todos-completed-list");
       const completedWrap=document.getElementById("today-todos-completed");
       if(!list||!completedList||!completedWrap)return;
-      if(list.querySelector(".fc-todo-time-input:focus"))return;
       const todayKey=snapshot.date||todayLocalDate();
       let all=snapshot.tasks?.items||[];
       try{const fullTaskList=await apiRequest("/api/v2/tasks?include_completed=true");if(Array.isArray(fullTaskList.items))all=fullTaskList.items;}catch(_){}
-      const relevant=all.filter(task=>{
-        if(!task.due_at)return true;
-        const due=new Date(task.due_at);if(!Number.isFinite(due.getTime()))return false;
-        const key=due.getFullYear()+"-"+String(due.getMonth()+1).padStart(2,"0")+"-"+String(due.getDate()).padStart(2,"0");
-        return key<=todayKey;
-      });
-      const active=relevant.filter(task=>!task.is_completed).sort((a,b)=>{
-        const da=a.due_at?new Date(a.due_at):null,db=b.due_at?new Date(b.due_at):null;
-        const ta=da&&Number.isFinite(da.getTime())?da.getHours()*60+da.getMinutes():Infinity;
-        const tb=db&&Number.isFinite(db.getTime())?db.getHours()*60+db.getMinutes():Infinity;
-        return ta-tb||String(a.title||"").localeCompare(String(b.title||""),"ru");
-      });
-      const done=relevant.filter(task=>task.is_completed).sort((a,b)=>Number(b.id||0)-Number(a.id||0));
-      const overdueTasks=active.filter(task=>{if(!task.due_at)return false;const due=new Date(task.due_at);return Number.isFinite(due.getTime())&&due.getTime()<Date.now();});
+      const dayKey=value=>{
+        if(!value)return "";
+        const raw=String(value);
+        if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);
+        const d=new Date(value);return Number.isFinite(d.getTime())?[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"):"";
+      };
+      const active=all.filter(task=>!task.is_completed&&!task.is_archived);
+      const done=all.filter(task=>task.is_completed&&!task.is_archived).sort((a,b)=>Number(b.id||0)-Number(a.id||0));
+      const todayDate=new Date(todayKey+"T00:00:00");
+      const horizon=new Date(todayDate);horizon.setDate(horizon.getDate()+30);
+      const horizonKey=dayKey(horizon);
+      const overdueTasks=active.filter(task=>task.due_at&&dayKey(task.due_at)<todayKey);
+      const todayTasks=active.filter(task=>task.due_at&&dayKey(task.due_at)===todayKey);
+      const futureTasks=active.filter(task=>task.due_at&&dayKey(task.due_at)>todayKey&&dayKey(task.due_at)<=horizonKey);
+      const noDateTasks=active.filter(task=>!task.due_at);
+      const parseStamp=task=>{const d=task.due_at?new Date(task.due_at):null;return d&&Number.isFinite(d.getTime())?d.getTime():Number.MAX_SAFE_INTEGER;};
+      const sortTasks=(a,b)=>parseStamp(a)-parseStamp(b)||String(a.title||"").localeCompare(String(b.title||""),"ru");
+      [overdueTasks,todayTasks,futureTasks,noDateTasks].forEach(items=>items.sort(sortTasks));
       const makeRow=(task,isDone)=>{
         const row=document.createElement("div");row.className="fc-todo-row"+(isDone?" is-completed":"");
         const check=document.createElement("input");check.type="checkbox";check.checked=Boolean(task.is_completed);check.setAttribute("aria-label",isDone?"Вернуть дело в активные":"Отметить дело выполненным");
         check.addEventListener("change",async()=>{
-          const next=check.checked,oldParent=row.parentElement,oldNext=row.nextSibling;
+          const next=check.checked,parent=row.parentElement,nextSibling=row.nextSibling;
           check.disabled=true;row.classList.toggle("is-completed",next);
           if(next){row.remove();completedList.append(row);completedWrap.hidden=false;}else{row.remove();list.append(row);}
-          const activeCount=document.getElementById("today-todos-active-count");if(activeCount){const n=Math.max(0,Number((activeCount.textContent.match(/\d+/)||["0"])[0])+(next?-1:1));activeCount.textContent="· "+n;}
+          updateCounts();
           try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_completed:next})});await renderTodayTodos();}
-          catch(error){check.checked=!next;check.disabled=false;row.classList.toggle("is-completed",!next);if(oldParent)oldParent.insertBefore(row,oldNext);const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}
+          catch(error){check.checked=!next;check.disabled=false;row.classList.toggle("is-completed",!next);if(parent)parent.insertBefore(row,nextSibling);updateCounts();showTodoError(error);}
         });
-        const title=document.createElement("button");title.type="button";title.className="fc-todo-title fc-todo-title-button";title.textContent=task.title||"Без названия";title.setAttribute("aria-label","Изменить дело: "+title.textContent);
-        row.append(check,title);
-        if(task.due_at){const due=new Date(task.due_at),overdue=!isDone&&due<new Date(todayKey+"T00:00:00");if(Number.isFinite(due.getTime())){const badge=document.createElement("button");badge.type="button";badge.className="fc-todo-time-badge"+(overdue?" is-overdue":"");badge.textContent=overdue?due.toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):due.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});badge.setAttribute("aria-label","Изменить срок дела");row.append(badge);}}
+        const title=document.createElement("button");title.type="button";title.className="fc-todo-title fc-todo-title-button";title.textContent=task.title||"Без названия";title.setAttribute("aria-label","Изменить дело: "+title.textContent);row.append(check,title);
+        const dueDate=task.due_at?new Date(task.due_at):null;
+        const validDue=dueDate&&Number.isFinite(dueDate.getTime());
+        if(validDue){
+          const badge=document.createElement("button");badge.type="button";badge.className="fc-todo-time-badge"+(dayKey(task.due_at)<todayKey||dueDate.getTime()<Date.now()?" is-overdue":"");
+          badge.textContent=dayKey(task.due_at)===todayKey?dueDate.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):dueDate.toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+          badge.setAttribute("aria-label","Изменить дату и время дела");row.append(badge);
+        }
         if(!isDone){
           const editor=document.createElement("div");editor.className="fc-todo-inline-editor";editor.hidden=true;
           const nameInput=document.createElement("input");nameInput.type="text";nameInput.maxLength=500;nameInput.value=task.title||"";nameInput.className="fc-todo-edit-title";nameInput.setAttribute("aria-label","Текст дела");
           const saveTitle=document.createElement("button");saveTitle.type="button";saveTitle.textContent="✓";saveTitle.setAttribute("aria-label","Сохранить текст дела");
           const controls=document.createElement("div");controls.className="fc-todo-edit-actions";
+          const dateInput=document.createElement("input");dateInput.type="date";dateInput.className="fc-todo-edit-date";dateInput.setAttribute("aria-label","Новая дата дела");dateInput.value=validDue?dayKey(task.due_at):todayKey;
+          const time=document.createElement("input");time.type="time";time.className="fc-todo-time-input";time.setAttribute("aria-label","Время дела");if(validDue)time.value=String(dueDate.getHours()).padStart(2,"0")+":"+String(dueDate.getMinutes()).padStart(2,"0");
           const today=document.createElement("button");today.type="button";today.textContent="Сегодня";
           const tomorrow=document.createElement("button");tomorrow.type="button";tomorrow.textContent="Завтра";
-          const clearDue=document.createElement("button");clearDue.type="button";clearDue.textContent="Убрать время";
-          const time=document.createElement("input");time.type="time";time.className="fc-todo-time-input";time.setAttribute("aria-label","Время дела");
-          if(task.due_at){const due=new Date(task.due_at);time.value=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");}
-          const dateKey=(offset)=>{const d=new Date(todayKey+"T12:00:00");d.setDate(d.getDate()+offset);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
-          const patch=async(payload)=>{editor.querySelectorAll("button,input").forEach(node=>node.disabled=true);try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});await renderTodayTodos();}catch(error){editor.querySelectorAll("button,input").forEach(node=>node.disabled=false);const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}};
+          const clearDue=document.createElement("button");clearDue.type="button";clearDue.textContent="Без даты";
+          const patch=async(payload)=>{editor.querySelectorAll("button,input").forEach(node=>node.disabled=true);try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});await renderTodayTodos();}catch(error){editor.querySelectorAll("button,input").forEach(node=>node.disabled=false);showTodoError(error);}};
           const saveName=()=>{const value=nameInput.value.trim();if(!value){nameInput.focus();return;}patch({title:value});};
+          const saveDate=()=>{if(!dateInput.value){dateInput.focus();return;}patch({due_at:dateInput.value+"T"+(time.value||"23:59")+":00"});};
           saveTitle.addEventListener("click",saveName);nameInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();saveName();}if(event.key==="Escape"){editor.hidden=true;nameInput.value=task.title||"";}});
-          today.addEventListener("click",()=>patch({due_at:dateKey(0)+(time.value?"T"+time.value+":00":"T23:59:00")}));
-          tomorrow.addEventListener("click",()=>patch({due_at:dateKey(1)+(time.value?"T"+time.value+":00":"T23:59:00")}));
+          today.addEventListener("click",()=>{dateInput.value=todayKey;saveDate();});
+          tomorrow.addEventListener("click",()=>{const d=new Date(todayKey+"T12:00:00");d.setDate(d.getDate()+1);dateInput.value=dayKey(d);saveDate();});
+          dateInput.addEventListener("change",saveDate);time.addEventListener("change",saveDate);
           clearDue.addEventListener("click",()=>patch({due_at:null}));
-          time.addEventListener("change",()=>{if(time.value)patch({due_at:dateKey(0)+"T"+time.value+":00"});});
-          controls.append(today,tomorrow,clearDue,time);editor.append(nameInput,saveTitle,controls);row.append(editor);
+          controls.append(dateInput,time,today,tomorrow,clearDue);editor.append(nameInput,saveTitle,controls);row.append(editor);
           const openTitleEditor=()=>{editor.hidden=false;controls.hidden=true;nameInput.hidden=false;saveTitle.hidden=false;nameInput.focus();nameInput.select();};
-          const openTimeEditor=()=>{editor.hidden=false;controls.hidden=false;nameInput.hidden=true;saveTitle.hidden=true;time.focus();};
-          title.addEventListener("click",openTitleEditor);
-          row.querySelector(".fc-todo-time-badge")?.addEventListener("click",openTimeEditor);
+          const openDateEditor=()=>{editor.hidden=false;controls.hidden=false;nameInput.hidden=true;saveTitle.hidden=true;dateInput.focus();};
+          title.addEventListener("click",openTitleEditor);row.querySelector(".fc-todo-time-badge")?.addEventListener("click",openDateEditor);
+          if(overdueTasks.includes(task)){const reschedule=document.createElement("button");reschedule.type="button";reschedule.className="fc-todo-reschedule";reschedule.textContent="Перенести";reschedule.addEventListener("click",openDateEditor);row.append(reschedule);}
         }
-        if(!isDone){const remove=document.createElement("button");remove.type="button";remove.className="fc-todo-delete";remove.textContent="×";remove.setAttribute("aria-label","Удалить дело: "+(task.title||"Без названия"));remove.title="Удалить дело";remove.addEventListener("click",async()=>{const parent=row.parentElement,next=row.nextSibling;row.remove();remove.disabled=true;const activeCount=document.getElementById("today-todos-active-count");if(activeCount){const n=Math.max(0,Number((activeCount.textContent.match(/\d+/)||["0"])[0])-1);activeCount.textContent="· "+n;}try{await apiRequest("/api/v2/tasks/"+task.id,{method:"DELETE"});await renderTodayTodos();}catch(error){if(parent)parent.insertBefore(row,next);remove.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});row.append(remove);}
+        if(!isDone){const remove=document.createElement("button");remove.type="button";remove.className="fc-todo-delete";remove.textContent="×";remove.setAttribute("aria-label","Удалить дело: "+(task.title||"Без названия"));remove.title="Удалить дело";remove.addEventListener("click",async()=>{const parent=row.parentElement,next=row.nextSibling;row.remove();remove.disabled=true;updateCounts();try{await apiRequest("/api/v2/tasks/"+task.id,{method:"DELETE"});await renderTodayTodos();}catch(error){if(parent)parent.insertBefore(row,next);remove.disabled=false;updateCounts();showTodoError(error);}});row.append(remove);}
         return row;
       };
+      const showTodoError=error=>{const note=document.getElementById("dashboard-note");if(note)note.textContent=error?.message||"Не удалось сохранить задачу.";};
+      const updateCounts=()=>{const activeCount=document.getElementById("today-todos-active-count");if(activeCount)activeCount.textContent="· "+Math.max(0,active.length);const count=document.getElementById("today-todos-completed-count");if(count)count.textContent=String(done.length);};
+      const renderGroup=(label,items,key,open=false)=>{
+        if(!items.length)return;
+        const section=document.createElement("details");section.className="fc-todo-group fc-todo-group-"+key;section.open=open;
+        const summary=document.createElement("summary");summary.className="fc-todo-group-summary";
+        const name=document.createElement("span");name.textContent=label;
+        const count=document.createElement("span");count.className="fc-todo-group-count";count.textContent=String(items.length);
+        const arrow=document.createElement("span");arrow.className="fc-todo-group-arrow";arrow.textContent="⌄";
+        summary.append(name,count,arrow);section.append(summary);
+        const body=document.createElement("div");body.className="fc-todo-group-items";items.forEach(task=>body.append(makeRow(task,false)));section.append(body);list.append(section);
+      };
       list.replaceChildren();
-      if(overdueTasks.length){
-        const overdueBar=document.createElement("div");overdueBar.className="fc-todos-overdue-bar";
-        const label=document.createElement("strong");label.textContent="Просрочено: "+overdueTasks.length;
-        const move=document.createElement("button");move.type="button";move.textContent="На сегодня";
-        move.addEventListener("click",async()=>{move.disabled=true;move.textContent="Переносим…";const updates=overdueTasks.map(task=>{const due=new Date(task.due_at);const time=String(due.getHours()).padStart(2,"0")+":"+String(due.getMinutes()).padStart(2,"0");return apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:todayKey+"T"+time+":00"})});});try{await Promise.all(updates);await renderTodayTodos();}catch(error){move.disabled=false;move.textContent="На сегодня";const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message;}});
-        overdueBar.append(label,move);list.append(overdueBar);
-      }
+      renderGroup("Просрочено",overdueTasks,"overdue",true);
+      renderGroup("Сегодня",todayTasks,"today",true);
+      renderGroup("Ближайшие 30 дней",futureTasks,"future",false);
+      renderGroup("Без даты",noDateTasks,"no-date",false);
       if(!active.length){const empty=document.createElement("p");empty.className="fc-list-empty";empty.textContent="На сегодня пока нет активных дел.";list.append(empty);}
-      active.forEach(task=>list.append(makeRow(task,false)));
       completedList.replaceChildren();done.forEach(task=>completedList.append(makeRow(task,true)));
       completedWrap.hidden=!done.length;
-      const count=document.getElementById("today-todos-completed-count");if(count)count.textContent=String(done.length);
-      const activeCount=document.getElementById("today-todos-active-count");if(activeCount)activeCount.textContent="· "+active.length;
+      updateCounts();
     };
     renderTodayTodos();
 
