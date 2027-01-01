@@ -1,13 +1,20 @@
 from pathlib import Path
 import unittest
 
+def _read_v2_styles(root):
+    css_dir = root / "static/v2/css"
+    return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
+        "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
+    ))
+
+
 
 class V2ExtendedUiAssetTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
         self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
-        self.styles = (self.root / "static/v2/premium.css").read_text(encoding="utf-8")
+        self.styles = _read_v2_styles(self.root)
 
     def test_medication_courses_can_be_edited_and_dose_marks_undone(self):
         medication_router = (self.root / "app/v2/modules/extended/medication_router.py").read_text(encoding="utf-8")
