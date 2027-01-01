@@ -2561,3 +2561,36 @@ body:has(dialog[open]){overflow:hidden}
   .fc-today-priority-tools .fc-priority-filter button{padding:4px 6px;font-size:11px}
   #today-todos-list .fc-todo-row{gap:5px!important}
 }
+
+
+/* Today final layout pass: full-width priority card, clear summary chips and compact shopping. */
+.fc-grid>.fc-today-priority-card{grid-column:1/-1!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important}
+#today-priority-details>.fc-today-priority-summary{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:nowrap!important;min-width:0!important}
+#today-priority-details>.fc-today-priority-summary:after{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;box-sizing:border-box;border:1px solid var(--fc-border);border-radius:8px;font-size:15px}
+.fc-today-priority-title{flex:0 1 auto;min-width:0;white-space:nowrap!important}
+.fc-today-priority-tools{flex:0 0 auto;min-width:0}
+.fc-today-priority-tools .fc-priority-filter{padding:0!important}
+.fc-today-summary-chips{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:0 13px 10px}
+.fc-summary-chip{display:inline-flex;align-items:center;gap:5px;min-height:31px;padding:5px 11px;border:1px solid var(--fc-border);border-radius:999px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:12px;font-weight:650;text-decoration:none!important;cursor:pointer}
+.fc-summary-chip strong{font-variant-numeric:tabular-nums}
+.fc-summary-chip:active{transform:scale(.98)}
+.fc-priority-empty{padding:6px 8px!important;margin:0!important;min-height:0!important}
+#today-todos-card .fc-today-quick-input-row{display:flex!important;align-items:center!important;gap:8px!important;width:100%!important;box-sizing:border-box!important}
+#today-todos-card .fc-today-quick-input-row #today-quick-text{flex:1 1 0!important;width:0!important;min-width:0!important;height:42px!important;min-height:42px!important;max-height:42px!important;line-height:42px!important;padding:0 12px!important;font-size:16px!important;overflow:hidden!important;box-sizing:border-box!important}
+#today-todos-card .fc-today-quick-input-row button{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 42px!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;box-sizing:border-box!important}
+#today-todos-list .fc-todo-row{padding:3px 1px!important}
+#today-todos-list .fc-todo-group-summary{min-height:32px!important;padding:4px 9px!important}
+.fc-today-shopping-mini{grid-column:1/-1!important;width:100%!important;min-width:0!important;padding:0!important;overflow:hidden}
+.fc-today-shopping-mini>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:43px;padding:8px 13px;list-style:none;cursor:pointer;font-size:14px;font-weight:700}
+.fc-today-shopping-mini>summary::-webkit-details-marker{display:none}
+.fc-today-shopping-count{display:inline-grid;place-items:center;min-width:22px;height:21px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--fc-surface-soft);font-size:11px;font-variant-numeric:tabular-nums}
+.fc-today-shopping-open{flex:0 0 auto;min-height:29px;padding:4px 10px;border:1px solid var(--fc-border);border-radius:999px;background:var(--fc-surface-soft);color:var(--fc-text);font-size:11px;font-weight:650}
+.fc-today-shopping-mini-list{display:grid;gap:0;padding:0 12px 8px}
+.fc-today-shopping-row{display:flex;align-items:center;gap:9px;min-height:34px;padding:4px 1px;border-bottom:1px solid var(--fc-border);font-size:13px}
+.fc-today-shopping-row:last-child{border-bottom:0}
+.fc-today-shopping-row input{width:18px;height:18px;flex:0 0 18px;margin:0}
+.fc-today-shopping-title{flex:1;min-width:0;overflow-wrap:anywhere}
+.fc-today-shopping-row small{color:var(--fc-muted);font-size:11px;white-space:nowrap}
+.fc-today-shopping-empty{padding:7px 2px;color:var(--fc-muted);font-size:12px}
+.fc-app{padding-bottom:max(105px,calc(95px + env(safe-area-inset-bottom)))!important}
+@media(max-width:430px){.fc-today-priority-title{font-size:12px!important}.fc-today-priority-tools .fc-priority-filter button{min-height:28px;padding:3px 6px;font-size:10px}.fc-summary-chip{min-height:29px;padding:4px 9px;font-size:11px}}
