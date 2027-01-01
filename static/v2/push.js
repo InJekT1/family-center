@@ -5,6 +5,14 @@
   if (!subscribeButton || !testButton || !note) return;
 
   const say = (message) => { note.textContent = message; };
+  (async () => {
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+      const registration = await navigator.serviceWorker.getRegistration("/");
+      const subscription = await registration?.pushManager?.getSubscription();
+      testButton.hidden = !subscription;
+    } catch (_) { testButton.hidden = true; }
+  })();
   const decodeKey = (encoded) => {
     const padding = "=".repeat((4 - encoded.length % 4) % 4);
     const raw = atob((encoded + padding).replace(/-/g, "+").replace(/_/g, "/"));
