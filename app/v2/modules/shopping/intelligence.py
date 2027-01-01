@@ -23,7 +23,7 @@ QTY_RE = re.compile(rf"(?<!\\w)({NUMBER})\\s*({UNIT})(?!\\w)", re.IGNORECASE)
 TRAILING_QTY_RE = re.compile(rf"(.+?)\\s+({NUMBER})\\s*({UNIT})$", re.IGNORECASE)
 LEADING_QTY_RE = re.compile(rf"^({NUMBER})\\s*({UNIT})\\s+(.+)$", re.IGNORECASE)
 NOUNS = {
-    "картошки": "Картошка", "картофель": "Картофель", "моркови": "Морковь",
+    "картошка": "Картошка", "картошку": "Картошка", "картошки": "Картошка", "картофель": "Картофель", "моркови": "Морковь",
     "морковку": "Морковь", "лука": "Лук", "яиц": "Яйца", "яйца": "Яйца",
     "молока": "Молоко", "кефира": "Кефир", "сока": "Сок", "воды": "Вода",
     "хлеба": "Хлеб", "творога": "Творог", "сметаны": "Сметана",
@@ -77,6 +77,21 @@ def _parse_product(raw: str, store: str) -> dict | None:
     return {"title": title, "quantity": quantity, "store_name": store}
 
 
+def _split_product_segment(segment: str) -> list[str]:
+    """Split unpunctuated STT lists at known Russian product nouns."""
+    aliases = sorted(NOUNS, key=len, reverse=True)
+    pattern = re.compile(r"(?<![а-яё])(" + "|".join(re.escape(x) for x in aliases) + r")(?![а-яё])", re.I)
+    starts = [match.start() for match in pattern.finditer(segment)]
+    if len(starts) < 2:
+        return [segment]
+    chunks = []
+    for index, start in enumerate(starts):
+        end = starts[index + 1] if index + 1 < len(starts) else len(segment)
+        prefix = segment[:start].strip() if index == 0 else ""
+        chunks.append((prefix + " " + segment[start:end]).strip())
+    return chunks
+
+
 def parse_voice_shopping(phrase: str) -> list[dict]:
     """Split one utterance into store-scoped product records."""
     text = re.sub(r"\\s+", " ", (phrase or "").strip().lower())
@@ -98,6 +113,7 @@ def parse_voice_shopping(phrase: str) -> list[dict]:
         segment = re.sub(r"\\b(?:а\\s+)?(?:потом|затем)\\b", ",", segment)
         # Commas/and delimit products; quantities remain attached to their noun.
         parts = re.split(r"\\s*,\\s*|\\s+и\\s+", segment)
+        parts = [piece for part in parts for piece in _split_product_segment(part)]
         for part in parts:
             item = _parse_product(part, store)
             if item: results.append(item)
