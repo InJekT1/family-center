@@ -74,6 +74,7 @@
         dashboardNote.classList.remove("is-error");
       }
     };
+    window.FCV2.clearDashboardNote = clearDashboardNote;
     const displayDashboardNote = () => {
       if (!dashboardNote) return;
       if (dashboardNoteTimer) window.clearTimeout(dashboardNoteTimer);
