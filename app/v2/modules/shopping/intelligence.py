@@ -177,6 +177,14 @@ def aggregate_ingredients(ingredients: list[str]) -> list[str]:
             result.append(f"{title} — {heads} головка (нужно {entry['pieces']:g} зубч.)")
         elif title.casefold() in {"укроп", "петрушка", "кинза", "зелёный лук", "зеленый лук"}:
             result.append(f"{title} — 1 пучок")
+        elif entry["grams"] and entry["pieces"]:
+            amount = entry["grams"] / 1000 if entry["grams"] >= 1000 else entry["grams"]
+            unit = "кг" if entry["grams"] >= 1000 else "г"
+            result.append(f"{title} — {amount:g} {unit} + {entry['pieces']:g} шт.")
+        elif entry["ml"] and entry["pieces"]:
+            amount = entry["ml"] / 1000 if entry["ml"] >= 1000 else entry["ml"]
+            unit = "л" if entry["ml"] >= 1000 else "мл"
+            result.append(f"{title} — {amount:g} {unit} + {entry['pieces']:g} шт.")
         elif entry["grams"]:
             amount = entry["grams"] / 1000 if entry["grams"] >= 1000 else entry["grams"]
             unit = "кг" if entry["grams"] >= 1000 else "г"
