@@ -6,7 +6,7 @@ from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
 from . import service
-from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatDatePayload, ShoppingRepeatStorePayload, ShoppingCheckoutPayload, ShoppingStoreCreate, ShoppingStoreUpdate
+from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatDatePayload, ShoppingRepeatStorePayload, ShoppingCheckoutPayload, ShoppingStoreCreate, ShoppingStoreUpdate\nfrom .intelligence import parse_voice_shopping
 
 
 def build_shopping_router(session_dependency):
@@ -79,7 +79,7 @@ def build_shopping_router(session_dependency):
         items = service.list_items(db, user, include_purchased, q, store)
         return {"items": [service.serialize_item(item, db) for item in items]}
 
-    @router.get("/suggestions")
+    @router.post("/voice-parse")\n    def parse_voice(payload: dict, user: User = Depends(current_user)):\n        phrase = str(payload.get("phrase", ""))[:2000]\n        return {"items": parse_voice_shopping(phrase)}\n\n    @router.get("/suggestions")
     def get_product_suggestions(
         q: str = Query(default="", min_length=1, max_length=80),
         user: User = Depends(current_user), db: Session = Depends(session_dependency),
