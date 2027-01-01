@@ -160,7 +160,7 @@ class V2BootstrapTests(unittest.TestCase):
         ):
             created = self.client.post(
                 "/api/v2/finance/transactions",
-                json={"entry_type": entry_type, "category": category, "amount": amount},
+                json={"entry_type": entry_type, "category": category, "amount": amount, "is_shared": True},
                 headers=headers,
             )
             self.assertEqual(created.status_code, 201, created.text)
