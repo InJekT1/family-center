@@ -191,7 +191,6 @@
                   const toggleMenu=()=>{menu.hidden=!menu.hidden;reschedule.setAttribute("aria-expanded",String(!menu.hidden));};
                   reschedule.addEventListener("click",toggleMenu);
                   row.querySelector(".fc-todo-time-badge")?.addEventListener("click",toggleMenu);
-                  document.addEventListener("click",event=>{if(!menuWrap.contains(event.target)){menu.hidden=true;reschedule.setAttribute("aria-expanded","false");}},{once:false});
                 }else{
                   row.querySelector(".fc-todo-time-badge")?.addEventListener("click",openDateEditor);
                 }
