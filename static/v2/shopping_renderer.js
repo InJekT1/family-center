@@ -30,7 +30,7 @@
               });
               miniShoppingList.append(row);
             };
-            if(!pendingMiniShopping.length){const empty=document.createElement("div");empty.className="fc-today-shopping-empty";empty.textContent="Все товары отмечены";miniShoppingList.append(empty);}
+            if(!pendingMiniShopping.length){const empty=document.createElement("div");empty.className="fc-today-shopping-empty";empty.textContent=shoppingItems.length?"Все товары отмечены":"Список покупок пуст";miniShoppingList.append(empty);}
             pendingMiniShopping.slice(0,7).forEach(item=>renderMiniRow(item,false));
             if(pendingMiniShopping.length>7){const more=document.createElement("button");more.type="button";more.className="fc-today-shopping-more";more.textContent="Ещё "+(pendingMiniShopping.length-7)+" товаров →";more.addEventListener("click",()=>window.FCV2SetSection?.("shopping"));miniShoppingList.append(more);}
             if(checkedMiniShopping.length){
