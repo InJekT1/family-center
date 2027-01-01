@@ -127,6 +127,17 @@
     state: dashboardControllerState
   }) || { showDashboard: async () => {}, refresh: async () => {} };
 
+  const budgetBalance = document.getElementById("today-fund-budget");
+  if (budgetBalance) {
+    const budgetTile = budgetBalance.closest(".fc-wallet-budget-tile");
+    const updateBudgetTone = () => {
+      const amount = Number(String(budgetBalance.textContent || "").replace(/[^0-9,.-]/g, "").replace(",", "."));
+      if (budgetTile) budgetTile.classList.toggle("is-negative", Number.isFinite(amount) && amount < 0);
+    };
+    updateBudgetTone();
+    new MutationObserver(updateBudgetTone).observe(budgetBalance, { childList: true, characterData: true, subtree: true });
+  }
+
   ["today-priority-details","today-budget-details","today-todos-details","today-shopping-details"].forEach((id)=>{
     const details=document.getElementById(id);if(!details)return;
     try{const saved=window.localStorage.getItem("fc-v2-disclosure-"+id);if(saved==="open"||saved==="closed")details.open=saved==="open";}catch(_){}
