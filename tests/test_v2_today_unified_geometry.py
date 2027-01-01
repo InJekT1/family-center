@@ -40,5 +40,34 @@ class V2TodayUnifiedGeometryTests(unittest.TestCase):
         self.assertIn("text-overflow:ellipsis", css)
 
 
+
+    def test_compact_weather_full_greeting_and_product_label(self):
+        weather = (ROOT / "static/v2/weather.js").read_text(encoding="utf-8")
+        css = (ROOT / "static/v2/css/today.css").read_text(encoding="utf-8")
+        self.assertIn('fmt(min)+"° / "+fmt(max)+"°"', weather)
+        self.assertNotIn('fmt(max)+"° · "+place', weather)
+        self.assertIn('#today-weather-strip {', css)
+        self.assertIn('font-size: 19px;', css)
+        self.assertIn('overflow: visible !important;', css)
+        self.assertIn('font-size: 9.5px !important;', css)
+
+    def test_overdue_menu_closes_on_outside_click_and_row_never_wraps(self):
+        renderer = (ROOT / "static/v2/task_renderer.js").read_text(encoding="utf-8")
+        css = (ROOT / "static/v2/css/today.css").read_text(encoding="utf-8")
+        self.assertIn('document.addEventListener("click", (event) =>', renderer)
+        self.assertIn('document.querySelectorAll("[data-reschedule-menu]")', renderer)
+        self.assertIn('flex-wrap:nowrap !important;', css)
+        self.assertIn('flex: 0 0 26px !important;', css)
+
+    def test_pull_to_refresh_is_top_only_and_ignores_modal_and_english(self):
+        lifecycle = (ROOT / "static/v2/today_lifecycle.js").read_text(encoding="utf-8")
+        css = (ROOT / "static/v2/css/today.css").read_text(encoding="utf-8")
+        self.assertIn('const threshold = 72;', lifecycle)
+        self.assertIn('window.scrollY <= 0', lifecycle)
+        self.assertIn('dialog[open]', lifecycle)
+        self.assertIn('.fc-english-app:not([hidden])', lifecycle)
+        self.assertIn('await refresh();', lifecycle)
+        self.assertIn('.fc-pull-refresh.is-visible', css)
+
 if __name__ == "__main__":
     unittest.main()
