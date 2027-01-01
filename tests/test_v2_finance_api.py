@@ -144,6 +144,7 @@ class V2FinanceApiTests(unittest.TestCase):
         income = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "income", "category": "Доход", "amount": 1000,
             "comment": "Для автомобильных фондов", "is_shared": True,
+            "occurred_on": (date.today() - timedelta(days=10)).isoformat(),
         }, headers=self.headers())
         self.assertEqual(income.status_code, 201, income.text)
 
