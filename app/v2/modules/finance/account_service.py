@@ -80,7 +80,7 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
     if user.family_id:
         period = get_or_create_current_period(db, user.family_id, today, timezone_name)
         income_period = get_or_create_transaction_period(
-            db, user, "income", today, timezone_name
+            db, user, "income", period.start_date, timezone_name
         )
         # Salary-overlap income is assigned to the calendar month, while
         # expenses remain in the shifted close-day cycle. Read each window
@@ -96,7 +96,7 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
     else:
         period = get_or_create_user_period(db, user, today, timezone_name)
         income_period = get_or_create_transaction_period(
-            db, user, "income", today, timezone_name
+            db, user, "income", period.start_date, timezone_name
         )
         personal_workspace_has_members = db.query(WorkspaceAccess.id).filter(
             WorkspaceAccess.owner_id == owner_id,
