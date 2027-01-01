@@ -7,6 +7,7 @@ from .models import Recipe, RecipeCategory
 from .schemas import RecipeCreate, RecipeUpdate, RecipeShoppingRequest
 from ...modules.shopping.models import ShoppingItem
 from ...modules.shopping.service import shopping_scope_clause, _ensure_store
+from ...modules.shopping.intelligence import aggregate_ingredients
 
 
 def _workspace_owner(user: User) -> bool:
@@ -160,6 +161,7 @@ def add_recipe_ingredients_to_shopping(
             raise ValueError("Выбранный ингредиент отсутствует в рецепте")
         selected = [item for item in available if item.casefold() in requested]
 
+    selected = aggregate_ingredients(selected)
     existing = db.scalars(select(ShoppingItem).where(
         shopping_scope_clause(ShoppingItem, user),
         ShoppingItem.is_purchased.is_(False),
@@ -168,7 +170,12 @@ def add_recipe_ingredients_to_shopping(
     created = []
     skipped = []
     for ingredient in selected:
-        key = " ".join(ingredient.split()).casefold()
+        title, quantity, hint = ingredient, "", ""
+        if " — " in ingredient:
+            title, detail = ingredient.split(" — ", 1)
+            quantity = detail.split(" (", 1)[0].strip()
+            hint = detail.partition("(")[2].rstrip(")") if "(" in detail else ""
+        key = " ".join(title.split()).casefold()
         if key in existing_keys:
             skipped.append(ingredient)
             continue
@@ -177,13 +184,13 @@ def add_recipe_ingredients_to_shopping(
             workspace_owner_id=recipe.workspace_owner_id or _workspace_owner_id(user),
             created_by=user.id,
             is_shared=bool(recipe.is_shared or getattr(user, "workspace_is_guest", False)),
-            title=ingredient,
-            quantity="",
+            title=title,
+            quantity=quantity,
             store_name=payload.store_name,
-            notes=f"Из рецепта: {recipe.title}",
+            notes=f"Из рецепта: {recipe.title}" + ("; " + hint if hint else ""),
         )
         db.add(item)
-        created.append(ingredient)
+        created.append(title + ((" — " + quantity) if quantity else ""))
         existing_keys.add(key)
 
     _ensure_store(
