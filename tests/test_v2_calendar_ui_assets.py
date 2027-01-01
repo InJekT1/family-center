@@ -7,15 +7,23 @@ import re
 
 def read_dashboard_template(root):
     template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
-    include_pattern = re.compile(r'{%\s*include\s+"([^"]+)"\s*%}')
-
-    def expand(match):
-        partial = root / "templates/v2" / match.group(1)
-        return partial.read_text(encoding="utf-8")
-
-    return include_pattern.sub(expand, template)
-
-
+    partial_names = (
+        "section_today.html",
+        "section_family.html",
+        "section_finance.html",
+        "section_shopping.html",
+        "section_services.html",
+        "section_family_home_vehicle.html",
+        "section_services_communication.html",
+        "section_family_medication.html",
+        "section_services_settings.html",
+        "today_action_dialogs.html",
+    )
+    for name in partial_names:
+        marker = '{% include "partials/' + name + '" %}'
+        partial = (root / "templates/v2/partials" / name).read_text(encoding="utf-8")
+        template = template.replace(marker, partial)
+    return template
 def read_dashboard_scripts(root):
     return "\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
 
