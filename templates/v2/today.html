@@ -103,9 +103,12 @@
           <span class="fc-today-priority-title">✦ Важные дела</span>
           <span class="fc-today-priority-tools">
             <span class="fc-priority-filter" role="group" aria-label="Период важных событий"><button type="button" data-priority-filter="today" aria-pressed="true">Сегодня</button><button type="button" data-priority-filter="week" aria-pressed="false">7 дней</button></span>
-            <span class="fc-today-priority-counts">Дел: <button type="button" id="today-priority-task-count" class="fc-priority-task-count" aria-label="Перейти к делам на сегодня">0</button></span>
           </span>
         </summary>
+        <div class="fc-today-summary-chips" aria-label="Быстрые сводки">
+          <button type="button" class="fc-summary-chip" id="today-summary-tasks">✓ Дела: <strong id="today-priority-task-count">0</strong></button>
+          <button type="button" class="fc-summary-chip" id="today-summary-shopping">🛒 В списке: <strong id="today-priority-shopping-count">0</strong></button>
+        </div>
         <div class="fc-priority-list" id="today-priority-list" aria-live="polite"><div class="fc-empty"><span class="fc-empty-symbol">✓</span><span>Здесь появятся дела, события и дни рождения.</span></div></div>
       </details>
 
@@ -152,6 +155,11 @@
   <div class="fc-today-todos-list" id="today-todos-list" aria-live="polite"><p class="fc-list-empty">Загрузка дел…</p></div>
   <details class="fc-todos-completed" id="today-todos-completed" hidden><summary>Выполнено (<span id="today-todos-completed-count">0</span>)</summary><div class="fc-today-todos-completed-list" id="today-todos-completed-list"></div></details>
 </article>
+
+<details class="fc-card fc-card-wide fc-today-shopping-mini" id="today-shopping-mini" data-section="today" open>
+  <summary class="fc-today-shopping-mini-head"><span>🛒 Актуальные покупки <span class="fc-today-shopping-count" id="today-shopping-mini-count">0</span></span><button type="button" class="fc-today-shopping-open" id="today-shopping-open">Покупки ↗</button></summary>
+  <div class="fc-today-shopping-mini-list" id="today-shopping-mini-list"><p class="fc-list-empty">Загрузка списка…</p></div>
+</details>
 
       <article class="fc-card fc-card-half" id="birthdays-card" data-section="family">
         <div class="fc-card-head">
