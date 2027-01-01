@@ -528,3 +528,16 @@ input, select, textarea { color-scheme: inherit; }
 .fc-topbar { top: max(5px, env(safe-area-inset-top)); margin-bottom: 16px; padding: 7px 10px; border-radius: 15px; }
 .fc-brand { gap: 9px; }
 .fc-brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+
+/* Quiet background refresh indicator; never blocks the dashboard. */
+#refresh-button.fc-refreshing {
+  animation: fc-refresh-spin .9s linear infinite;
+  pointer-events: none;
+  opacity: .72;
+}
+@keyframes fc-refresh-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #refresh-button.fc-refreshing { animation: none; }
+}
