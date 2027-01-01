@@ -33,34 +33,34 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn("Серия и история", script)
 
     def test_calendar_has_day_picker_and_previous_next_today_controls(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
+        script = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
         for control in ("calendar-date", "calendar-prev", "calendar-next", "calendar-today"):
             self.assertIn(f'id="{control}"', template)
             self.assertIn(f'getElementById("{control}")', script)
-        self.assertIn("selectedCalendarDate", script)
-        self.assertIn('showDashboard().catch', script)
+        self.assertIn("setDate", script)
+        self.assertIn("refresh()", script)
 
     def test_agenda_fetch_uses_selected_local_day_and_keeps_date_after_refresh(self):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('new Date(selectedCalendarDate + "T00:00:00")', script)
-        self.assertIn('new Date(selectedCalendarDate + "T23:59:59")', script)
+        self.assertIn('new Date(selectedDate + "T00:00:00")', script)
+        self.assertIn('new Date(selectedDate + "T23:59:59")', script)
         self.assertIn("calendarDateInput.value = selectedCalendarDate", script)
         self.assertNotIn("agendaEnd.setDate(agendaEnd.getDate() + 30)", script)
 
     def test_calendar_supports_day_and_monday_to_sunday_week_views(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('id="calendar-view-mode"', template)
         self.assertIn('value="day">День', template)
         self.assertIn('value="week">Неделя', template)
-        self.assertIn('calendarViewMode === "week" ? 7 : 1', script)
-        self.assertIn('const mondayOffset = (agendaStart.getDay() + 6) % 7', script)
-        self.assertIn('agendaEnd.setDate(agendaEnd.getDate() + 6)', script)
+        self.assertIn('getViewMode() === "week" ? 7 : 1', script)
+        self.assertIn('const mondayOffset = (start.getDay() + 6) % 7', script)
+        self.assertIn('end.setDate(end.getDate() + 6)', script)
 
     def test_week_view_requests_undated_tasks_as_backlog_but_day_view_does_not(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('"&include_undated=" + (calendarViewMode === "week" ? "true" : "false")', script)
+        script = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
+        self.assertIn('"&include_undated=" + (viewMode === "week" ? "true" : "false")', script)
 
     def test_calendar_renders_undated_backlog_with_clear_labels(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
@@ -68,7 +68,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('? formatDate(item.starts_at) : "Без срока"', script)
 
     def test_calendar_can_bulk_reschedule_selected_tasks(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
         self.assertIn('id="calendar-task-reschedule-date"', template)
         self.assertIn('id="calendar-task-reschedule-selected"', template)
@@ -76,7 +76,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('due_at: dueAt.toISOString()', script)
 
     def test_dated_menu_shopping_form_calls_bulk_add_api(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('id="dated-menu-shopping-form"', template)
         self.assertIn('type="date" name="from_date"', template)
@@ -87,7 +87,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn("result.skipped_count", script)
 
     def test_weekly_menu_slots_are_directly_editable_from_the_day_view(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('id="quick-meal-form"', template)
         self.assertIn('item = document.createElement("button")', script)
@@ -97,7 +97,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('document.getElementById("meal-slot-dialog").showModal()', script)
 
     def test_quick_todo_parser_creates_today_deadlines_from_spoken_time(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         parser = (self.root / "static/v2/family-center.js").read_text(encoding="utf-8")
         self.assertIn('id="today-todos-card"', template)
@@ -107,14 +107,14 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('return title ? [{ title, time: null }] : []', parser)
 
     def test_quick_shopping_item_accepts_quantity_and_store(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('name="quantity" maxlength="60"', template)
         self.assertIn('quantity: values.get("quantity") || ""', script)
         self.assertIn('store_name: values.get("store_name") || ""', script)
 
     def test_calendar_can_filter_overdue_and_restore_completed_one_off_tasks(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
         self.assertIn('<option value="overdue">Просроченные</option>', template)
         self.assertIn('activeTaskFilter === "overdue"', script)
@@ -134,7 +134,7 @@ if __name__ == "__main__":
 class V2DashboardFilterAndSummaryTests(unittest.TestCase):
     def test_today_checklist_and_calendar_stats_are_visible(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(root)
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertNotIn('id="tasks-card"', template)
         self.assertIn('id="today-todos-card"', template)
