@@ -24,7 +24,7 @@
       if (authLoading) authLoading.hidden = true;
       if (loginPanel) loginPanel.hidden = true;
       if (dashboard) dashboard.hidden = false;
-      setView(true);
+      setView(true, false, true);
       renderDashboard(cached.snapshot);
       if (offlineBanner) offlineBanner.hidden = true;
     }
