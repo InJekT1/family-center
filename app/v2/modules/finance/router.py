@@ -1,3 +1,5 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from ...core.workspaces import require_workspace_user, workspace_owner_id
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Request
 from sqlalchemy.orm import Session
@@ -46,8 +48,30 @@ def build_finance_router(session_dependency):
                 "categories": [{"id": x.id, "entry_type": x.entry_type, "name": x.name}
                                for x in service.list_categories(db, user)],
             }
-        period = service.get_or_create_current_period(db, user.family_id, timezone_name=request.app.state.settings.timezone_name)
-        transactions = service.list_transactions(db, user, period.id)
+        timezone_name = request.app.state.settings.timezone_name
+        today = datetime.now(ZoneInfo(timezone_name)).date()
+        period = service.get_or_create_current_period(
+            db, user.family_id, today=today, timezone_name=timezone_name
+        )
+        _, cycle_mode = service.configured_cycle_settings(
+            db, family_id=user.family_id, owner_id=workspace_owner_id(user)
+        )
+        income_period = (
+            service.get_or_create_transaction_period(
+                db, user, "income", today, timezone_name
+            ) if cycle_mode == "salary_overlap" else period
+        )
+        # In salary-overlap mode income is attached to the calendar month's
+        # income window, while expenses remain in the shifted current cycle.
+        income_rows = [
+            item for item in service.list_transactions(db, user, income_period.id)
+            if item.entry_type == "income"
+        ]
+        expense_rows = [
+            item for item in service.list_transactions(db, user, period.id)
+            if item.entry_type == "expense"
+        ]
+        transactions = income_rows + expense_rows
         shared = [item for item in transactions if (
             item.family_id == user.family_id and not item.is_personal
         )]
