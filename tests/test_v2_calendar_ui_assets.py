@@ -74,9 +74,11 @@ class V2CalendarUiAssetTests(unittest.TestCase):
     def test_agenda_fetch_uses_selected_local_day_and_keeps_date_after_refresh(self):
         script = read_dashboard_scripts(self.root)
         controller = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
+        dashboard_controller = (self.root / "static/v2/dashboard_controller.js").read_text(encoding="utf-8")
         self.assertIn('new Date(selectedDate + "T00:00:00")', controller)
         self.assertIn('new Date(selectedDate + "T23:59:59")', controller)
-        self.assertIn("calendarDateInput.value = selectedCalendarDate", script)
+        self.assertIn("get selectedCalendarDate() { return calendarState.selectedDate; }", script)
+        self.assertIn("const selectedDate = state.selectedCalendarDate || localDateString(new Date());", dashboard_controller)
         self.assertNotIn("agendaEnd.setDate(agendaEnd.getDate() + 30)", script)
 
     def test_calendar_supports_day_and_monday_to_sunday_week_views(self):
