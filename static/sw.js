@@ -4,7 +4,7 @@ const APP_SHELL = ["/"];
 async function cacheReferencedAssets(cache, response) {
   try {
     const html = await response.clone().text();
-    const urls = [...new Set(html.match(/\\/assets\\/v2\\/[^"'\\s<>]+/g) || [])];
+    const urls = [...new Set(html.match(/\/assets\/v2\/[^"'\s<>]+/g) || [])];
     await Promise.allSettled(urls.map(async value => {
       const request = new Request(new URL(value, self.location.origin).href, { credentials: "same-origin" });
       const asset = await fetch(request, { cache: "no-store" });
