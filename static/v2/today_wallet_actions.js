@@ -72,7 +72,7 @@
         const income=mode==="income",amount=Number(values.get(income?"income_amount":"expense_amount"));
         const category=String(values.get(income?"income_category":"expense_category")||"").trim();
         if(!(amount>0)||!category)throw new Error("Укажите сумму и категорию.");
-        const payload={entry_type:income?"income":"expense",category,amount,comment:String(values.get(income?"income_comment":"expense_comment")||""),occurred_on:income?(values.get("income_date")||getTodayDate()):null,is_shared:Boolean(getSnapshot()?.family?.id || selectedWorkspaceOwnerId)};
+        const payload={entry_type:income?"income":"expense",category,amount,comment:String(values.get(income?"income_comment":"expense_comment")||""),occurred_on:income?(values.get("income_date")||getTodayDate()):null,is_shared:Boolean(getSnapshot()?.family?.id || getSnapshot()?.workspace?.owner_id)};
         await apiRequest("/api/v2/finance/transactions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       }
       document.getElementById("today-budget-dialog").close();await refresh();
@@ -110,6 +110,13 @@
     });
   }
 
-    window.FCV2.openTodayWalletAction = openTodayWalletAction;
+    document.querySelectorAll("[data-wallet-action]").forEach(button=>{
+    if(button.dataset.walletActionReady==="true")return;
+    button.dataset.walletActionReady="true";
+    button.addEventListener("click",()=>openTodayWalletAction(button.dataset.walletAction).catch(error=>{
+      const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message||"Не удалось открыть операцию.";
+    }));
+  });
+  window.FCV2.openTodayWalletAction = openTodayWalletAction;
   };
 })();
