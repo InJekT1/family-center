@@ -157,7 +157,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         income = self.owner.post("/api/v2/finance/transactions", json={
             "entry_type": "income", "category": "Income", "amount": 1000,
             "comment": "Vehicle fund seed", "is_shared": True,
-            "occurred_on": (date.today() - timedelta(days=10)).isoformat(),
+            "occurred_on": date.today().isoformat(),
         }, headers=self._headers(self.owner))
         self.assertEqual(income.status_code, 201, income.text)
         funds = self.owner.get("/api/v2/vehicles/funds")
