@@ -18,7 +18,7 @@ class V2AppShellCacheTests(unittest.TestCase):
 
     def test_service_worker_never_caches_authenticated_api_responses(self):
         source = self.read("static/sw.js")
-        api_branch = source.split('if (url.pathname.startsWith("/api/")) {', 1)[1].split("}", 1)[0]
+        api_branch = source.split('if (url.pathname.startsWith("/api/")) {', 1)[1].split("const isNavigation", 1)[0]
         self.assertIn('fetch(request, { cache: "no-store" })', api_branch)
         self.assertNotIn("cache.put", api_branch)
 
