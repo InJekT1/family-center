@@ -27,11 +27,11 @@ def read_v2_template(root: Path, relative: str = "templates/v2/today.html") -> s
                 raise ValueError("Template include escapes V2 template directory")
             pending.append(partial)
 
-    return _INCLUDE.sub("", "\\n".join(sources))
+    return _INCLUDE.sub("", "\n".join(sources))
 
 
 def read_v2_styles(root: Path) -> str:
     css_dir = root / "static/v2/css"
-    return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
+    return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
         "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
     ))
