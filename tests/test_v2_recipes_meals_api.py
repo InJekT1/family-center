@@ -246,7 +246,7 @@ class V2RecipesMealsApiTests(unittest.TestCase):
 
     def test_recipe_list_uses_compact_open_action_without_inline_controls(self):
         root = Path(__file__).resolve().parents[1]
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = "\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.assertIn('openRecipe.textContent = "Открыть"', script)
         self.assertNotIn("/duplicate", script)
@@ -633,7 +633,7 @@ class V2RecipesMealsApiTests(unittest.TestCase):
 
     def test_recipe_cooking_steps_persist_per_user_and_reset_when_instructions_change(self):
         root = Path(__file__).resolve().parents[1]
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = "\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
         self.assertIn('fc-v2-recipe-step-progress:', script)
         self.assertIn('snapshot.current_user_id', script)
         self.assertIn('signature: progressSignature', script)
@@ -643,7 +643,7 @@ class V2RecipesMealsApiTests(unittest.TestCase):
 
     def test_weekly_menu_copy_confirmation_uses_created_count(self):
         root = Path(__file__).resolve().parents[1]
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = "\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
         self.assertIn("result.created_count", script)
         self.assertNotIn("result.copied_count", script)
 
