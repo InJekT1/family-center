@@ -22,19 +22,17 @@
     const todayRows=rows.filter(r=>within(r.when,todayFloor+86400000)).sort((a,b)=>new Date(a.when)-new Date(b.when)||String(a.title).localeCompare(String(b.title),"ru"));
     const weekRows=rows.filter(r=>within(r.when,weekFloor)).sort((a,b)=>new Date(a.when)-new Date(b.when)||String(a.title).localeCompare(String(b.title),"ru"));
     const visibleRows=selectedFilter==="today"?todayRows:weekRows;
-    const taskCount=document.getElementById("today-priority-task-count");
     const tasks=(snapshot.tasks?.items||[]).filter(task=>!task.is_archived&&!task.is_completed);
-    if(taskCount)taskCount.textContent=String(tasks.length);
-    if(taskCount&&!taskCount.dataset.initialized){
-      taskCount.dataset.initialized="true";
-      taskCount.addEventListener("click",event=>{
-        event.preventDefault();event.stopPropagation();
-        const card=document.getElementById("today-todos-card");if(!card)return;
-        if(card.matches("details"))card.open=true;
-        card.hidden=false;card.style.removeProperty("display");
-        card.scrollIntoView({behavior:"smooth",block:"start"});
-      });
-    }
+    const taskCount=document.getElementById("today-priority-task-count");
+    const shoppingCount=document.getElementById("today-priority-shopping-count");
+    const pendingShopping=(snapshot.shopping?.items||[]).filter(item=>!item.is_purchased);
+    if(taskCount)taskCount.textContent=String(window.FCV2TodayTaskCount??tasks.length);
+    if(shoppingCount)shoppingCount.textContent=String(pendingShopping.length);
+    const scrollToTasks=()=>{const card=document.getElementById("today-todos-card");if(!card)return;card.hidden=false;card.style.removeProperty("display");card.scrollIntoView({behavior:"smooth",block:"start"});};
+    const scrollToShopping=()=>{const card=document.getElementById("today-shopping-mini");if(!card)return;card.hidden=false;if(card.matches("details"))card.open=true;card.scrollIntoView({behavior:"smooth",block:"start"});};
+    const tasksChip=document.getElementById("today-summary-tasks"),shoppingChip=document.getElementById("today-summary-shopping");
+    if(tasksChip&&!tasksChip.dataset.initialized){tasksChip.dataset.initialized="true";tasksChip.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();scrollToTasks();});}
+    if(shoppingChip&&!shoppingChip.dataset.initialized){shoppingChip.dataset.initialized="true";shoppingChip.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();scrollToShopping();});}
     const todayCount=document.getElementById("today-priority-today-count"),weekCount=document.getElementById("today-priority-week-count");
     if(todayCount)todayCount.textContent=String(todayRows.length);if(weekCount)weekCount.textContent=String(weekRows.length);
     list.replaceChildren();
