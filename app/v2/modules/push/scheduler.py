@@ -156,7 +156,7 @@ def run_push_scheduler_tick(session_factory, timezone_name="Europe/Moscow"):
                     FinanceMandatoryPaymentRun.period_id == period.id,
                 )):
                     continue
-                if payment.family_id is not None:
+                if payment.family_id is not None and payment.is_shared:
                     recipients = [u.id for u in db.scalars(select(User).where(User.family_id == payment.family_id)).all()]
                 elif payment.owner_id:
                     recipients = [payment.owner_id]
