@@ -10,7 +10,7 @@ class V2AuthUiAssetsTests(unittest.TestCase):
         template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (ROOT / "static/v2/today.js").read_text(encoding="utf-8")
         core_ui = (ROOT / "static/v2/core_ui.js").read_text(encoding="utf-8")
-        styles = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = (ROOT / "static/v2/css/today.css").read_text(encoding="utf-8")
 
         self.assertIn('data-password-toggle="login-password"', template)
         self.assertIn('data-password-toggle="register-password"', template)
