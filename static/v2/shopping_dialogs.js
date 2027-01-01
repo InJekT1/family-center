@@ -65,9 +65,10 @@
       await loadShoppingFunds();
       if (document.getElementById("shopping-workspace")?.dataset.shoppingTab === "archive") await loadShoppingReceipts(true);
       updateShoppingSelectionControls();
-      document.getElementById("dashboard-note").textContent = addToBudget
-        ? "Чек №" + receipt.id + " сохранён. Расход " + Number(amount).toFixed(2) + " ₽ записан в бюджет."
-        : "Чек №" + receipt.id + " сохранён. Покупка закрыта без записи в бюджет.";
+      const count = itemIds.length;
+      const countLabel = count % 10 === 1 && count % 100 !== 11 ? "товар" : (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? "товара" : "товаров");
+      const formattedAmount = Number(amount).toLocaleString("ru-RU", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      document.getElementById("dashboard-note").textContent = "Чек закрыт: " + formattedAmount + " ₽ (" + count + " " + countLabel + ").";
     } catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
     finally { submit.disabled = false; }
   });
