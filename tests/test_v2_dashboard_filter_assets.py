@@ -1,6 +1,13 @@
 from pathlib import Path
 import unittest
 
+def _read_v2_styles(root):
+    css_dir = root / "static/v2/css"
+    return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
+        "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
+    ))
+
+
 
 class V2DashboardFilterAssetTests(unittest.TestCase):
     def setUp(self):
@@ -61,7 +68,7 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.assertIn('/api/v2/shopping/items/checkout', script)
         self.assertIn('/api/v2/shopping/items/receipts?limit=50', script)
         self.assertIn('data-section="shopping"', self.template)
-        self.assertIn('html[data-fc-section="shopping"] .fc-grid > [data-section]:not([data-section="shopping"])', (self.root / "static/v2/premium.css").read_text(encoding="utf-8"))
+        self.assertIn('html[data-fc-section="shopping"] .fc-grid > [data-section]:not([data-section="shopping"])', _read_v2_styles(self.root))
 
     def test_dated_meal_preview_can_expand_and_labels_each_meal_type(self):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
@@ -169,7 +176,7 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
         self.root = Path(__file__).resolve().parents[1]
         self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.css = (self.root / "static/v2/premium.css").read_text(encoding="utf-8")
+        self.css = _read_v2_styles(self.root)
 
     def test_shopping_section_marker_exists_only_on_workspace_parent(self):
         self.assertIn('id="shopping-workspace" data-section="shopping"', self.template)
