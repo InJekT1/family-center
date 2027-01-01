@@ -32,6 +32,7 @@
         tracking = false;
         pullDistance = 0;
         indicator.classList.remove("is-visible");
+        indicator.style.transform = "";
         if (!refreshing) indicator.classList.remove("is-refreshing");
       };
       const start = (event) => {
