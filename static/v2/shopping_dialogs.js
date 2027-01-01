@@ -48,7 +48,7 @@
       return;
     }
     const store = String(values.get("store_name") || "").trim();
-    const addToBudget = Boolean(getSnapshot()?.family?.id || getSnapshot()?.family?.name);
+    const addToBudget = values.get("add_to_budget") !== null;
     const submit = form.querySelector('button[type="submit"]');
     if (!amount || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
       document.getElementById("dashboard-note").textContent = "Укажите сумму чека больше нуля."; form.elements.receipt_total.focus(); return;
