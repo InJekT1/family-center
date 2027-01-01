@@ -93,9 +93,18 @@ def build_dashboard_router(session_dependency):
                     db, user.family_id, today=today,
                     timezone_name=settings.timezone_name,
                 )
-                finance_transactions = finance_service.list_transactions(
-                    db, user, current_period.id,
+                income_period = finance_service.get_or_create_transaction_period(
+                    db, user, "income", today, settings.timezone_name
                 )
+                expense_rows = [
+                    item for item in finance_service.list_transactions(db, user, current_period.id)
+                    if item.entry_type == "expense"
+                ]
+                income_rows = [
+                    item for item in finance_service.list_transactions(db, user, income_period.id)
+                    if item.entry_type == "income"
+                ]
+                finance_transactions = income_rows + expense_rows
                 shared_transactions = [item for item in finance_transactions if not item.is_personal]
                 personal_transactions = [
                     item for item in finance_transactions
