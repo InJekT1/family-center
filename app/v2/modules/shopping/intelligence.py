@@ -65,7 +65,12 @@ def _parse_product(raw: str, store: str) -> dict | None:
     text = raw.strip(" ,.;")
     if not text: return None
     quantity = ""
-    match = LEADING_QTY_RE.match(text)
+    half_match = re.match(r"^(полкило|полкилограмма)\s+(.+)$", text, re.I)
+    if half_match:
+        quantity, text = "0.5 кг", half_match.group(2)
+        match = None
+    else:
+        match = LEADING_QTY_RE.match(text)
     if match:
         quantity, text = _quantity(match.group(1), match.group(2)), match.group(3)
     else:
