@@ -254,9 +254,8 @@ class V2RecipesMealsApiTests(unittest.TestCase):
         self.assertNotIn("Копировать", script)
         self.assertNotIn('ingredientSummary.textContent = "Выбрать ингредиенты"', script)
         self.assertNotIn('summary.textContent = "Изменить рецепт"', script)
-        dialogs = (root / "templates/v2/partials/today_action_dialogs.html").read_text(encoding="utf-8")
-        self.assertIn('id="recipe-detail-shopping"', dialogs)
-        self.assertIn('id="recipe-detail-delete"', dialogs)
+        self.assertIn('id="recipe-detail-shopping"', template)
+        self.assertIn('id="recipe-detail-delete"', template)
 
     def test_shared_recipe_can_be_duplicated_as_private_copy_for_current_user(self):
         source = self.create_recipe(title="Паста", ingredients="Макароны, сыр")
