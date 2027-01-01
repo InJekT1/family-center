@@ -154,6 +154,10 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertIsNone(self.outsider.get("/api/v2/vehicle").json()["vehicle"])
 
     def test_vehicle_log_spends_and_refunds_the_selected_vehicle_fund(self):
+        # Isolate vehicle-fund transfers from the separate salary-overlap income-window rules.
+        with Session(self.engine) as db:
+            db.add(FinanceCycleSettings(family_id=self.family_id, close_day=10, cycle_mode="calendar_shift"))
+            db.commit()
         income = self.owner.post("/api/v2/finance/transactions", json={
             "entry_type": "income", "category": "Income", "amount": 1000,
             "comment": "Vehicle fund seed", "is_shared": True,
