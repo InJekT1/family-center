@@ -2,21 +2,34 @@
 from pathlib import Path
 import unittest
 
+def _read_v2_styles(root):
+    css_dir = root / "static/v2/css"
+    return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
+        "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
+    ))
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class PremiumDashboardAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.css = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
+        cls.css = _read_v2_styles(ROOT)
         cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
         cls.script = (ROOT / "static/v2/today.js").read_text(encoding="utf-8")
         cls.customizer = (ROOT / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
 
     def test_premium_styles_load_after_base_styles(self):
         base = self.template.index("/assets/v2/family-center.css")
-        premium = self.template.index("/assets/v2/premium.css")
-        self.assertLess(base, premium)
+        stylesheet_paths = [
+            "/assets/v2/css/base.css", "/assets/v2/css/today.css",
+            "/assets/v2/css/shopping.css", "/assets/v2/css/family_finance.css",
+            "/assets/v2/css/english.css",
+        ]
+        positions = [self.template.index(path) for path in stylesheet_paths]
+        self.assertLess(base, positions[0])
+        self.assertEqual(positions, sorted(positions))
 
     def test_dark_and_light_theme_tokens_exist(self):
         self.assertIn("--fc-bg: #101318", self.css)
