@@ -247,14 +247,15 @@ class V2RecipesMealsApiTests(unittest.TestCase):
     def test_recipe_list_uses_compact_open_action_without_inline_controls(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/meal_renderer.js").read_text(encoding="utf-8")
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(root)
         self.assertIn('openRecipe.textContent = "Открыть"', script)
         self.assertNotIn("/duplicate", script)
         self.assertNotIn("Копировать", script)
         self.assertNotIn('ingredientSummary.textContent = "Выбрать ингредиенты"', script)
         self.assertNotIn('summary.textContent = "Изменить рецепт"', script)
-        self.assertIn('id="recipe-detail-shopping"', template)
-        self.assertIn('id="recipe-detail-delete"', template)
+        dialogs = (root / "templates/v2/partials/today_action_dialogs.html").read_text(encoding="utf-8")
+        self.assertIn('id="recipe-detail-shopping"', dialogs)
+        self.assertIn('id="recipe-detail-delete"', dialogs)
 
     def test_shared_recipe_can_be_duplicated_as_private_copy_for_current_user(self):
         source = self.create_recipe(title="Паста", ingredients="Макароны, сыр")
