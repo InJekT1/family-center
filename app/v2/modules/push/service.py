@@ -19,21 +19,48 @@ logger = logging.getLogger(__name__)
 KEYS_PATH = os.getenv("FC_VAPID_KEYS_PATH", "/data/vapid_keys_v2.json" if os.path.isdir("/data") else "./vapid_keys_v2.json")
 
 
+def _validate_vapid_pair(keys: dict) -> dict:
+    public_key = str(keys.get("public_key", "")).strip()
+    private_key = str(keys.get("private_key", "")).strip()
+    try:
+        private_raw = base64.urlsafe_b64decode(private_key + "=" * (-len(private_key) % 4))
+        public_raw = base64.urlsafe_b64decode(public_key + "=" * (-len(public_key) % 4))
+        if len(private_raw) != 32 or len(public_raw) != 65 or public_raw[0] != 4:
+            raise ValueError("invalid P-256 key length")
+        private = ec.derive_private_key(int.from_bytes(private_raw, "big"), ec.SECP256R1())
+        expected_public = private.public_key().public_bytes(
+            encoding=serialization.Encoding.X962,
+            format=serialization.PublicFormat.UncompressedPoint,
+        )
+        if expected_public != public_raw:
+            raise ValueError("VAPID public/private keys do not match")
+    except (ValueError, TypeError, OverflowError) as exc:
+        raise RuntimeError("Некорректная пара VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY") from exc
+    return {"public_key": public_key, "private_key": private_key}
+
+
+def get_vapid_claims() -> dict:
+    subject = os.getenv("VAPID_SUBJECT", "mailto:support@familycenter.app").strip()
+    if not (subject.startswith("mailto:") or subject.startswith("https://")):
+        raise RuntimeError("VAPID_SUBJECT должен быть адресом mailto: или HTTPS URL")
+    return {"sub": subject}
+
+
 def get_vapid_keys() -> dict:
     env_public = os.getenv("VAPID_PUBLIC_KEY", "").strip()
     env_private = os.getenv("VAPID_PRIVATE_KEY", "").strip()
     if bool(env_public) != bool(env_private):
         raise RuntimeError("VAPID_PUBLIC_KEY и VAPID_PRIVATE_KEY должны быть заданы вместе")
     if env_public and env_private:
-        return {"public_key": env_public, "private_key": env_private}
+        return _validate_vapid_pair({"public_key": env_public, "private_key": env_private})
     if os.path.isfile(KEYS_PATH):
         try:
             with open(KEYS_PATH, "r", encoding="utf-8") as file:
                 existing = json.load(file)
             if existing.get("private_key") and existing.get("public_key"):
-                return existing
-        except (OSError, ValueError, TypeError):
-            logger.exception("Could not read persisted V2 VAPID keys")
+                return _validate_vapid_pair(existing)
+        except (OSError, ValueError, TypeError, RuntimeError):
+            logger.exception("Could not read or validate persisted V2 VAPID keys")
     private = ec.generate_private_key(ec.SECP256R1())
     private_raw = private.private_numbers().private_value.to_bytes(32, "big")
     public_raw = private.public_key().public_bytes(
@@ -49,6 +76,7 @@ def get_vapid_keys() -> dict:
     with open(KEYS_PATH, "w", encoding="utf-8") as file:
         json.dump(keys, file)
     return keys
+
 VAPID_CLAIMS = {"sub": os.getenv("VAPID_SUBJECT", "mailto:support@familycenter.app").strip()}
 DEFAULT_CATEGORIES = {"tasks": True, "calendar": True, "birthdays": True, "shopping": True, "health": True, "chat": True, "finance": True}
 
@@ -92,7 +120,7 @@ def send_push_to_user(db: Session, user_id: int, title: str, body: str, url: str
                 subscription_info={"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}},
                 data=payload,
                 vapid_private_key=keys["private_key"],
-                vapid_claims=VAPID_CLAIMS,
+                vapid_claims=get_vapid_claims(),
                 ttl=86400,
                 headers={"Urgency": "high"},
             )
