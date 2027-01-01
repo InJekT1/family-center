@@ -166,7 +166,6 @@
     applyWorkspacePermissions,
     updateTodayGreetingAndWeather,
     localDateString,
-    formatLocalDateTime,
     renderDashboard,
     setSection,
     setView,
@@ -235,72 +234,24 @@
     loginMessage
   });
 
-  window.FCV2?.initAuthForms?.({
-    loginForm, loginMessage, loginButton, loginPassword, getCsrf,
-    getCsrfToken, showDashboard, clearDashboardNote: window.FCV2?.clearDashboardNote || (() => {})
-  });
-  window.FCV2?.initFinanceForms?.({ apiRequest, showDashboard });
-  window.FCV2?.initQuickTaskEntry?.({
-    apiRequest,
-    getSnapshot: () => latestDashboardSnapshot,
-    renderDashboard
-  });
-  const shoppingManagement = window.FCV2?.initShoppingManagement?.({
-    apiRequest,
+  window.FCV2?.initTodayFeatureBootstrap?.({
+    loginForm,
+    loginMessage,
+    loginButton,
+    loginPassword,
+    logoutButton,
+    getCsrf,
+    getCsrfToken,
     showDashboard,
+    setView,
+    apiRequest,
     getSnapshot: () => latestDashboardSnapshot,
     renderDashboard,
+    selectedShoppingIds,
     shoppingState: {
       selectedIds: selectedShoppingIds,
       get selectionMode() { return shoppingSelectionMode; },
       set selectionMode(value) { shoppingSelectionMode = Boolean(value); }
     }
-  });
-  const loadShoppingReceipts = shoppingManagement?.loadShoppingReceipts || (() => {});
-  const loadShoppingFunds = shoppingManagement?.loadShoppingFunds || (() => {});
-  const renderShoppingStoreManager = shoppingManagement?.renderShoppingStoreManager || (() => {});
-  const updateShoppingSelectionControls = shoppingManagement?.updateShoppingSelectionControls || (() => {});
-  const quickShoppingForm = document.getElementById("quick-shopping-form");
-  const shoppingEntry = window.FCV2?.initShoppingEntry?.({
-    apiRequest,
-    showDashboard,
-    getSnapshot: () => latestDashboardSnapshot,
-    renderShoppingStoreManager,
-    quickShoppingForm
-  });
-  const quickStorePicker = shoppingEntry?.quickStorePicker || quickShoppingForm?.elements.store_name;
-  const productInput = shoppingEntry?.productInput || quickShoppingForm?.elements.title;
-  const clearProductEntry = shoppingEntry?.clearProductEntry || (() => { if (productInput) productInput.value = ""; });
-
-  window.FCV2?.initMealPlanning?.({
-    apiRequest,
-    showDashboard,
-    getSnapshot: () => latestDashboardSnapshot,
-    setShoppingTab: (tab) => window.FCV2?.setShoppingTab?.(tab),
-    quickShoppingForm
-  });
-  window.FCV2?.initCalendarEntryForms?.({ apiRequest, showDashboard });
-  window.FCV2?.initAuthSessionActions?.({
-    logoutButton,
-    getCsrfToken,
-    clearDashboardNote: window.FCV2?.clearDashboardNote || (() => {}),
-    setView,
-    loginMessage
-  });
-
-  window.FCV2?.initRecipeManagement?.({
-    apiRequest,
-    showDashboard,
-    getSnapshot: () => latestDashboardSnapshot,
-    setShoppingTab: (tab) => window.FCV2?.setShoppingTab?.(tab)
-  });
-  window.FCV2?.initShoppingDialogs?.({
-    apiRequest,
-    showDashboard,
-    getSnapshot: () => latestDashboardSnapshot,
-    selectedShoppingIds,
-    loadShoppingFunds,
-    loadShoppingReceipts,
-    updateShoppingSelectionControls
   });
 })();
