@@ -1,0 +1,271 @@
+      <article class="fc-card fc-card-half fc-english-entry" id="english-card" data-section="development">
+        <button type="button" class="fc-english-launch" id="english-open" aria-label="Открыть английский">
+          <span class="fc-english-launch-icon" aria-hidden="true">A</span>
+          <span class="fc-english-launch-copy"><strong>Английский</strong><small>Обучение и практика</small></span>
+          <span class="fc-english-launch-arrow" aria-hidden="true">↗</span>
+        </button>
+        <span class="fc-status" id="english-level-badge">Ещё не начат</span>
+        <p id="english-loader-status" class="fc-form-hint" role="status" aria-live="polite" hidden></p>
+      </article>
+      <section class="fc-english-app" id="english-app" hidden aria-label="Изучение английского">
+        <header class="fc-english-app-head">
+          <button type="button" class="fc-text-button" id="english-close">← Развитие</button>
+          <div class="fc-english-app-heading"><strong>Английский</strong><span id="english-current-level" class="fc-status">Уровень не выбран</span></div>
+          <button type="button" class="fc-text-button" id="english-hub-back" hidden>Все разделы</button>
+        </header>
+        <div id="english-hub" class="fc-english-hub" hidden>
+          <div class="fc-english-hub-summary"><span><strong id="english-hub-words">0</strong><small>слов изучено</small></span><span><strong id="english-hub-streak">0</strong><small>дней подряд</small></span></div>
+          <div class="fc-english-hub-grid">
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="learn"><span>▣</span><strong>Обучение</strong><small>Уроки и грамматика</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="words"><span>✧</span><strong>Умные карточки</strong><small>Повторение слов</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="mistakes"><span>!</span><strong>Работа над ошибками</strong><small><b id="english-hub-mistakes">0</b> слов требуют внимания</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="games"><span>◈</span><strong>Мини-игры</strong><small>Закрепление материала</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="reading"><span>⌘</span><strong>Чтение и IT-словарь</strong><small>Тексты и термины</small></button>
+            <button type="button" class="fc-english-hub-tile" data-english-hub-target="stats"><span>▥</span><strong>Мой прогресс</strong><small>Результаты и уровень</small></button>
+          </div>
+        </div>
+        <nav class="fc-english-tabs" aria-label="Разделы английского">
+          <button type="button" data-english-tab="learn" aria-current="page">Обучение</button>
+          <button type="button" data-english-tab="words">Слова</button>
+          <button type="button" data-english-tab="games">Игры</button>
+          <button type="button" data-english-tab="stats">Статистика</button>
+        </nav>
+        <p id="english-sync-status" class="fc-form-hint" role="status" aria-live="polite">Синхронизация обучения готовится…</p>
+        <div class="fc-english-view" data-english-view="learn">
+          <div id="english-onboarding">
+            <h2>С чего начнём?</h2>
+            <p>Выберите удобный путь. Уровень всегда можно изменить позже.</p>
+            <div class="fc-english-start-options">
+              <button type="button" class="fc-english-choice" id="english-start-zero">
+                <strong>Я новичок (начать с нуля)</strong><span>Начнём с алфавита, произношения и первых слов. Первый урок — A0.</span>
+              </button>
+              <button type="button" class="fc-english-choice" id="english-start-test">
+                <strong>У меня уже есть база (пройти тест)</strong><span>16 вопросов по лексике и грамматике от A1 до B2.</span>
+              </button>
+            </div>
+            <details class="fc-english-manual">
+              <summary>Я знаю свой уровень — выбрать вручную</summary>
+              <div class="fc-english-manual-row">
+                <select id="english-manual-level" aria-label="Выбрать уровень">
+                  <option value="A1">A1 — начальный</option><option value="A2">A2 — ниже среднего</option>
+                  <option value="B1">B1 — средний</option><option value="B2">B2 — выше среднего</option>
+                  <option value="C1">C1 — продвинутый</option><option value="C2">C2 — почти свободное владение</option>
+                </select>
+                <button type="button" class="fc-small-button" id="english-set-level">Начать</button>
+              </div>
+            </details>
+          </div>
+          <section id="english-daily-plan" class="fc-english-daily" hidden aria-label="План занятия на 20 минут">
+            <div class="fc-english-daily-head"><strong>План на сегодня</strong><span id="english-daily-progress">0 из 20 минут</span></div>
+            <div class="fc-english-progress"><span id="english-daily-bar"></span></div>
+            <h3 id="english-daily-title">Новые слова · 5 мин</h3>
+            <p id="english-daily-description">Небольшое занятие каждый день помогает закрепить материал.</p>
+            <div class="fc-english-lesson-actions">
+              <button type="button" class="fc-small-button" id="english-daily-open">Открыть упражнение</button>
+              <button type="button" class="fc-primary-button" id="english-daily-complete">Готово · следующий блок</button>
+            </div>
+          </section>
+          <div id="english-placement" hidden>
+            <div class="fc-english-test-head"><span id="english-test-progress">Вопрос 1 из 16</span><button type="button" class="fc-text-button" id="english-test-cancel">Отмена</button></div>
+            <div class="fc-english-progress"><span id="english-test-bar"></span></div>
+            <h2 id="english-question"></h2>
+            <div id="english-answers" class="fc-english-answer-list"></div>
+            <p id="english-test-feedback" role="status" aria-live="polite"></p>
+            <button type="button" class="fc-primary-button" id="english-test-next" hidden>Дальше</button>
+          </div>
+          <div id="english-lesson" hidden>
+            <div class="fc-english-lesson-meta"><span id="english-lesson-level">A1 · Урок 1</span><span id="english-lesson-progress">0 из 0 слов</span></div>
+            <div class="fc-english-progress"><span id="english-lesson-bar"></span></div>
+            <section class="fc-english-grammar fc-english-lesson-rule">
+              <div class="fc-eyebrow">Правило урока</div>
+              <h3 id="english-lesson-rule-title">Главное правило</h3>
+              <p id="english-lesson-rule-text">Короткое объяснение правила.</p>
+              <p class="fc-english-grammar-rule" id="english-lesson-rule-formula"></p>
+              <p class="fc-english-grammar-example" id="english-lesson-rule-example"></p>
+            </section>
+            <section class="fc-english-lesson-words">
+              <h3>Пять новых слов</h3>
+              <div id="english-lesson-words" class="fc-english-answer-list"></div>
+            </section>
+            <section class="fc-english-lesson-exercises">
+              <h3>Пять упражнений</h3>
+              <div id="english-lesson-exercises"></div>
+            </section>
+            <p id="english-lesson-feedback" role="status" aria-live="polite"></p>
+            <button type="button" class="fc-primary-button" id="english-lesson-complete" disabled>Завершить урок</button>
+          </div>
+          <details class="fc-english-grammar" id="english-grammar">
+            <summary><span><strong id="english-grammar-heading">Грамматика</strong><small id="english-grammar-progress">0 из 10 тем изучено</small></span><span aria-hidden="true">⌄</span></summary>
+            <div class="fc-english-grammar-body">
+              <label for="english-grammar-topic">Тема</label>
+              <select id="english-grammar-topic" aria-label="Выбрать тему грамматики"></select>
+              <h3 id="english-grammar-title">Местоимения</h3>
+              <p id="english-grammar-explanation"></p>
+              <div class="fc-english-grammar-rule"><strong>Схема</strong><span id="english-grammar-formula"></span></div>
+              <div class="fc-english-grammar-example"><strong>Примеры</strong><span id="english-grammar-example"></span></div>
+              <h4 id="english-grammar-question">Проверь себя</h4>
+              <div id="english-grammar-answers" class="fc-english-answer-list"></div>
+              <p id="english-grammar-feedback" role="status" aria-live="polite"></p>
+              <button type="button" class="fc-small-button" id="english-grammar-next">Следующая тема</button>
+            </div>
+          </details>
+          <details class="fc-english-grammar" id="english-level-assessment">
+            <summary><span><strong>Экзамен уровня</strong><small>Проверка слов и грамматики с разбором ошибок</small></span><span aria-hidden="true">⌄</span></summary>
+            <div class="fc-english-grammar-body">
+              <p id="english-assessment-intro" class="fc-form-hint">20 заданий по текущему уровню. Для зачёта нужно набрать не менее 80%.</p>
+              <div class="fc-english-lesson-actions">
+                <button type="button" class="fc-primary-button" id="english-assessment-start">Начать экзамен</button>
+                <button type="button" class="fc-small-button" id="english-assessment-retry" disabled>Работа над ошибками</button>
+              </div>
+              <div id="english-assessment-session" hidden>
+                <div class="fc-english-view-head"><strong id="english-assessment-progress">Вопрос 1 из 20</strong><span id="english-assessment-kind"></span></div>
+                <h3 id="english-assessment-question"></h3>
+                <div id="english-assessment-answers" class="fc-english-answer-list"></div>
+                <p id="english-assessment-feedback" role="status" aria-live="polite"></p>
+                <button type="button" class="fc-primary-button" id="english-assessment-next" disabled>Следующий вопрос</button>
+              </div>
+              <div id="english-assessment-result" hidden>
+                <h3 id="english-assessment-result-title"></h3>
+                <p id="english-assessment-result-summary"></p>
+                <div id="english-assessment-review"></div>
+                <button type="button" class="fc-small-button" id="english-assessment-again">Повторить экзамен</button>
+              </div>
+            </div>
+          </details>
+          <div id="english-placement-result" hidden>
+            <h2 id="english-result-title">Ваш уровень</h2>
+            <p id="english-result-description"></p>
+            <button type="button" class="fc-primary-button" id="english-result-start">Начать обучение</button>
+          </div>
+        </div>
+        <div class="fc-english-view" data-english-view="words" hidden>
+          <div class="fc-english-view-head"><div><h2>Мои слова</h2><p id="english-words-count">0 изучено</p></div><button type="button" class="fc-small-button" id="english-words-next">Следующая карточка</button></div>
+          <div class="fc-english-game-modes" role="group" aria-label="Список слов для повторения">
+            <button type="button" class="fc-small-button" data-english-review-filter="all" aria-pressed="true">Все</button>
+            <button type="button" class="fc-small-button" data-english-review-filter="due" aria-pressed="false">Пора повторить</button>
+            <button type="button" class="fc-small-button" data-english-review-filter="mistakes" aria-pressed="false">Ошибки</button>
+            <button type="button" class="fc-small-button" data-english-review-filter="favorites" aria-pressed="false">Избранное</button>
+          </div>
+          <p id="english-word-queue-status" class="fc-form-hint"></p>
+          <div class="fc-english-word-card"><div class="fc-english-letter" id="english-word-term">apple</div><div id="english-word-translation" hidden>яблоко</div><div class="fc-english-pronunciation" id="english-word-pronunciation">эпл</div><button type="button" class="fc-small-button" id="english-word-speak">Обычная скорость</button><button type="button" class="fc-small-button" id="english-word-speak-slow">Медленно</button><button type="button" class="fc-small-button" id="english-word-reveal">Показать перевод</button></div>
+          <div class="fc-english-lesson-actions"><button type="button" class="fc-small-button" id="english-word-favorite">☆ В избранное</button></div>
+          <div class="fc-english-lesson-actions" id="english-word-rating" hidden><button type="button" class="fc-small-button" id="english-word-again">Не помню · 1 мин</button><button type="button" class="fc-small-button" id="english-word-hard">Трудно</button><button type="button" class="fc-primary-button" id="english-word-known">Хорошо</button><button type="button" class="fc-small-button" id="english-word-easy">Легко</button></div>
+          <p id="english-word-feedback" role="status" aria-live="polite"></p>
+        </div>
+        <div class="fc-english-view" data-english-view="games" hidden>
+          <h2>Игры</h2>
+          <p>Три самостоятельных режима тренировки.</p>
+          <div class="fc-english-game-modes" role="group" aria-label="Выбрать игру">
+            <button type="button" class="fc-small-button" data-english-game="pairs" aria-pressed="true">Найди пару</button>
+            <button type="button" class="fc-small-button" data-english-game="builder" aria-pressed="false">Конструктор фраз</button>
+            <button type="button" class="fc-small-button" data-english-game="sprint" aria-pressed="false">Спринт · 30 секунд</button>
+          </div>
+          <div id="english-game-stage" class="fc-english-game-stage"></div>
+          <p id="english-game-feedback" role="status" aria-live="polite"></p>
+        </div>
+        <div class="fc-english-view" data-english-view="reading" hidden>
+          <h2>Чтение и IT-словарь</h2>
+          <p>Короткий текст адаптирован под начальный уровень. Нажмите на выделенное слово, чтобы посмотреть значение.</p>
+          <article class="fc-english-reading-card">
+            <h3>A small software project</h3>
+            <p>Every <button type="button" class="fc-english-inline-word" data-read-word="project" data-read-translation="проект">project</button> starts with an idea. A <button type="button" class="fc-english-inline-word" data-read-word="developer" data-read-translation="разработчик">developer</button> writes <button type="button" class="fc-english-inline-word" data-read-word="code" data-read-translation="код">code</button> and tests the result. If an <button type="button" class="fc-english-inline-word" data-read-word="error" data-read-translation="ошибка">error</button> appears, the team finds the cause and fixes it. Good <button type="button" class="fc-english-inline-word" data-read-word="documentation" data-read-translation="документация">documentation</button> helps everyone understand the system.</p>
+            <div id="english-reading-word-card" class="fc-english-reading-word" hidden><strong id="english-reading-term"></strong><span id="english-reading-translation"></span><button type="button" class="fc-small-button" id="english-reading-speak">Прослушать</button><button type="button" class="fc-small-button" id="english-reading-save">Добавить в мой словарь</button></div>
+            <section class="fc-english-reading-dictionary"><h3>Мой словарь из чтения</h3><div id="english-reading-dictionary-list"><p class="fc-form-hint">Здесь появятся сохранённые слова.</p></div></section>
+          </article>
+          <h3>IT-словарь</h3>
+          <div class="fc-english-it-terms">
+            <span>bug — ошибка</span><span>feature — функция</span><span>database — база данных</span><span>deploy — развернуть</span><span>request — запрос</span><span>framework — фреймворк</span>
+          </div>
+        </div>
+        <div class="fc-english-view" data-english-view="stats" hidden>
+          <h2>Мой прогресс</h2>
+          <div class="fc-english-stats-grid">
+            <div><strong id="english-stat-words">0</strong><span>Слов изучено</span></div>
+            <div><strong id="english-stat-accuracy">—</strong><span>Точность ответов</span></div>
+            <div><strong id="english-stat-lessons">0</strong><span>Карточек пройдено</span></div>
+            <div><strong id="english-stat-level">—</strong><span>Текущий уровень</span></div>
+            <div><strong id="english-stat-minutes">0</strong><span>Минут обучения</span></div>
+            <div><strong id="english-stat-days">0</strong><span>Завершено дней</span></div>
+            <div><strong id="english-stat-grammar">0/10</strong><span id="english-stat-grammar-label">Темы грамматики</span></div>
+            <div><strong id="english-stat-due">0</strong><span>Слов к повторению</span></div>
+            <div><strong id="english-stat-mistakes">0</strong><span>Слов в работе над ошибками</span></div>
+            <div><strong id="english-stat-streak">0</strong><span>Дней подряд</span></div>
+            <div><strong id="english-stat-exams">0</strong><span>Экзаменов пройдено</span></div>
+            <div><strong id="english-stat-best-exam">—</strong><span>Лучший результат</span></div>
+          </div>
+          <p id="english-stat-weak-topics" class="fc-form-hint">Слабые темы появятся после экзамена.</p>
+          <p id="english-stat-skills" class="fc-form-hint">Навыки: статистика появится после практики.</p>
+          <p id="english-a1-count" class="fc-form-hint">Словарь A1: 100 из 700 уникальных слов</p><p id="english-stat-note" class="fc-form-hint">Статистика начнёт собираться после первых занятий.</p>
+          <p id="english-server-progress" class="fc-form-hint" aria-live="polite">Серверная сводка прогресса появится после синхронизации.</p>
+          
+          <button type="button" class="fc-text-button" id="english-change-level">Изменить уровень обучения</button>
+        </div>
+      </section>
+
+      <article class="fc-card fc-card-half" id="health-card" data-section="development">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">♡</span> Здоровье семьи</div>
+          <span class="fc-card-link">Записи и напоминания</span>
+        </div>
+        <details class="fc-meal-tools fc-growth-tools">
+          <summary>Рост и вес детей · история измерений</summary>
+          <form id="growth-form" class="fc-meal-form">
+            <input type="hidden" name="measurement_id" value="">
+            <input name="member_name" maxlength="120" placeholder="Имя ребёнка" required>
+            <div class="fc-meal-form-row">
+              <label>Дата измерения<input name="measured_on" type="date" required></label>
+              <label>Рост, см<input name="height_cm" type="number" min="20" max="250" step="0.1" placeholder="Например, 92.5"></label>
+              <label>Вес, кг<input name="weight_kg" type="number" min="0.5" max="300" step="0.01" placeholder="Например, 13.2"></label>
+            </div>
+            <input name="notes" maxlength="500" placeholder="Заметка (необязательно)">
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Видно всей семье</label>
+            <button type="submit" class="fc-small-button">Сохранить измерение</button>
+            <p class="fc-form-hint">История фактических измерений. Прогноз по возрастным нормам не рассчитывается.</p>
+          </form>
+          <div class="fc-calendar-task-tools"><label class="fc-form-hint">С даты <input id="growth-filter-from" type="date" aria-label="Измерения с даты"></label><label class="fc-form-hint">По дату <input id="growth-filter-to" type="date" aria-label="Измерения по дату"></label><button type="button" class="fc-small-button" id="growth-filter-reset">Весь период</button></div>
+          <div id="growth-list" class="fc-health-list" aria-live="polite"><p class="fc-list-empty">Загрузка измерений…</p></div>
+        </details>
+        <div class="fc-calendar-task-tools fc-health-filters">
+          <input id="health-filter-search" type="search" maxlength="120" placeholder="Поиск по записям" aria-label="Поиск медицинских записей">
+          <input id="health-filter-member" type="search" maxlength="120" placeholder="Член семьи" aria-label="Фильтр по члену семьи">
+          <select id="health-filter-type" aria-label="Тип медицинской записи">
+            <option value="">Все типы</option><option value="appointment">Приёмы</option>
+            <option value="medication">Лекарства</option><option value="vaccination">Прививки</option>
+            <option value="measurement">Измерения</option><option value="note">Заметки</option>
+          </select>
+          <select id="health-filter-status" aria-label="Статус медицинской записи">
+            <option value="">Все статусы</option><option value="planned">Запланировано</option>
+            <option value="active">Активно</option><option value="completed">Завершено</option>
+            <option value="cancelled">Отменено</option>
+          </select>
+          <label class="fc-form-hint">С даты <input id="health-filter-from" type="date" aria-label="Медицинские записи с даты"></label>
+          <label class="fc-form-hint">По дату <input id="health-filter-to" type="date" aria-label="Медицинские записи по дату"></label>
+          <select id="health-reminder-horizon" aria-label="Показывать напоминания"><option value="all">Все записи</option><option value="7">Напоминания на 7 дней</option><option value="30">Напоминания на 30 дней</option></select>
+          <button type="button" class="fc-small-button" id="health-filter-reset">Сбросить</button>
+        </div>
+        <p id="health-filter-summary" class="fc-form-hint" role="status" aria-live="polite"></p><div class="fc-calendar-task-tools"><span id="health-visible-count" class="fc-form-hint" role="status" aria-live="polite"></span><button type="button" class="fc-small-button" id="health-show-all" aria-controls="health-list" aria-expanded="false" hidden>Показать все записи</button></div><div class="fc-health-list" id="health-list"><p class="fc-list-empty">Загрузка медицинских записей…</p></div>
+        <details class="fc-meal-tools">
+          <summary>Добавить запись</summary>
+          <form class="fc-meal-form" id="health-form">
+            <input name="record_id" type="hidden" value="">
+            <input name="member_name" maxlength="120" placeholder="Кого касается запись" required>
+            <select name="record_type" aria-label="Тип записи">
+              <option value="appointment">Приём врача</option><option value="medication">Лекарства / курс</option>
+              <option value="vaccination">Прививка</option><option value="measurement">Измерение</option><option value="note">Заметка</option>
+            </select>
+            <input name="title" maxlength="180" placeholder="Название или назначение" required>
+            <textarea name="details" rows="2" maxlength="5000" placeholder="Детали, дозировка или результат (необязательно)"></textarea>
+            <div class="fc-meal-form-row">
+              <label>Дата события<input name="event_date" type="date"></label>
+              <label>Напомнить<input name="reminder_date" type="date"></label>
+            </div>
+            <select name="status" aria-label="Статус">
+              <option value="planned">Запланировано</option><option value="active">Активно</option>
+              <option value="completed">Завершено</option><option value="cancelled">Отменено</option>
+            </select>
+            <label class="fc-check-line"><input name="is_shared" type="checkbox"> Видно всей семье</label>
+            <button type="submit" class="fc-small-button">Сохранить запись</button>
+            <p class="fc-form-hint">Новые записи по умолчанию личные. Не заменяет рекомендации врача.</p>
+          </form>
+        </details>
+      </article>
