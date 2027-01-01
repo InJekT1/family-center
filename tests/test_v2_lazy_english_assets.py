@@ -3,6 +3,13 @@ from pathlib import Path
 import re
 import unittest
 
+def _read_v2_styles(root):
+    css_dir = root / "static/v2/css"
+    return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
+        "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
+    ))
+
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -11,7 +18,7 @@ class LazyEnglishAssetsTests(unittest.TestCase):
     def setUpClass(cls):
         cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
         cls.loader = (ROOT / "static/v2/english_loader.js").read_text(encoding="utf-8")
-        cls.css = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
+        cls.css = _read_v2_styles(ROOT)
         cls.e2e = (ROOT / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
 
     def test_english_payload_is_not_downloaded_during_initial_page_load(self):
