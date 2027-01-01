@@ -99,8 +99,13 @@
 
     <section class="fc-grid" aria-label="Сводка семьи">
       <details class="fc-card fc-card-wide fc-today-priority-card" id="today-priority-details" data-section="today">
-        <summary class="fc-today-priority-summary"><span class="fc-today-priority-title">✦ Важные дела</span><span class="fc-today-priority-counts">Сегодня: <span id="today-priority-today-count">0</span> · 7 дней: <span id="today-priority-week-count">0</span></span></summary>
-        <div class="fc-priority-filter" role="group" aria-label="Фильтр важных дел"><button type="button" data-priority-filter="today" aria-pressed="true">Сегодня</button><button type="button" data-priority-filter="week" aria-pressed="false">7 дней</button></div>
+        <summary class="fc-today-priority-summary">
+          <span class="fc-today-priority-title">✦ Важные дела</span>
+          <span class="fc-today-priority-tools">
+            <span class="fc-priority-filter" role="group" aria-label="Период важных событий"><button type="button" data-priority-filter="today" aria-pressed="true">Сегодня</button><button type="button" data-priority-filter="week" aria-pressed="false">7 дней</button></span>
+            <span class="fc-today-priority-counts">Дел: <button type="button" id="today-priority-task-count" class="fc-priority-task-count" aria-label="Перейти к делам на сегодня">0</button></span>
+          </span>
+        </summary>
         <div class="fc-priority-list" id="today-priority-list" aria-live="polite"><div class="fc-empty"><span class="fc-empty-symbol">✓</span><span>Здесь появятся дела, события и дни рождения.</span></div></div>
       </details>
 
