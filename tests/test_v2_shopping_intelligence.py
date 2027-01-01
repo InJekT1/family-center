@@ -35,6 +35,8 @@ class ShoppingIntelligenceTests(unittest.TestCase):
         self.assertIn("Укроп — 1 пучок", result)
         garlic = aggregate_ingredients(["Чеснок 2 зубчика", "чеснока 3 зубчика"])
         self.assertIn("Чеснок — 1 головка (нужно 5 зубч.)", garlic)
+        mixed = aggregate_ingredients(["Сыр 300 г", "сыр 2 шт."])
+        self.assertIn("Сыр — 300 г + 2 шт.", mixed)
 
 
 if __name__ == "__main__":
