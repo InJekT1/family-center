@@ -15,11 +15,10 @@
   const refresh = (...args) => dashboardController?.refresh(...args) || Promise.resolve();
 
 
-  let csrfToken = "";
   let selectedWorkspaceOwnerId = null;
   try { const savedOwner = Number(window.localStorage.getItem("fc-v2-workspace-owner")); if (Number.isInteger(savedOwner) && savedOwner > 0) selectedWorkspaceOwnerId = savedOwner; } catch (_) {}
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
-  window.FCV2?.initThemeUI?.({ getCsrfToken: () => csrfToken, apiRequest: (url, options) => apiRequest(url, options) });
+  window.FCV2?.initThemeUI?.({ getCsrfToken, apiRequest: (url, options) => apiRequest(url, options) });
 
   window.FCV2?.initFamilyHubSummaries?.({ getSnapshot: () => latestDashboardSnapshot });
   window.FCV2?.initFamilyWorkspaces?.({ getSnapshot: () => latestDashboardSnapshot, updateSummaries: (snapshot) => window.FCV2.updateFamilyHubSummaries(snapshot) });
@@ -69,34 +68,12 @@
       try { window.sessionStorage.removeItem("fc-v2-session-initialized"); } catch (_) {}
     }
   };
-  const getCsrf = async () => {
-    const response = await fetch("/api/v2/auth/csrf", { credentials: "same-origin" });
-    if (!response.ok) throw new Error("Не удалось подготовить безопасное соединение.");
-    const data = await response.json();
-    csrfToken = data.csrf_token;
-  };
-  const apiRequest = async (url, options = {}) => {
-    const workspaceHeader = selectedWorkspaceOwnerId
-      ? { "X-Workspace-Owner-ID": String(selectedWorkspaceOwnerId) } : {};
-    const response = await fetch(url, {
-      credentials: "same-origin",
-      ...options,
-      headers: { ...workspaceHeader, ...(options.headers || {}), ...(options.method && options.method !== "GET" ? { "X-CSRF-Token": csrfToken } : {}) }
-    });
-    if (!response.ok) {
-      let detail = "";
-      try {
-        const data = await response.json();
-        detail = typeof data.detail === "string" ? data.detail : data.detail ? JSON.stringify(data.detail) : "";
-      } catch (_) {
-        detail = await response.text().catch(() => "");
-      }
-      const method = String(options.method || "GET").toUpperCase();
-      const fallback = method === "GET" ? "Не удалось загрузить данные." : "Не удалось сохранить изменения.";
-      throw new Error("HTTP " + response.status + (detail ? ": " + detail : ": " + fallback));
-    }
-    return response.status === 204 ? null : response.json();
-  };
+  const apiRuntime = window.FCV2?.initApiRuntime?.({ state: {
+    get selectedWorkspaceOwnerId() { return selectedWorkspaceOwnerId; }
+  } }) || {};
+  const getCsrf = apiRuntime.getCsrf || (async () => {});
+  const apiRequest = apiRuntime.apiRequest || (async () => { throw new Error("API runtime не загружен."); });
+  const getCsrfToken = apiRuntime.getCsrfToken || (() => "");
 
 
 
@@ -353,7 +330,7 @@
     try {
       await fetch("/api/v2/auth/logout", {
         method: "POST", credentials: "same-origin",
-        headers: { "X-CSRF-Token": csrfToken }
+        headers: { "X-CSRF-Token": getCsrfToken() }
       });
       clearDashboardNote();
       setView(false, true);
