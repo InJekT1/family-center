@@ -83,7 +83,7 @@ class V2BootstrapTests(unittest.TestCase):
             asset = self.client.get(f"/assets/v2/css/{path}")
             self.assertEqual(asset.status_code, 200)
             split_css.append(asset.text)
-        styles = "\\n".join(split_css)
+        styles = "\n".join(split_css)
         self.assertIn("--fc-accent", styles)
         self.assertIn("color-scheme: dark", styles)
         self.assertIn("color-scheme: light", styles)
