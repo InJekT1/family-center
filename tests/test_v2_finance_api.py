@@ -200,10 +200,12 @@ class V2FinanceApiTests(unittest.TestCase):
         shared = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "income", "category": "Зарплата", "amount": 100000,
             "is_salary_contribution": True,
+            "occurred_on": (date.today() - timedelta(days=10)).isoformat(),
         }, headers=self.headers())
         personal = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "expense", "category": "Личное", "amount": 2500,
             "is_personal": True,
+            "occurred_on": (date.today() - timedelta(days=10)).isoformat(),
         }, headers=self.headers())
         self.assertEqual(shared.status_code, 201)
         self.assertEqual(personal.status_code, 201)
@@ -301,6 +303,7 @@ class V2FinanceApiTests(unittest.TestCase):
             {"entry_type": "expense", "category": "Продукты", "amount": 12000},
             {"entry_type": "expense", "category": "Личное", "amount": 3500, "is_personal": True},
         ]:
+            payload["occurred_on"] = (date.today() - timedelta(days=10)).isoformat()
             response = self.client.post(
                 "/api/v2/finance/transactions", json=payload, headers=self.headers()
             )
@@ -758,6 +761,7 @@ class V2FinanceApiTests(unittest.TestCase):
             {"entry_type": "expense", "category": "Продукты", "amount": 10000},
             {"entry_type": "expense", "category": "Личное", "amount": 3000, "is_personal": True},
         ):
+            payload["occurred_on"] = (date.today() - timedelta(days=10)).isoformat()
             response = self.client.post("/api/v2/finance/transactions", json=payload, headers=self.headers())
             self.assertEqual(response.status_code, 201, response.text)
         bill = self.client.post("/api/v2/finance/mandatory", json={
