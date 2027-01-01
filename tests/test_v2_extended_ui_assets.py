@@ -144,7 +144,7 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
 
     def test_extended_script_is_loaded_and_connected_to_dashboard_refresh(self):
         self.assertIn('/assets/v2/extended.js', self.template)
-        dashboard = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        dashboard = (self.root / "static/v2/dashboard_renderer.js").read_text(encoding="utf-8")
         self.assertIn("window.FCV2Extended?.render(snapshot", dashboard)
 
 
@@ -178,7 +178,7 @@ class V2ProfileAndNotificationWorkflowTests(unittest.TestCase):
 class V2ExtendedFilteringWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.template = read_v2_template(self.root)
         self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
 
     def test_vehicle_picker_supports_multiple_profiles_and_scoped_logs(self):
