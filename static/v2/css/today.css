@@ -796,3 +796,5 @@
  #today-priority-details .fc-priority-title-full{display:none}
  #today-priority-details .fc-priority-title-short{display:inline}
 }
+
+@media (min-width:380px) and (max-width:430px){#today-priority-details .fc-priority-title-full{display:inline}#today-priority-details .fc-priority-title-short{display:none}}
