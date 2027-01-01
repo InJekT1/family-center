@@ -43,4 +43,5 @@
   const homeSearch=document.getElementById("home-search");if(homeSearch)homeSearch.placeholder="Найти вещь или комнату...";
   const homeCard=cards["storage-card"];if(homeCard){const filters=[...homeCard.querySelectorAll(".fc-calendar-task-tools")];filters.forEach(node=>{if(node.closest("details"))return;const d=document.createElement("details");d.className="fc-family-filters";const summary=document.createElement("summary");summary.textContent="Фильтры";d.append(summary,node);homeCard.insertBefore(d,homeCard.querySelector("#home-list"));});}
   const vehicle=cards["vehicle-card"];if(vehicle){const form=document.getElementById("vehicle-form");if(form){const d=document.createElement("details");d.className="fc-family-filters fc-vehicle-settings";const summary=document.createElement("summary");summary.textContent="⚙ Параметры авто";d.append(summary,form);vehicle.querySelector("#vehicle-form-slot")?.append(d);}};
+};
 })();
