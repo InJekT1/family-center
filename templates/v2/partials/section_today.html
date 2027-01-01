@@ -13,12 +13,15 @@
       </details>
 
       <details class="fc-card fc-card-wide fc-today-fund-card" id="today-budget-details" data-section="today" aria-label="Остатки по бюджету и фондам" open>
-        <summary class="fc-today-disclosure-summary"><span class="fc-card-title"><span class="fc-card-icon">₽</span> Бюджет и фонды</span><span class="fc-card-collapse" aria-hidden="true">−</span></summary>
+        <summary class="fc-today-disclosure-summary fc-today-budget-summary">
+          <span class="fc-card-title"><span class="fc-card-icon">₽</span> Бюджет и фонды</span>
+          <button type="button" class="fc-wallet-action fc-wallet-budget-action" data-wallet-action="budget">⇄ Операция</button>
+          <span class="fc-card-collapse" aria-hidden="true">−</span>
+        </summary>
         <div class="fc-today-fund-grid" id="today-fund-balances">
-          <article class="fc-wallet-card fc-wallet-budget-row">
-            <button type="button" class="fc-wallet-main fc-wallet-budget-main" data-wallet-open="finance"><span>Общий бюджет</span><strong id="today-fund-budget">—</strong></button>
-            <button type="button" class="fc-wallet-action fc-wallet-budget-action" data-wallet-action="budget">⇄ Операция</button>
-          </article>
+          <button type="button" class="fc-wallet-card fc-wallet-mini fc-wallet-budget-tile" data-wallet-open="finance">
+            <span class="fc-wallet-mini-title">Бюджет</span><strong id="today-fund-budget">—</strong>
+          </button>
           <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-action="products">
             <span class="fc-wallet-mini-title">🥬 Продукты</span><strong id="today-fund-products">—</strong>
           </button>
@@ -55,6 +58,6 @@
 </details>
 
 <details class="fc-card fc-card-wide fc-today-shopping-mini" id="today-shopping-details" data-section="today" open>
-  <summary class="fc-today-shopping-mini-head"><span class="fc-today-shopping-heading">🛒 Актуальные покупки <span class="fc-today-shopping-count" id="today-shopping-mini-count">0</span></span><span class="fc-today-shopping-mini-tools"><span class="fc-card-collapse" aria-hidden="true">−</span><button type="button" class="fc-today-shopping-add" id="today-shopping-add" aria-label="Добавить покупку">＋</button><button type="button" class="fc-today-shopping-open" id="today-shopping-open">Покупки ↗</button></span></summary>
+  <summary class="fc-today-shopping-mini-head"><span class="fc-today-shopping-heading">🛒 Актуальные покупки <span class="fc-today-shopping-count" id="today-shopping-mini-count">0</span></span><span class="fc-today-shopping-mini-tools"><button type="button" class="fc-today-shopping-open" id="today-shopping-open">Покупки ↗</button><span class="fc-card-collapse" aria-hidden="true">−</span></span></summary>
   <div class="fc-today-shopping-mini-list" id="today-shopping-mini-list"><p class="fc-list-empty">Загрузка списка…</p></div>
 </details>
