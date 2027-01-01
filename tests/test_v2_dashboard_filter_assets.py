@@ -145,7 +145,7 @@ class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
         self.assertIn("applyHomeFilters();", script)
 
     def test_medication_member_filter_can_be_cleared_with_escape(self):
-        script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/medication.js").read_text(encoding="utf-8")
         self.assertIn('memberInput.dataset.escapeReady', script)
         self.assertIn('medicationMemberFilter=""', script)
 
@@ -329,7 +329,7 @@ class V2DeterministicOrderingTests(unittest.TestCase):
         self.assertIn('String(a.title || "").localeCompare(String(b.title || ""), "ru")', script)
 
     def test_vehicle_history_is_newest_date_then_mileage(self):
-        script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+        script = (self.root / "static/v2/vehicle.js").read_text(encoding="utf-8")
         self.assertIn('String(b.event_date||"").localeCompare(String(a.event_date||""))', script)
         self.assertIn("Number(b.mileage||0)-Number(a.mileage||0)", script)
 
