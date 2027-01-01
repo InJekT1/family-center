@@ -17,6 +17,9 @@ from app.v2.modules.push.service import send_push_to_user
 from app.v2.modules.push.scheduler import run_push_scheduler_tick
 from app.v2.modules.tasks.models import Task
 from app.v2.modules.calendar.models import CalendarEvent
+from app.v2.modules.birthdays.models import Birthday
+from app.v2.modules.finance.models import FinanceMandatoryPayment
+from app.v2.modules.push.service import get_vapid_claims
 from zoneinfo import ZoneInfo
 
 
@@ -126,6 +129,31 @@ class V2PushNotificationTests(unittest.TestCase):
         categories = {call.args[5] for call in sender.call_args_list}
         self.assertIn("tasks", categories)
         self.assertIn("calendar", categories)
+
+    def test_scheduler_dispatches_birthday_and_mandatory_payment_at_nine(self):
+        class FixedDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2027, 1, 1, 9, 0, tzinfo=tz)
+
+        with Session(self.engine) as db:
+            db.add(Birthday(family_id=self.family_id, owner_id=self.user_id,
+                person_name="Тестовый именинник", birth_date="2027-01-01", is_shared=True))
+            db.add(FinanceMandatoryPayment(family_id=self.family_id, owner_id=self.user_id,
+                title="Аренда", due_day=1, is_shared=True, is_active=True))
+            db.commit()
+        with patch("app.v2.modules.push.scheduler.datetime", FixedDateTime), \
+             patch("app.v2.modules.push.scheduler._sent_keys", set()), \
+             patch("app.v2.modules.push.scheduler.send_push_to_user") as sender:
+            run_push_scheduler_tick(self.factory, "Europe/Moscow")
+        categories = {call.args[5] for call in sender.call_args_list}
+        self.assertIn("birthdays", categories)
+        self.assertIn("finance", categories)
+
+    def test_vapid_subject_rejects_invalid_scheme(self):
+        with patch.dict("os.environ", {"VAPID_SUBJECT": "not-a-valid-subject"}):
+            with self.assertRaises(RuntimeError):
+                get_vapid_claims()
 
     def test_sender_honors_notification_category_and_mute(self):
         with Session(self.engine) as db:
