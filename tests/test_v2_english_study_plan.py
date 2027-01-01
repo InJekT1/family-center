@@ -2,6 +2,8 @@ from pathlib import Path
 import re
 import unittest
 
+from tests.v2_asset_helpers import read_v2_template
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -9,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class EnglishStudyPlanTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
+        cls.template = read_v2_template(ROOT)
         cls.loader = (ROOT / "static/v2/english_loader.js").read_text(encoding="utf-8")
         cls.planner = (ROOT / "static/v2/english_study_plan.js").read_text(encoding="utf-8")
         cls.a2 = (ROOT / "static/v2/english_content_a2.js").read_text(encoding="utf-8")
