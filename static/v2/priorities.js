@@ -16,6 +16,14 @@
     const rows=[];
     (agenda.events||[]).filter(event=>event.starts_at).forEach(event=>rows.push({kind:"event",id:event.id,title:event.title,when:event.starts_at,completed:Boolean(event.is_completed),detail:"Событие",source:event}));
     (snapshot.priority_birthdays||snapshot.birthdays?.items||[]).filter(item=>item.next_date||Number.isFinite(Number(item.days_until))).forEach(item=>rows.push({kind:"birthday",id:item.id,title:item.person_name,when:item.next_date||(()=>{const d=new Date(todayDate);d.setDate(d.getDate()+Number(item.days_until||0));return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");})(),completed:false,detail:"День рождения",source:item}));
+    (snapshot.finance?.mandatory?.items||[]).forEach(item=>{
+      const dueDay=Number(item.due_day);if(!Number.isInteger(dueDay)||dueDay<1||dueDay>31)return;
+      const next=new Date(todayDate);const currentMonthDays=new Date(next.getFullYear(),next.getMonth()+1,0).getDate();
+      if(Math.min(dueDay,currentMonthDays)<next.getDate())next.setMonth(next.getMonth()+1,1);
+      const monthDays=new Date(next.getFullYear(),next.getMonth()+1,0).getDate();next.setDate(Math.min(dueDay,monthDays));
+      const when=[next.getFullYear(),String(next.getMonth()+1).padStart(2,"0"),String(next.getDate()).padStart(2,"0")].join("-");
+      rows.push({kind:"finance",id:item.id,title:item.title,when,completed:false,detail:"Обязательный платёж",source:item});
+    });
     const dayFloor=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
     const todayFloor=dayFloor(todayDate),weekFloor=dayFloor(weekEnd);
     const within=(v,end)=>{const k=dateKey(v);if(!k)return false;const d=new Date(k+"T00:00:00");const stamp=dayFloor(d);return stamp>=todayFloor&&stamp<end;};
@@ -42,9 +50,9 @@
       const date=new Date(item.when),key=dateKey(item.when),group=key===todayKey?"Сегодня":date.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"short"});
       if(group!==currentGroup){const header=document.createElement("div");header.className="fc-priority-day-heading";header.textContent=group;list.append(header);currentGroup=group;}
       const row=document.createElement("div");row.className="fc-priority-row fc-priority-row-"+item.kind;
-      const icon=document.createElement("span");icon.className="fc-priority-kind";icon.textContent=item.kind==="birthday"?"♡":"•";row.append(icon);
+      const icon=document.createElement("span");icon.className="fc-priority-kind";icon.textContent=item.kind==="birthday"?"♡":item.kind==="finance"?"₽":"•";row.append(icon);
       const copy=document.createElement("div");copy.className="fc-priority-copy";const title=document.createElement("strong");title.className="fc-priority-title";title.textContent=item.title||"Без названия";if(item.completed)title.classList.add("is-completed");
-      const meta=document.createElement("small");meta.className="fc-priority-meta";const time=item.kind==="birthday"?"":date.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});meta.textContent=item.detail+(time?" · "+time:"");copy.append(title,meta);row.append(copy);list.append(row);
+      const meta=document.createElement("small");meta.className="fc-priority-meta";const time=item.kind==="birthday"?"":date.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});meta.textContent=item.detail+(time?" · "+time:"")+(item.kind==="finance"&&Number(item.source?.expected_amount)>0?" · "+Number(item.source.expected_amount).toLocaleString("ru-RU")+" ₽":"");copy.append(title,meta);row.append(copy);list.append(row);
     });
   };
   window.FCV2Priorities={render};
