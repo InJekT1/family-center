@@ -154,13 +154,17 @@ class V2BootstrapTests(unittest.TestCase):
         self.assertEqual(self.login().status_code, 200)
         csrf_token = self.client.cookies.get("fc_v2_csrf")
         headers = {"x-csrf-token": csrf_token}
-        for entry_type, category, amount in (
-            ("income", "Зарплата", 1250.00),
-            ("expense", "Продукты", 320.00),
+        initial_finance = self.client.get("/api/v2/dashboard/snapshot").json()["finance"]
+        period_start = date.fromisoformat(initial_finance["period"]["start_date"])
+        income_date = date(period_start.year, period_start.month, 20)
+        for entry_type, category, amount, occurred_on in (
+            ("income", "Зарплата", 1250.00, income_date),
+            ("expense", "Продукты", 320.00, date.today()),
         ):
             created = self.client.post(
                 "/api/v2/finance/transactions",
-                json={"entry_type": entry_type, "category": category, "amount": amount, "is_shared": True},
+                json={"entry_type": entry_type, "category": category, "amount": amount,
+                      "is_shared": True, "occurred_on": occurred_on.isoformat()},
                 headers=headers,
             )
             self.assertEqual(created.status_code, 201, created.text)
