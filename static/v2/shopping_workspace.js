@@ -39,6 +39,7 @@
     });
     try { window.localStorage.setItem("fc-v2-shopping-tab", tab); } catch (_) {}
   };
+  window.FCV2.setShoppingTab = setShoppingTab;
   shoppingTabs.forEach((button) => button.addEventListener("click", () => setShoppingTab(button.dataset.shoppingTab)));
   let initialShoppingTab = "list";
   try {
