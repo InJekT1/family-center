@@ -7,7 +7,7 @@
     const cacheKey = "fc-v2-cached-snapshot";
     const offlineBanner = document.getElementById("offline-banner");
     const clearCache = () => { try { window.localStorage.removeItem(cacheKey); } catch (_) {} };
-    const isUnauthorized = error => /HTTP 40[13]\\b/.test(String(error?.message || ""));
+    const isUnauthorized = error => /HTTP 40[13]\b/.test(String(error?.message || ""));
     let cached = null;
     try {
       const parsed = JSON.parse(window.localStorage.getItem(cacheKey) || "null");
