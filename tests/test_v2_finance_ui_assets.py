@@ -1,6 +1,13 @@
 import unittest
 from pathlib import Path
 
+def _read_v2_styles(root):
+    css_dir = root / "static/v2/css"
+    return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
+        "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
+    ))
+
+
 
 class V2FinanceUiAssetTests(unittest.TestCase):
     def test_savings_goal_progress_is_rendered_accessibly(self):
@@ -10,7 +17,7 @@ class V2FinanceUiAssetTests(unittest.TestCase):
         self.assertIn("target_remaining", finance)
         self.assertIn('role", "progressbar"', finance)
         self.assertIn("Цель достигнута", finance)
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
         self.assertIn(".fc-finance-goal-track", styles)
         self.assertIn(".fc-finance-goal-progress", styles)
 
@@ -63,7 +70,7 @@ class V2FinanceUiAssetTests(unittest.TestCase):
     def test_transaction_edit_and_archive_use_inline_controls_and_cent_validation(self):
         root = Path(__file__).resolve().parents[1]
         finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
         self.assertIn("fc-finance-edit-form", finance)
         self.assertIn(r"/^\d+([.,]\d{1,2})?$/", finance)
         self.assertIn('method: "PATCH"', finance)
