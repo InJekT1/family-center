@@ -204,7 +204,7 @@
   let shoppingStoreFilter = "";
   let showAllShoppingItems = false;
   let shoppingSelectionMode = false;
-  const selectedShoppingIds = new Set();
+  let selectedShoppingIds = new Set();
   let showAllShoppingStores = false;
   let activeShoppingStoreGroup = "";
   const expandedShoppingStores = new Set();
@@ -232,6 +232,8 @@
     set showAllShoppingStores(value) { showAllShoppingStores = value; },
     get expandedShoppingStores() { return expandedShoppingStores; },
     set expandedShoppingStores(value) { expandedShoppingStores = value; },
+    get activeSection() { return activeSection; },
+    set activeSection(value) { activeSection = value; },
     get shoppingAccordionInitialized() { return shoppingAccordionInitialized; },
     set shoppingAccordionInitialized(value) { shoppingAccordionInitialized = value; }
   };
