@@ -15,13 +15,13 @@ STORE_ALIASES = {
     "wildberries": "Wildberries",
 }
 STORE_PATTERN = re.compile(
-    r"(?<!\\w)(?:в|во|на|из)\\s+([а-яёa-z0-9]+)(?!\\w)", re.IGNORECASE
+    r"(?<!\w)(?:в|во|на|из)\s+([а-яёa-z0-9]+)(?!\w)", re.IGNORECASE
 )
-NUMBER = r"(?:\\d+(?:[.,]\\d+)?|полтора|полторы|полкило|полкилограмма)"
-UNIT = r"(?:кг|килограмм(?:а|ов)?|г|гр|грамм(?:а|ов)?|л|литр(?:а|ов)?|мл|миллилитр(?:а|ов)?|шт\\.?|штук(?:а|и)?|десят(?:ок|ка|ка)|дес\\.?|уп\\.?|упаковк(?:а|и)?)"
-QTY_RE = re.compile(rf"(?<!\\w)({NUMBER})\\s*({UNIT})(?!\\w)", re.IGNORECASE)
-TRAILING_QTY_RE = re.compile(rf"(.+?)\\s+({NUMBER})\\s*({UNIT})$", re.IGNORECASE)
-LEADING_QTY_RE = re.compile(rf"^({NUMBER})\\s*({UNIT})\\s+(.+)$", re.IGNORECASE)
+NUMBER = r"(?:\d+(?:[.,]\d+)?|полтора|полторы|полкило|полкилограмма)"
+UNIT = r"(?:кг|килограмм(?:а|ов)?|г|гр|грамм(?:а|ов)?|л|литр(?:а|ов)?|мл|миллилитр(?:а|ов)?|шт\.?|штук(?:а|и)?|десят(?:ок|ка|ка)|дес\.?|уп\.?|упаковк(?:а|и)?)"
+QTY_RE = re.compile(rf"(?<!\w)({NUMBER})\s*({UNIT})(?!\w)", re.IGNORECASE)
+TRAILING_QTY_RE = re.compile(rf"(.+?)\s+({NUMBER})\s*({UNIT})$", re.IGNORECASE)
+LEADING_QTY_RE = re.compile(rf"^({NUMBER})\s*({UNIT})\s+(.+)$", re.IGNORECASE)
 NOUNS = {
     "картошка": "Картошка", "картошку": "Картошка", "картошки": "Картошка", "картофель": "Картофель", "моркови": "Морковь",
     "морковку": "Морковь", "лука": "Лук", "яиц": "Яйца", "яйца": "Яйца",
@@ -94,7 +94,7 @@ def _split_product_segment(segment: str) -> list[str]:
 
 def parse_voice_shopping(phrase: str) -> list[dict]:
     """Split one utterance into store-scoped product records."""
-    text = re.sub(r"\\s+", " ", (phrase or "").strip().lower())
+    text = re.sub(r"\s+", " ", (phrase or "").strip().lower())
     if not text: return []
     matches = list(STORE_PATTERN.finditer(text))
     segments: list[tuple[str, str]] = []
@@ -110,9 +110,9 @@ def parse_voice_shopping(phrase: str) -> list[dict]:
             segments.append((store, text[match.end():end]))
     results = []
     for store, segment in segments:
-        segment = re.sub(r"\\b(?:а\\s+)?(?:потом|затем)\\b", ",", segment)
+        segment = re.sub(r"\b(?:а\s+)?(?:потом|затем)\b", ",", segment)
         # Commas/and delimit products; quantities remain attached to their noun.
-        parts = re.split(r"\\s*,\\s*|\\s+и\\s+", segment)
+        parts = re.split(r"\s*,\s*|\s+и\s+", segment)
         parts = [piece for part in parts for piece in _split_product_segment(part)]
         for part in parts:
             item = _parse_product(part, store)
@@ -121,7 +121,7 @@ def parse_voice_shopping(phrase: str) -> list[dict]:
 
 
 def _ingredient_name(name: str) -> str:
-    clean = re.sub(r"\\s+", " ", name.strip(" -—,:;"))
+    clean = re.sub(r"\s+", " ", name.strip(" -—,:;"))
     key = clean.casefold()
     return NOUNS.get(key, clean[:1].upper() + clean[1:] if clean else "")
 
@@ -133,12 +133,12 @@ def aggregate_ingredients(ingredients: list[str]) -> list[str]:
     for raw in ingredients:
         text = str(raw or "").strip()
         if not text: continue
-        if re.search(r"\\b(?:ч\\.?\\s*л\\.?|ст\\.?\\s*л\\.?|щепотк)", text, re.I):
-            pantry.append(_ingredient_name(re.sub(r"\\s*[-—:]?\\s*\\d.*$", "", text)) + " — проверить наличие дома")
+        if re.search(r"\b(?:ч\.?\s*л\.?|ст\.?\s*л\.?|щепотк)", text, re.I):
+            pantry.append(_ingredient_name(re.sub(r"\s*[-—:]?\s*\d.*$", "", text)) + " — проверить наличие дома")
             continue
-        match = re.match(rf"^(.+?)\\s*[-—:]?\\s*({NUMBER})\\s*({UNIT})$", text, re.I)
+        match = re.match(rf"^(.+?)\s*[-—:]?\s*({NUMBER})\s*({UNIT})$", text, re.I)
         if not match:
-            match = re.match(rf"^({NUMBER})\\s*({UNIT})\\s+(.+)$", text, re.I)
+            match = re.match(rf"^({NUMBER})\s*({UNIT})\s+(.+)$", text, re.I)
             if match:
                 name, number, unit = match.group(3), match.group(1), match.group(2)
             else:
