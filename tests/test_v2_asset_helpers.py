@@ -48,7 +48,7 @@ class V2AssetHelperTests(unittest.TestCase):
 
             styles = read_v2_styles(root)
 
-            self.assertEqual(styles, "\\n".join(names))
+            self.assertEqual(styles, "\n".join(names))
 
 
 if __name__ == "__main__":
