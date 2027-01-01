@@ -31,7 +31,11 @@ def _workspace_users_for_record(db, user, model, record):
 
     recipients = set([owner_id] if owner_id is not None else [])
     if bool(getattr(record, "is_shared", False)) and owner_id is not None:
-        access_flag = "can_auto" if model is VehicleProfile else "can_health"
+        access_flag = (
+            "can_auto" if model is VehicleProfile
+            else "can_home" if model is Birthday
+            else "can_health"
+        )
         grants = db.scalars(select(WorkspaceAccess).where(
             WorkspaceAccess.owner_id == owner_id,
             WorkspaceAccess.is_active.is_(True),
@@ -160,6 +164,13 @@ def run_push_scheduler_tick(session_factory, timezone_name="Europe/Moscow"):
                     recipients = [u.id for u in db.scalars(select(User).where(User.family_id == payment.family_id)).all()]
                 elif payment.owner_id:
                     recipients = [payment.owner_id]
+                    if payment.is_shared and payment.workspace_owner_id:
+                        grants = db.scalars(select(WorkspaceAccess).where(
+                            WorkspaceAccess.owner_id == payment.workspace_owner_id,
+                            WorkspaceAccess.is_active.is_(True),
+                            WorkspaceAccess.can_finance.is_(True),
+                        )).all()
+                        recipients.extend(grant.member_id for grant in grants)
                 else:
                     recipients = []
                 _send_once(db, f"mandatory-payment:{payment.id}:{today_date.isoformat()}", recipients,
