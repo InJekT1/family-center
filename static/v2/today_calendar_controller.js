@@ -22,7 +22,28 @@
     return { start, end, query };
   };
 
-  const init = ({ getDate, setDate, getViewMode, setViewMode, getTodayDate, refresh }) => {
+  const createState = () => {
+    let selectedDate = "";
+    let viewMode = "day";
+    const localDateString = (value) => {
+      const pad = (part) => String(part).padStart(2, "0");
+      return value.getFullYear() + "-" + pad(value.getMonth() + 1) + "-" + pad(value.getDate());
+    };
+    return {
+      get selectedDate() { return selectedDate; },
+      set selectedDate(value) { selectedDate = value || ""; },
+      get viewMode() { return viewMode; },
+      set viewMode(value) { viewMode = value === "week" ? "week" : "day"; },
+      localDateString
+    };
+  };
+
+  const init = ({ state, refresh }) => {
+    const getDate = () => state.selectedDate;
+    const setDate = (value) => { state.selectedDate = value; };
+    const getViewMode = () => state.viewMode;
+    const setViewMode = (value) => { state.viewMode = value; };
+    const getTodayDate = () => state.localDateString(new Date());
     document.getElementById("calendar-view-mode")?.addEventListener("change", (event) => {
       setViewMode(event.target.value === "week" ? "week" : "day");
       refresh();
@@ -47,5 +68,5 @@
     };
   };
 
-  window.FCV2TodayCalendar = { buildAgendaQuery, init };
+  window.FCV2TodayCalendar = { buildAgendaQuery, createState, init };
 })();
