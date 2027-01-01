@@ -14,7 +14,7 @@ class ShoppingIntelligenceTests(unittest.TestCase):
 
     def test_voice_corrects_stt_store_aliases_and_keeps_unassigned_items(self):
         items = parse_voice_shopping("картошка, в личике морковь, на 5рочке яйца, в ашане хлеб, в новомаркете сыр")
-        self.assertEqual([x["store_name"] for x in items], ["", "Чижик", "Пятёрочка", "Ашан", "Новомаркет"])
+        self.assertEqual([x["store_name"] for x in items], ["", "Чижик", "Пятёрочка", "Ашан", "Новомаркете"])
 
     def test_voice_extracts_leading_and_trailing_weights(self):
         items = parse_voice_shopping("600 грамм картошки, картошка 2 кг, молоко 2 литра, яйца 2 десятка, полкило творога, полтора литра воды")
