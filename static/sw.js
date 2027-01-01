@@ -41,23 +41,19 @@ self.addEventListener("fetch", event => {
   const isManifest = url.pathname === "/manifest.json";
   if (!isNavigation && !isAsset && !isManifest) return;
 
+  const cachePromise = caches.open(CACHE_NAME);
+  const updatePromise = cachePromise.then(cache => fetch(request, { cache: "no-store" }).then(response => {
+    if (response.ok) return cache.put(request, response.clone()).then(() => response);
+    return response;
+  }));
+  // Keep the revalidation alive after returning a cached response.
+  event.waitUntil(updatePromise.then(() => undefined).catch(() => undefined));
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
+    const cache = await cachePromise;
     const cached = await cache.match(request, { ignoreVary: isNavigation });
-    const update = fetch(request, { cache: "no-store" }).then(response => {
-      if (response.ok && (isNavigation || isAsset || isManifest)) {
-        const safeResponse = response.clone();
-        return cache.put(request, safeResponse).then(() => response);
-      }
-      return response;
-    });
-    if (cached) {
-      // Return the local shell/asset immediately and refresh its cache in parallel.
-      event.waitUntil(update.then(() => undefined).catch(() => undefined));
-      return cached;
-    }
+    if (cached) return cached;
     try {
-      return await update;
+      return await updatePromise;
     } catch (error) {
       if (isNavigation) {
         const home = await cache.match("/");
