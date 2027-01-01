@@ -15,7 +15,7 @@
     const agenda=snapshot.priority_agenda||snapshot.calendar_agenda||{};
     const rows=[];
     (agenda.events||[]).filter(event=>event.starts_at).forEach(event=>rows.push({kind:"event",id:event.id,title:event.title,when:event.starts_at,completed:Boolean(event.is_completed),detail:"Событие",source:event}));
-    (snapshot.priority_birthdays||snapshot.birthdays?.items||[]).filter(item=>item.next_date||Number.isFinite(Number(item.days_until))).forEach(item=>rows.push({kind:"birthday",id:item.id,title:item.person_name,when:item.next_date||(()=>{const d=new Date(todayDate);d.setDate(d.getDate()+Number(item.days_until||0));return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")).join("-");})(),completed:false,detail:"День рождения",source:item}));
+    (snapshot.priority_birthdays||snapshot.birthdays?.items||[]).filter(item=>item.next_date||Number.isFinite(Number(item.days_until))).forEach(item=>rows.push({kind:"birthday",id:item.id,title:item.person_name,when:item.next_date||(()=>{const d=new Date(todayDate);d.setDate(d.getDate()+Number(item.days_until||0));return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");})(),completed:false,detail:"День рождения",source:item}));
     const dayFloor=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
     const todayFloor=dayFloor(todayDate),weekFloor=dayFloor(weekEnd);
     const within=(v,end)=>{const k=dateKey(v);if(!k)return false;const d=new Date(k+"T00:00:00");const stamp=dayFloor(d);return stamp>=todayFloor&&stamp<end;};
