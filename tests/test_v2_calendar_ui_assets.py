@@ -175,4 +175,4 @@ class V2DashboardFilterAndSummaryTests(unittest.TestCase):
         self.assertIn('id="today-todo-create-time-toggle"', template)
         self.assertIn('id="calendar-stats-summary"', template)
         self.assertIn('calendarStats.events_upcoming_7d', script)
-        self.assertIn('due_at:dueAt', script)
+        self.assertIn('due_at:item.time?getTodayDate()+"T"+item.time+":00":null', script)
