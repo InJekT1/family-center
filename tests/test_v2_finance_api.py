@@ -204,12 +204,12 @@ class V2FinanceApiTests(unittest.TestCase):
         shared = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "income", "category": "Зарплата", "amount": 100000,
             "is_salary_contribution": True,
-            "occurred_on": (date.today() - timedelta(days=10)).isoformat(),
+            "occurred_on": date.today().isoformat(),
         }, headers=self.headers())
         personal = self.client.post("/api/v2/finance/transactions", json={
             "entry_type": "expense", "category": "Личное", "amount": 2500,
             "is_personal": True,
-            "occurred_on": (date.today() - timedelta(days=10)).isoformat(),
+            "occurred_on": date.today().isoformat(),
         }, headers=self.headers())
         self.assertEqual(shared.status_code, 201)
         self.assertEqual(personal.status_code, 201)
