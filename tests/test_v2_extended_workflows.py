@@ -9,6 +9,7 @@ from app.v2.core.database import Base, build_engine, build_session_factory
 from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
+from app.v2.modules.finance.models import FinanceCycleSettings
 from app.v2.modules.identity.models import User
 from app.v2.modules.finance.models import FinanceCycleSettings
 
