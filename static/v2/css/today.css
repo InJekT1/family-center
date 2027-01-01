@@ -584,3 +584,161 @@
 #today-shopping-details .fc-today-shopping-heading{font-size:14px}
 #today-shopping-details .fc-today-shopping-open{padding:5px 8px;font-size:11px}
 }
+
+
+/* Today cards: one consistent right edge for every disclosure control. */
+#today-priority-details > summary,
+#today-budget-details > summary,
+#today-todos-details > summary,
+#today-shopping-details > summary {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+  list-style:none;
+}
+#today-priority-details > summary::-webkit-details-marker,
+#today-budget-details > summary::-webkit-details-marker,
+#today-todos-details > summary::-webkit-details-marker,
+#today-shopping-details > summary::-webkit-details-marker { display:none; }
+#today-priority-details > summary::marker,
+#today-budget-details > summary::marker,
+#today-todos-details > summary::marker,
+#today-shopping-details > summary::marker { content:""; }
+#today-priority-details .fc-card-collapse,
+#today-budget-details .fc-card-collapse,
+#today-todos-details .fc-card-collapse,
+#today-shopping-details .fc-card-collapse {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 28px;
+  width:28px;
+  min-width:28px;
+  height:28px;
+  min-height:28px;
+  margin-left:auto;
+  padding:0;
+  box-sizing:border-box;
+  line-height:1;
+}
+#today-priority-details .fc-today-priority-title {
+  flex:0 0 auto;
+  min-width:max-content;
+  white-space:nowrap;
+  overflow:visible;
+  text-overflow:clip;
+}
+#today-priority-details .fc-today-priority-tools { gap:4px; }
+#today-priority-details .fc-summary-chip {
+  padding:3px 7px;
+  font-size:11px;
+}
+#today-priority-details .fc-priority-filter { gap:4px; }
+#today-priority-details .fc-priority-filter button { padding:3px 7px; font-size:11px; }
+#today-budget-details > .fc-today-budget-summary { gap:7px; }
+#today-budget-details > .fc-today-budget-summary > .fc-card-title {
+  flex:1 1 auto;
+  min-width:0;
+  white-space:nowrap;
+}
+#today-budget-details .fc-wallet-budget-action {
+  flex:0 0 auto;
+  min-height:28px;
+  padding:4px 10px;
+  font-size:12px;
+  white-space:nowrap;
+}
+#today-budget-details .fc-today-fund-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:5px;
+  margin-top:7px;
+}
+#today-budget-details .fc-wallet-mini {
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  min-width:0;
+  padding:7px 5px;
+  border-radius:10px;
+  text-align:left;
+}
+#today-budget-details .fc-wallet-mini-title {
+  display:block;
+  width:100%;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:10px;
+  line-height:1.2;
+}
+#today-budget-details .fc-wallet-mini > strong {
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin-top:3px;
+  overflow:hidden;
+  text-overflow:clip;
+  white-space:nowrap;
+  font-size:12px;
+  font-weight:700;
+  letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;
+}
+#today-budget-details .fc-wallet-budget-tile strong {
+  color:var(--fc-text);
+}
+#today-budget-details .fc-wallet-budget-tile.is-negative strong,
+#today-budget-details .fc-wallet-budget-tile[data-negative="true"] strong {
+  color:var(--fc-red,#df7770);
+}
+#today-shopping-details .fc-today-shopping-mini-tools {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  flex:0 0 auto;
+  margin-left:auto;
+}
+#today-shopping-details .fc-today-shopping-heading {
+  flex:1 1 auto;
+  min-width:0;
+  overflow:visible;
+  text-overflow:clip;
+  letter-spacing:normal;
+  font-size:14px;
+}
+#today-shopping-details .fc-today-shopping-open {
+  flex:0 0 auto;
+  min-height:28px;
+  padding:5px 9px;
+  font-size:11px;
+  white-space:nowrap;
+}
+#today-shopping-details .fc-today-shopping-mini-tools .fc-card-collapse { margin-left:0; }
+@media (max-width:430px) {
+  #today-priority-details .fc-today-priority-title { font-size:12px; }
+  #today-priority-details .fc-priority-title-full { display:none; }
+  #today-priority-details .fc-priority-title-short { display:inline; }
+  #today-priority-details .fc-summary-chip { padding:3px 7px; font-size:11px; }
+  #today-priority-details .fc-priority-filter { gap:4px; }
+  #today-priority-details .fc-priority-filter button { padding:3px 7px; font-size:11px; }
+  #today-budget-details .fc-today-fund-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
+  #today-budget-details .fc-wallet-mini { padding:7px 5px; }
+  #today-budget-details .fc-wallet-mini > strong { font-size:12px; }
+  #today-budget-details .fc-wallet-budget-action { padding:4px 8px; font-size:11px; }
+  #today-shopping-details .fc-today-shopping-heading { font-size:13px; }
+}
+@media (max-width:379px) {
+  #today-priority-details .fc-today-priority-title { flex-shrink:0; }
+  #today-priority-details .fc-priority-title-full { display:none; }
+  #today-priority-details .fc-priority-title-short { display:inline; }
+  #today-budget-details > .fc-today-budget-summary { gap:4px; }
+  #today-budget-details > .fc-today-budget-summary > .fc-card-title { font-size:11px; gap:4px; }
+  #today-budget-details .fc-wallet-budget-action { padding-inline:6px; font-size:10px; }
+  #today-shopping-details .fc-today-shopping-heading { font-size:12px; }
+  #today-shopping-details .fc-today-shopping-open { padding-inline:6px; font-size:10px; }
+}
