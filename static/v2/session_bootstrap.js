@@ -7,13 +7,15 @@
     const cacheKey = "fc-v2-cached-snapshot";
     const offlineBanner = document.getElementById("offline-banner");
     const clearCache = () => { try { window.localStorage.removeItem(cacheKey); } catch (_) {} };
-    const isUnauthorized = error => /HTTP 401\\b/.test(String(error?.message || ""));
+    const isUnauthorized = error => /HTTP 40[13]\\b/.test(String(error?.message || ""));
     let cached = null;
     try {
       const parsed = JSON.parse(window.localStorage.getItem(cacheKey) || "null");
       if (parsed && parsed.snapshot && typeof parsed.snapshot === "object"
           && (parsed.selectedWorkspaceOwnerId ?? null) === (selectedWorkspaceOwnerId ?? null)) {
         cached = parsed;
+      } else if (parsed) {
+        clearCache();
       }
     } catch (_) { clearCache(); }
 
@@ -54,4 +56,4 @@
         if (loginMessage) loginMessage.textContent = error.message || "Не удалось подключиться.";
       }
     })();
-  };})();
+  };\n})();
