@@ -11,6 +11,7 @@ from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
 from app.v2.modules.identity.models import User
+from tests.v2_asset_helpers import read_v2_template
 
 
 class V2RecipesMealsApiTests(unittest.TestCase):
