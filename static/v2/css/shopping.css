@@ -528,3 +528,17 @@ html[data-fc-section="shopping"] #family-status-card {
 #vehicle-card .fc-vehicle-empty-intro{margin:8px 0;color:var(--fc-muted)}
 #vehicle-card .fc-vehicle-empty-intro strong{display:block;color:var(--fc-text);font-size:16px}
 #vehicle-card .fc-vehicle-empty-intro p{margin:4px 0;font-size:12px}
+/* Compact quantity editor in the primary shopping composer. */
+#shopping-entry .fc-shopping-form {
+  grid-template-columns: minmax(0,1fr) 76px minmax(82px,.62fr) 40px 40px !important;
+}
+#shopping-entry .fc-shopping-form input[name="quantity"] {
+  min-width:0; width:100%; padding-inline:6px; font-size:12px;
+}
+@media(max-width:600px) {
+  #shopping-entry .fc-shopping-form { grid-template-columns:minmax(0,1fr) 72px 40px 40px !important; }
+  #shopping-entry .fc-shopping-form input[name="quantity"] { grid-column:2; grid-row:1; }
+  #shopping-entry .fc-shopping-form select { grid-column:1 / 3; grid-row:2; }
+  #shopping-entry .fc-shopping-form .fc-shopping-voice { grid-column:3; grid-row:1; }
+  #shopping-entry .fc-shopping-form button[type="submit"] { grid-column:4; grid-row:1; }
+}
