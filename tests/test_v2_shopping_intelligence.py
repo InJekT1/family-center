@@ -33,6 +33,8 @@ class ShoppingIntelligenceTests(unittest.TestCase):
         self.assertIn("Творог — 250 г", result)
         self.assertIn("Соль — проверить наличие дома", result)
         self.assertIn("Укроп — 1 пучок", result)
+        garlic = aggregate_ingredients(["Чеснок 2 зубчика", "чеснока 3 зубчика"])
+        self.assertIn("Чеснок — 1 головка (нужно 5 зубч.)", garlic)
 
 
 if __name__ == "__main__":
