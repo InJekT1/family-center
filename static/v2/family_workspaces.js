@@ -5,7 +5,7 @@
   const grid=document.querySelector(".fc-grid"); if(!grid)return;
   const sourceIds=["calendar-card","birthdays-card","vehicle-card","storage-card","medication-card"];
   const cards=Object.fromEntries(sourceIds.map(id=>[id,document.getElementById(id)]));
-  if(!cards["calendar-card"]||!cards["vehicle-card"]||!cards["storage-card"]||!cards["medication-card"])return;
+  if(!sourceIds.some(id=>cards[id]))return;
   const section=grid.querySelector('[data-section="family"]')?.parentElement;
   const hub=document.createElement("section");hub.className="fc-family-hub-grid";hub.dataset.section="family";hub.setAttribute("aria-label","Семья и быт");
   const specs=[
@@ -13,8 +13,7 @@
     {key:"vehicle",title:"Автомобиль",icon:"⌁",summary:"Пробег, масло и фонды",ids:["vehicle-card"]},
     {key:"home",title:"Дом и вещи",icon:"⌂",summary:"Каталог, гарантии и обслуживание",ids:["storage-card"]},
     {key:"medication",title:"Курсы лекарств",icon:"＋",summary:"Активные курсы на сегодня",ids:["medication-card"]},
-
-  ];
+  ].map(spec=>({...spec,ids:spec.ids.filter(id=>cards[id])})).filter(spec=>spec.ids.length);
   const workspaces={};
   specs.forEach(spec=>{
     const tile=document.createElement("button");tile.type="button";tile.className="fc-family-hub-tile";tile.dataset.familyHubTile=spec.key;
