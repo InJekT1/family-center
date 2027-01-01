@@ -39,9 +39,9 @@
       refresh();
     });
     const shiftDate = (amount) => {
-      const current = getDate() || new Date().toLocaleDateString("en-CA");
+      const current = getDate() || getTodayDate();
       const date = new Date(current + "T12:00:00");
-      date.setDate(date.getDate() + amount);
+      date.setDate(date.getDate() + amount * (getViewMode() === "week" ? 7 : 1));
       setDate(date.toLocaleDateString("en-CA"));
       refresh();
     };
