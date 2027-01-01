@@ -1694,9 +1694,6 @@
     });
   }
 
-  const receiptsList = document.getElementById("shopping-receipts-archive-list");
-  const receiptsClear = document.getElementById("shopping-receipts-clear");
-  let receiptsLoaded = false;
   const shoppingManagement = window.FCV2?.initShoppingManagement?.({
     apiRequest,
     showDashboard,
@@ -1713,7 +1710,6 @@
   const renderShoppingStoreManager = shoppingManagement?.renderShoppingStoreManager || (() => {});
   const updateShoppingSelectionControls = shoppingManagement?.updateShoppingSelectionControls || (() => {});
   const quickShoppingForm = document.getElementById("quick-shopping-form");
-  const quickStorePicker = quickShoppingForm?.elements.store_name;
   const shoppingEntry = window.FCV2?.initShoppingEntry?.({
     apiRequest,
     showDashboard,
