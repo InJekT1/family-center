@@ -18,7 +18,6 @@
   let selectedWorkspaceOwnerId = null;
   try { const savedOwner = Number(window.localStorage.getItem("fc-v2-workspace-owner")); if (Number.isInteger(savedOwner) && savedOwner > 0) selectedWorkspaceOwnerId = savedOwner; } catch (_) {}
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
-  window.FCV2?.initThemeUI?.({ getCsrfToken, apiRequest: (url, options) => apiRequest(url, options) });
 
   window.FCV2?.initFamilyHubSummaries?.({ getSnapshot: () => latestDashboardSnapshot });
   window.FCV2?.initFamilyWorkspaces?.({ getSnapshot: () => latestDashboardSnapshot, updateSummaries: (snapshot) => window.FCV2.updateFamilyHubSummaries(snapshot) });
@@ -44,7 +43,7 @@
     state: navigationState
   }) || (() => {});
   const sessionView = window.FCV2?.initSessionView?.({
-    clearDashboardNote, loginPanel, authLoading, dashboard, logoutButton, sectionTargets, setSection
+    clearDashboardNote: window.FCV2?.clearDashboardNote || (() => {}), loginPanel, authLoading, dashboard, logoutButton, sectionTargets, setSection
   }) || {};
   const setView = sessionView.setView || (() => {});
 
@@ -54,6 +53,7 @@
   const getCsrf = apiRuntime.getCsrf || (async () => {});
   const apiRequest = apiRuntime.apiRequest || (async () => { throw new Error("API runtime не загружен."); });
   const getCsrfToken = apiRuntime.getCsrfToken || (() => "");
+  window.FCV2?.initThemeUI?.({ getCsrfToken, apiRequest });
 
 
 
@@ -220,7 +220,7 @@
   });
 
   settingsController = window.FamilyCenterSettings?.init({
-    apiRequest, refreshDashboard: showDashboard, root
+    apiRequest, refreshDashboard: showDashboard, root: document.documentElement
   });
 
   (async () => {
@@ -262,7 +262,7 @@
 
   window.FCV2?.initAuthForms?.({
     loginForm, loginMessage, loginButton, loginPassword, getCsrf,
-    getCsrfToken: () => csrfToken, showDashboard, clearDashboardNote
+    getCsrfToken, showDashboard, clearDashboardNote: window.FCV2?.clearDashboardNote || (() => {})
   });
   window.FCV2?.initFinanceForms?.({ apiRequest, showDashboard });
   window.FCV2?.initQuickTaskEntry?.({
