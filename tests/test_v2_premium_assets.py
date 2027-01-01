@@ -116,6 +116,10 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('Закрыть чек (', self.script)
         self.assertIn('"/api/v2/shopping/items/checkout"', self.script)
         self.assertIn('values.get("add_to_budget") !== null', self.script)
+        self.assertIn('Чек закрыт: ', self.script)
+        self.assertIn('minimumFractionDigits: 0, maximumFractionDigits: 2', self.script)
+        self.assertIn('name="receipt_total"', self.template)
+        self.assertIn('id="shopping-checkout-fund"', self.template)
         self.assertIn('input[name=receipt_total]{font-size:16px!important}', self.css)
 
     def test_calendar_can_show_only_events_or_only_tasks(self):
