@@ -9,6 +9,7 @@
         headers: { "X-CSRF-Token": getCsrfToken() }
       });
       clearDashboardNote();
+      try { window.localStorage.removeItem("fc-v2-cached-snapshot"); } catch (_) {}
       setView(false, true);
       loginMessage.textContent = "Вы вышли из аккаунта.";
     } catch (_) {
