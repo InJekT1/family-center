@@ -25,6 +25,7 @@
   };
   const clearProductEntry = () => {
     if (productInput) productInput.value = "";
+    if (quickShoppingForm?.elements.quantity) quickShoppingForm.elements.quantity.value = "";
     if (productSuggestions) { productSuggestions.hidden = true; productSuggestions.replaceChildren(); }
     if (frequentProducts) { frequentProducts.hidden = true; frequentProducts.replaceChildren(); }
     productInput?.focus({ preventScroll: true });
@@ -162,7 +163,11 @@
     voiceFinalizing = true;
     stopVoiceMeter();
     const phrase = voiceFinalTranscript.trim();
-    let products = [];\n    try { products = await parseVoicePhrase(phrase); } catch (error) {\n      if (voiceStatus) voiceStatus.textContent = "Не удалось разобрать диктовку: " + error.message;\n      voiceFinalizing = false; return;\n    }
+    let products = [];
+    try { products = await parseVoicePhrase(phrase); } catch (error) {
+      if (voiceStatus) voiceStatus.textContent = "Не удалось разобрать диктовку: " + error.message;
+      voiceFinalizing = false; return;
+    }
     if (voicePanel) voicePanel.hidden = true;
     if (voiceButton) voiceButton.hidden = false;
     if (voiceStopButton) voiceStopButton.hidden = true;
@@ -253,7 +258,7 @@
     const submit = form.querySelector('button[type="submit"]');
     submit.disabled = true;
     try {
-      await addShoppingProduct(title);
+      await addShoppingProduct(title, form.elements.quantity?.value || "");
       clearProductEntry();
       await showDashboard();
       if (quickStorePicker) quickStorePicker.value = selectedStore;
