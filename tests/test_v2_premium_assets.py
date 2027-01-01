@@ -135,7 +135,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
 
     def test_today_checklist_replaces_the_legacy_tasks_card(self):
         self.assertNotIn('id="tasks-card"', self.template)
-        self.assertIn('id="today-todos-card"', self.template)
+        self.assertIn('id="today-todos-details"', self.template)
         self.assertIn('id="today-todos-list"', self.template)
         self.assertIn('id="today-todos-completed"', self.template)
         self.assertIn('id="today-todo-create-time-toggle"', self.template)
@@ -234,7 +234,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('localStorage.getItem(KEY) !== null', self.customizer)
         self.assertIn('state.compact = hasSavedLayout ? Boolean(state.compact) : true;', self.customizer)
         self.assertIn('state.layout = "essential"', self.customizer)
-        self.assertIn('"today-todos-card", "finance-card", "shopping-card"', self.customizer)
+        self.assertIn('"today-todos-details", "finance-card", "shopping-card"', self.customizer)
 
     def test_dashboard_customizer_supports_search_by_card_content_and_accessible_presets(self):
         self.assertIn('card.textContent || ""', self.customizer)
