@@ -94,7 +94,7 @@ def build_dashboard_router(session_dependency):
                     timezone_name=settings.timezone_name,
                 )
                 income_period = finance_service.get_or_create_transaction_period(
-                    db, user, "income", today, settings.timezone_name
+                    db, user, "income", current_period.start_date, settings.timezone_name
                 )
                 expense_rows = [
                     item for item in finance_service.list_transactions(db, user, current_period.id)
