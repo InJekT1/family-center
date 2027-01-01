@@ -1,6 +1,19 @@
 (() => {
   window.FCV2 = window.FCV2 || {};
   window.FCV2.initTaskRenderer = function ({ apiRequest, state, todayLocalDate }) {
+    if (!window.FCV2.todoRescheduleOutsideClickReady) {
+      document.addEventListener("click", (event) => {
+        if (event.target.closest(".fc-todo-reschedule-menu") ||
+            event.target.closest(".fc-todo-time-badge")) return;
+        document.querySelectorAll("[data-reschedule-menu]").forEach((menu) => {
+          menu.hidden = true;
+          menu.closest(".fc-todo-reschedule-menu")
+            ?.querySelector(".fc-todo-reschedule")
+            ?.setAttribute("aria-expanded", "false");
+        });
+      });
+      window.FCV2.todoRescheduleOutsideClickReady = true;
+    }
     return function renderTasks(snapshot) {
           const taskOpenCount = document.getElementById("task-open-count");
           if (taskOpenCount) taskOpenCount.textContent = snapshot.tasks?.open ?? 0;
