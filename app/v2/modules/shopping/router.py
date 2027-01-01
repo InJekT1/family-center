@@ -5,9 +5,11 @@ from sqlalchemy.orm import Session
 from ..identity.auth import require_csrf
 from ..identity.dependencies import build_current_user_dependency
 from ..identity.models import User
+from ..family.models import WorkspaceAccess
 from . import service
 from .schemas import ShoppingItemCreate, ShoppingItemUpdate, ShoppingBatchPurchase, ShoppingRepeatPayload, ShoppingRepeatDatePayload, ShoppingRepeatStorePayload, ShoppingCheckoutPayload, ShoppingStoreCreate, ShoppingStoreUpdate
 from .intelligence import parse_voice_shopping
+from ..push.service import send_push_to_user
 
 
 def build_shopping_router(session_dependency):
@@ -143,6 +145,14 @@ def build_shopping_router(session_dependency):
             item = service.create_item(db, user, payload)
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+        if item.is_shared:
+            if user.family_id is not None:
+                recipients = db.scalars(select(User.id).where(User.family_id == user.family_id, User.id != user.id)).all()
+            else:
+                owner_id = getattr(user, "workspace_owner_id", None) or user.id
+                recipients = db.scalars(select(WorkspaceAccess.member_id).where(WorkspaceAccess.owner_id == owner_id, WorkspaceAccess.is_active.is_(True), WorkspaceAccess.can_shopping.is_(True), WorkspaceAccess.member_id != user.id)).all()
+            for recipient_id in recipients:
+                send_push_to_user(db, recipient_id, "🛒 Новая покупка в списке", item.title, "/?section=shopping", "shopping")
         return service.serialize_item(item, db)
 
     @router.get("/history")
