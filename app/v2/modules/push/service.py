@@ -20,6 +20,12 @@ KEYS_PATH = os.getenv("FC_VAPID_KEYS_PATH", "/data/vapid_keys_v2.json" if os.pat
 
 
 def get_vapid_keys() -> dict:
+    env_public = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+    env_private = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+    if bool(env_public) != bool(env_private):
+        raise RuntimeError("VAPID_PUBLIC_KEY и VAPID_PRIVATE_KEY должны быть заданы вместе")
+    if env_public and env_private:
+        return {"public_key": env_public, "private_key": env_private}
     if os.path.isfile(KEYS_PATH):
         try:
             with open(KEYS_PATH, "r", encoding="utf-8") as file:
@@ -43,7 +49,7 @@ def get_vapid_keys() -> dict:
     with open(KEYS_PATH, "w", encoding="utf-8") as file:
         json.dump(keys, file)
     return keys
-VAPID_CLAIMS = {"sub": "mailto:support@familycenter.app"}
+VAPID_CLAIMS = {"sub": os.getenv("VAPID_SUBJECT", "mailto:support@familycenter.app").strip()}
 DEFAULT_CATEGORIES = {"tasks": True, "calendar": True, "birthdays": True, "shopping": True, "health": True, "chat": True, "finance": True}
 
 
