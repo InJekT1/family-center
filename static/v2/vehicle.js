@@ -195,7 +195,7 @@
           if(vehicles.length>1){
             const picker=document.createElement("select");picker.className="fc-vehicle-title-picker";picker.setAttribute("aria-label","Выбрать автомобиль");
             vehicles.forEach(item=>{const option=document.createElement("option");option.value=String(item.id);option.textContent=item.name||item.make_model||("Автомобиль "+item.id);picker.append(option);});
-            picker.value=String(v.id);picker.addEventListener("change",()=>{activeVehicleId=Number(picker.value);loadAll()();});
+            picker.value=String(v.id);picker.addEventListener("change",()=>{activeVehicleId=Number(picker.value);loadAll();});
             identityLine.append(picker);
           }else{identityLine.append(title);}
           const add=document.createElement("button");add.type="button";add.className="fc-text-button fc-vehicle-add-link";add.textContent="＋ Авто";add.title="Добавить автомобиль";add.addEventListener("click",prepareCreate);
@@ -251,7 +251,7 @@
                 values.name=chosenVehicle.name;values.make_model=chosenVehicle.make_model||"";values.current_mileage=Number(chosenVehicle.current_mileage||0);values.last_oil_mileage=Number(chosenVehicle.last_oil_mileage||0);values.oil_interval=Number(chosenVehicle.oil_interval||10000);values.tank_volume=Number(chosenVehicle.tank_volume||55);values.oil_warn_km=Number(chosenVehicle.oil_warn_km||1000);values.plate=chosenVehicle.plate||"";values.osago_expires_on=chosenVehicle.osago_expires_on||null;values.parts_note=chosenVehicle.parts_note||"";values.is_shared=Boolean(chosenVehicle.is_shared);values.work_days_per_month=calc.days;values.commute_one_way_km=calc.commute;values.weekend_km_per_month=calc.weekend;values.avg_consumption=calc.consumption;values.fuel_price=calc.price;
                 await getContext().apiRequest("/api/v2/vehicles/"+targetVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(values)});
                 await smartVehicleFundTopup(Number(calc.total.toFixed(2)));
-                await loadAll()();await getContext().refresh?.();note("Параметры сохранены, фонд «Бензин» пополнен на "+money(calc.total)+".");
+                await loadAll();await getContext().refresh?.();note("Параметры сохранены, фонд «Бензин» пополнен на "+money(calc.total)+".");
               }catch(error){note(error.message);}
               finally{button.disabled=false;}
             });
@@ -361,7 +361,7 @@
               try{
                 const url="/api/v2/vehicles/"+v.id+"/maintenance"+(rule?"/"+rule.id:"");
                 await getContext().apiRequest(url,{method:rule?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
-                maintenanceDialog?.close();maintenanceEditor.replaceChildren();await loadAll()();note(rule?"Регламент обновлён.":"Регламент добавлен.");
+                maintenanceDialog?.close();maintenanceEditor.replaceChildren();await loadAll();note(rule?"Регламент обновлён.":"Регламент добавлен.");
               }catch(error){note(error.message);save.disabled=false;}
             });
             const presets=document.createElement("div");presets.className="fc-vehicle-maintenance-presets";
@@ -424,7 +424,7 @@
                     save.disabled=true;
                     try{
                       await getContext().apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id+"/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({serviced_on,mileage,amount,add_to_budget:budget.checked,fund_source:String(fd.get("fund_source")||"maintenance")})});
-                      completion.replaceChildren();await loadAll()();note("Обслуживание отмечено.");
+                      completion.replaceChildren();await loadAll();note("Обслуживание отмечено.");
                     }catch(error){note(error.message);save.disabled=false;}
                   });
                   completion.append(editor);mileageField.querySelector("input").focus();
@@ -432,7 +432,7 @@
                 row.append(complete,completion);
                 const editButton=document.createElement("button");editButton.type="button";editButton.className="fc-text-button";editButton.textContent="Изменить";editButton.addEventListener("click",()=>openMaintenanceEditor(rule));
                 const removeButton=document.createElement("button");removeButton.type="button";removeButton.className="fc-text-button";removeButton.textContent="Удалить";
-                bindTwoStepDelete(removeButton,async()=>{await getContext().apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id,{method:"DELETE"});await loadAll()();note("Регламент удалён.");});
+                bindTwoStepDelete(removeButton,async()=>{await getContext().apiRequest("/api/v2/vehicles/"+v.id+"/maintenance/"+rule.id,{method:"DELETE"});await loadAll();note("Регламент удалён.");});
                 row.append(editButton,removeButton);maintenanceList.append(row);
               });
               if(!result.items?.length)empty(maintenanceList,"Регламентов пока нет.");
@@ -490,7 +490,7 @@
             copy.append(title,meta);
             const amount=document.createElement("strong");amount.className="fc-vehicle-recent-log-amount";amount.textContent=Number(item.amount||0).toLocaleString("ru-RU")+" ₽";
             const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="×";remove.setAttribute("aria-label","Удалить запись: "+(rawTitle||type));
-            bindTwoStepDelete(remove,async()=>{await getContext().apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/"+item.id,{method:"DELETE"});await loadAll()();note("Запись удалена.");});
+            bindTwoStepDelete(remove,async()=>{await getContext().apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/"+item.id,{method:"DELETE"});await loadAll();note("Запись удалена.");});
             row.append(copy,amount,remove);host.append(row);
           });
           if(!latest.length)empty(host,"Записей пока нет.");
@@ -513,7 +513,7 @@
             const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Удалить";remove.setAttribute("aria-label","Удалить запись: "+item.title);
             bindTwoStepDelete(remove,async()=>{
               await getContext().apiRequest("/api/v2/vehicles/"+activeVehicleId+"/logs/"+item.id,{method:"DELETE"});
-              await loadAll()();note("Запись удалена.");
+              await loadAll();note("Запись удалена.");
             });
             row.append(copy,amount,remove);logs.append(row);
           });
@@ -563,7 +563,7 @@
             }else{
               await getContext().apiRequest("/api/v2/vehicles/"+activeVehicleId,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
             }
-            await loadAll()();
+            await loadAll();
             const settings=$("vehicle-form-slot")?.querySelector("details.fc-vehicle-settings")||form.closest("details.fc-vehicle-settings");
             if(settings)settings.open=false;
             if(editDialog?.open)editDialog.close();vehicleCreating=false;vehiclePreviousId=null;const deleteAction=editHost?.querySelector(".fc-vehicle-delete");if(deleteAction)deleteAction.hidden=false;
