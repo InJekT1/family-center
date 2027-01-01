@@ -1,56 +1,71 @@
-const CACHE_NAME = "family-center-v2-cache-v3";
+const CACHE_NAME = "family-center-v2-app-shell-v4";
+const APP_SHELL = ["/"];
 
-self.addEventListener("install", (event) => {
-    event.waitUntil(self.skipWaiting());
+self.addEventListener("install", event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.all(APP_SHELL.map(async path => {
+      try {
+        const response = await fetch(path, { cache: "no-store" });
+        if (response.ok) await cache.put(path, response);
+      } catch (_) {}
+    }));
+    await self.skipWaiting();
+  })());
 });
 
-self.addEventListener("activate", (event) => {
-    event.waitUntil((async () => {
-        const cacheNames = await caches.keys();
-        await Promise.all(cacheNames
-            .filter((name) => name !== CACHE_NAME)
-            .map((name) => caches.delete(name)));
-        await self.clients.claim();
-    })());
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(name => name !== CACHE_NAME && name.startsWith("family-center-v2-"))
+      .map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener("fetch", (event) => {
-    const request = event.request;
-    if (request.method !== "GET") return;
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-    const url = new URL(request.url);
+  // Authenticated API responses must never be persisted by the service worker.
+  if (url.pathname.startsWith("/api/")) {
+    event.respondWith(fetch(request, { cache: "no-store" }));
+    return;
+  }
 
-    // API данные всегда должны поступать непосредственно из сети.
-    if (url.origin === self.location.origin && url.pathname.startsWith("/api/")) {
-        event.respondWith(fetch(request, { cache: "no-store" }));
-        return;
+  const isNavigation = request.mode === "navigate"
+    || (url.pathname === "/" && request.headers.get("accept")?.includes("text/html"));
+  const isAsset = url.pathname.startsWith("/assets/v2/");
+  const isManifest = url.pathname === "/manifest.json";
+  if (!isNavigation && !isAsset && !isManifest) return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request, { ignoreVary: isNavigation });
+    const update = fetch(request, { cache: "no-store" }).then(response => {
+      if (response.ok && (isNavigation || isAsset || isManifest)) {
+        const safeResponse = response.clone();
+        return cache.put(request, safeResponse).then(() => response);
+      }
+      return response;
+    });
+    if (cached) {
+      // Return the local shell/asset immediately and refresh its cache in parallel.
+      event.waitUntil(update.then(() => undefined).catch(() => undefined));
+      return cached;
     }
-
-    const isNavigation = request.mode === "navigate" || (url.pathname === "/" && request.headers.get("accept")?.includes("text/html"));
-    const isV2Asset = url.origin === self.location.origin && url.pathname.startsWith("/assets/v2/");
-
-    if (!isNavigation && !isV2Asset) return;
-
-    // Network-first static fallback equivalent: fetch(event.request).catch(() => caches.match(event.request)).
-    // The async path below additionally refreshes the active cache and handles navigation fallback.
-    event.respondWith((async () => {
-        const cache = await caches.open(CACHE_NAME);
-        try {
-            const response = await fetch(request, { cache: "no-store" });
-            if (response.ok) {
-                await cache.put(request, response.clone());
-            }
-            return response;
-        } catch (error) {
-            const cached = await cache.match(request);
-            if (cached) return cached;
-            if (isNavigation) {
-                const cachedHome = await cache.match("/");
-                if (cachedHome) return cachedHome;
-            }
-            throw error;
-        }
-    })());
+    try {
+      return await update;
+    } catch (error) {
+      if (isNavigation) {
+        const home = await cache.match("/");
+        if (home) return home;
+      }
+      throw error;
+    }
+  })());
 });
 
 // Обработка системных Web Push уведомлений (iOS / Android)
