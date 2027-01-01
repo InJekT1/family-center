@@ -1,6 +1,12 @@
 from pathlib import Path
 import unittest
 
+from tests.v2_asset_helpers import read_v2_template
+
+def _read_v2_scripts(root):
+    return "\\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
+
+
 def _read_v2_styles(root):
     css_dir = root / "static/v2/css"
     return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
@@ -12,10 +18,10 @@ def _read_v2_styles(root):
 class V2DashboardFilterAssetTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.template = read_v2_template(self.root)
 
     def test_authenticated_app_defaults_to_today_and_restores_current_session(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(self.root)
         self.assertIn('setSection(initialized ? savedSection : "today")', script)
         self.assertIn('window.sessionStorage.getItem("fc-v2-session-initialized")', script)
         self.assertIn('window.localStorage.getItem("fc-v2-section")', script)
@@ -226,7 +232,7 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
 
     def test_active_section_is_reapplied_after_dashboard_and_customizer_updates(self):
         root = Path(__file__).resolve().parents[1]
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(root)
         customizer = (root / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
         self.assertIn("window.FCV2SetSection = setSection", script)
         self.assertIn("setSection(activeSection);", script)
@@ -247,7 +253,7 @@ class V2DashboardAdditionalWorkflowTests(unittest.TestCase):
 
     def test_english_word_cards_offer_slow_pronunciation(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(root)
         script = (root / "static/v2/english.js").read_text(encoding="utf-8")
         self.assertIn('id="english-word-speak-slow"', template)
         self.assertIn("speak(word.en, 0.62)", script)
