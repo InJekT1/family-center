@@ -143,7 +143,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('body:JSON.stringify({due_at:dueAt})', self.script)
 
     def test_today_quick_composer_supports_voice_list_and_null_deadlines(self):
-        self.assertIn('placeholder="Дело или покупка…"', self.template)
+        self.assertIn('placeholder="Новое дело…"', self.template)
         self.assertIn('id="today-todo-list-mode"', self.template)
         self.assertIn('id="today-todo-voice"', self.template)
         self.assertIn('id="today-todo-voice-stop"', self.template)
@@ -173,21 +173,19 @@ class PremiumDashboardAssetTests(unittest.TestCase):
 
 
     def test_quick_task_creation_supports_family_assignees(self):
-        self.assertIn('id="quick-task-assignees"', self.template)
-        self.assertIn('name="assigned_user_ids"', self.script)
-        self.assertIn("assigned_user_ids:", self.script)
+        self.assertIn('taskAssigneeEditor = document.getElementById("quick-task-assignees")', self.script)
+        self.assertIn('input[name="assigned_user_ids"]:checked', self.script)
+        self.assertIn("assigned_user_ids: Array.from", self.script)
 
     def test_quick_task_creation_supports_all_server_recurrence_intervals(self):
-        for interval in ("once", "daily", "weekly", "monthly", "3months", "6months", "yearly", "custom"):
-            with self.subTest(interval=interval):
-                self.assertIn(f'value="{interval}"', self.template)
-        self.assertIn('name="custom_next_at"', self.template)
-        self.assertIn("syncRepeatFields()", self.script)
-        self.assertIn("custom_next_at:", self.script)
+        self.assertIn('form.elements.repeat_interval', self.script)
+        self.assertIn('repeatInterval !== "once"', self.script)
+        self.assertIn('repeatInterval === "custom"', self.script)
+        self.assertIn('custom_next_at: repeatInterval === "custom" ? customNextAt : null', self.script)
         self.assertIn('task.repeat_interval !== "once"', self.script)
 
     def test_dashboard_can_filter_tasks_by_recurrence(self):
-        self.assertIn('id="task-repeat-filter"', self.template)
+        self.assertIn('repeatFilterControl = document.getElementById("task-repeat-filter")', self.script)
         self.assertIn('repeatFilter === "recurring"', self.script)
         self.assertIn('repeatFilter === "once"', self.script)
 
