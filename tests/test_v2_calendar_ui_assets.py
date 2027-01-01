@@ -139,14 +139,14 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.assertIn('id="quick-meal-form"', template)
         self.assertIn('item = document.createElement("button")', script)
-        self.assertIn('hiddenForm.elements.day_index.value = String(selectedWeekDay)', script)
+        self.assertIn('hiddenForm.elements.day_index.value = String(window.FCV2.selectedWeekDay)', script)
         self.assertIn('hiddenForm.elements.meal_type.value = mealType', script)
         self.assertIn('recipeSelect.value = slot?.recipe_id ? String(slot.recipe_id) : ""', script)
         self.assertIn('document.getElementById("meal-slot-dialog").showModal()', script)
 
     def test_quick_todo_parser_creates_today_deadlines_from_spoken_time(self):
         template = read_dashboard_template(self.root)
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = read_dashboard_scripts(self.root)
         parser = (self.root / "static/v2/family-center.js").read_text(encoding="utf-8")
         self.assertIn('id="today-todos-card"', template)
         self.assertIn('parseTodoUtterance', script)
@@ -183,7 +183,7 @@ class V2DashboardFilterAndSummaryTests(unittest.TestCase):
     def test_today_checklist_and_calendar_stats_are_visible(self):
         root = Path(__file__).resolve().parents[1]
         template = read_dashboard_template(root)
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = "\n".join(path.read_text(encoding="utf-8") for path in (root / "static/v2").glob("*.js"))
         self.assertNotIn('id="tasks-card"', template)
         self.assertIn('id="today-todos-card"', template)
         self.assertIn('id="today-todos-completed"', template)
