@@ -83,7 +83,7 @@ def ensure_shopping_funds(db: Session, user: User, timezone_name: str = "Europe/
     if user.family_id:
         period = get_or_create_current_period(db, user.family_id, today, timezone_name)
         income_period = (
-            get_or_create_transaction_period(db, user, "income", period.start_date, timezone_name)
+            get_or_create_transaction_period(db, user, "income", today, timezone_name)
             if cycle_mode == "salary_overlap" else period
         )
         # Salary-overlap income is assigned to the calendar month, while
