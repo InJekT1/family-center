@@ -228,17 +228,23 @@ def _add_ingredients_to_shopping(
     created: list[str] = []
     skipped: list[str] = []
     for ingredient in ingredients:
-        key = " ".join(ingredient.split()).casefold()
+        title, quantity, hint = ingredient, "", ""
+        if " — " in ingredient:
+            title, detail = ingredient.split(" — ", 1)
+            quantity = detail.split(" (", 1)[0].strip()
+            hint = detail.partition("(")[2].rstrip(")") if "(" in detail else ""
+        key = " ".join(title.split()).casefold()
         if key in existing_keys:
             skipped.append(ingredient)
             continue
         db.add(ShoppingItem(
             family_id=user.family_id, workspace_owner_id=workspace_owner_id(user),
-            created_by=user.id, title=ingredient,
-            quantity="", store_name=store_name, notes=notes,
+            created_by=user.id, title=title,
+            quantity=quantity, store_name=store_name,
+            notes=notes + ("; " + hint if hint else ""),
             is_shared=bool(getattr(user, "workspace_is_guest", False)),
         ))
-        created.append(ingredient)
+        created.append(title + ((" — " + quantity) if quantity else ""))
         existing_keys.add(key)
     db.commit()
     return {
