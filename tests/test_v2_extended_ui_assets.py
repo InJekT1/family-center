@@ -1,6 +1,8 @@
 from pathlib import Path
 import unittest
 
+from tests.v2_asset_helpers import read_v2_template, read_v2_styles
+
 def _read_v2_styles(root):
     css_dir = root / "static/v2/css"
     return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
@@ -12,9 +14,9 @@ def _read_v2_styles(root):
 class V2ExtendedUiAssetTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.template = read_v2_template(self.root)
         self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
-        self.styles = _read_v2_styles(self.root)
+        self.styles = read_v2_styles(self.root)
 
     def test_medication_courses_can_be_edited_and_dose_marks_undone(self):
         medication_router = (self.root / "app/v2/modules/extended/medication_router.py").read_text(encoding="utf-8")
@@ -157,7 +159,7 @@ class V2ProfileAndNotificationWorkflowTests(unittest.TestCase):
 
     def test_notification_categories_have_all_and_none_shortcuts(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(root)
         script = (root / "static/v2/extended.js").read_text(encoding="utf-8")
         self.assertIn('id="notification-categories-all"', template)
         self.assertIn('id="notification-categories-none"', template)
