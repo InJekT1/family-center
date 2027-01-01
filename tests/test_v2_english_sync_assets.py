@@ -1,11 +1,13 @@
 from pathlib import Path
 import unittest
 
+from tests.v2_asset_helpers import read_v2_template
+
 
 class V2EnglishSyncAssetTests(unittest.TestCase):
     def test_server_sync_is_loaded_and_profile_scoped(self):
         root = Path(__file__).resolve().parents[1]
-        html = (root / "templates" / "v2" / "today.html").read_text(encoding="utf-8")
+        html = read_v2_template(root)
         sync = (root / "static" / "v2" / "english_sync.js").read_text(encoding="utf-8")
         module = (root / "app" / "v2" / "modules" / "english_progress" / "module.py").read_text(encoding="utf-8")
         self.assertIn("english_sync.js", html)
