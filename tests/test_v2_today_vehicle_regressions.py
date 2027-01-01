@@ -64,10 +64,14 @@ class V2TodayVehicleRegressionTests(unittest.TestCase):
         self.assertIn('html[data-fc-section="today"] .fc-grid > [data-section]:not([data-section="today"])', premium)
         self.assertIn(".fc-card[hidden] { display: none !important; }", premium)
 
-    def test_service_worker_uses_network_first_for_static_assets(self):
+    def test_service_worker_uses_cache_first_with_background_revalidation(self):
         worker = (ROOT / "static/sw.js").read_text(encoding="utf-8")
-        self.assertIn("fetch(event.request).catch(() => caches.match(event.request))", worker)
-        self.assertNotIn("caches.put(", worker)
+        self.assertIn("const cached = await cache.match(request", worker)
+        self.assertIn("const updatePromise = cachePromise.then(cache => fetch(request, { cache: " + '"no-store"' + " })", worker)
+        self.assertIn("event.waitUntil(updatePromise.then(() => undefined).catch(() => undefined))", worker)
+        self.assertIn("await cache.put(request, response.clone())", worker)
+        self.assertIn('if (url.pathname.startsWith("/api/"))', worker)
+        self.assertIn('event.respondWith(fetch(request, { cache: "no-store" }))', worker)
 
     def test_v2_assets_are_fingerprinted_and_revalidated(self):
         template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
