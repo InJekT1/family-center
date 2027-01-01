@@ -280,22 +280,14 @@
     quickShoppingForm
   });
   window.FCV2?.initCalendarEntryForms?.({ apiRequest, showDashboard });
-  logoutButton?.addEventListener("click", async () => {
-    logoutButton.disabled = true;
-    try {
-      await fetch("/api/v2/auth/logout", {
-        method: "POST", credentials: "same-origin",
-        headers: { "X-CSRF-Token": getCsrfToken() }
-      });
-      clearDashboardNote();
-      setView(false, true);
-      loginMessage.textContent = "Вы вышли из аккаунта.";
-    } catch (_) {
-      loginMessage.textContent = "Не удалось завершить сеанс. Повторите попытку.";
-    } finally {
-      logoutButton.disabled = false;
-    }
+  window.FCV2?.initAuthSessionActions?.({
+    logoutButton,
+    getCsrfToken,
+    clearDashboardNote: window.FCV2?.clearDashboardNote || (() => {}),
+    setView,
+    loginMessage
   });
+
   window.FCV2?.initRecipeManagement?.({
     apiRequest,
     showDashboard,
