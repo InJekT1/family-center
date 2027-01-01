@@ -24,7 +24,8 @@ class V2AuthUiAssetsTests(unittest.TestCase):
         self.assertIn(".fc-password-toggle::before", styles)
 
     def test_login_error_keeps_credentials_for_correction(self):
-        login_handler = (ROOT / "static/v2/auth_forms.js").read_text(encoding="utf-8")
+        script = (ROOT / "static/v2/auth_forms.js").read_text(encoding="utf-8")
+        login_handler = script[script.index('loginForm?.addEventListener("submit"'):]
         self.assertIn("loginMessage.textContent = rateLimited", login_handler)
         self.assertIn("Проверьте раскладку, регистр букв и пароль", login_handler)
         self.assertIn("Подождите примерно", login_handler)
