@@ -6,8 +6,8 @@ import re
 
 
 def read_dashboard_template(root):
-    template = read_dashboard_template(root)
-    include_pattern = re.compile(r'{%\\s*include\\s+"([^"]+)"\\s*%}')
+    template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+    include_pattern = re.compile(r'{%\s*include\s+"([^"]+)"\s*%}')
 
     def expand(match):
         partial = root / "templates/v2" / match.group(1)
