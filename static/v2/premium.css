@@ -2528,3 +2528,36 @@ body:has(dialog[open]){overflow:hidden}
 #today-todos-list .fc-todo-time-badge.is-overdue{background:rgba(239,91,91,.13)!important;color:#e45d62!important}
 #today-todos-list .fc-todo-delete{width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;padding:0!important;border:0!important;background:transparent!important;font-size:17px!important}
 #today-todo-preview[hidden]{display:none!important}
+
+
+/* Today: dense, iPhone-safe task input and accordion groups. */
+#today-priority-details>.fc-today-priority-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap}
+.fc-today-priority-tools{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.fc-today-priority-tools .fc-priority-filter{display:inline-flex;gap:3px;margin:0}
+.fc-today-priority-tools .fc-priority-filter button{min-height:30px;padding:4px 8px;font-size:12px;white-space:nowrap}
+.fc-priority-task-count{border:0;background:transparent;color:var(--text-primary);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:2px 3px;min-height:28px}
+#today-priority-list .fc-priority-row-task{display:none!important}
+#today-todos-card .fc-today-quick-input-row{display:flex;width:100%;min-width:0;max-width:100%;box-sizing:border-box;align-items:center;gap:6px}
+#today-todos-card .fc-today-quick-input-row #today-quick-text{flex:1 1 0%;width:0;min-width:0;max-width:100%;box-sizing:border-box;font-size:16px!important}
+#today-todos-card input,#today-todos-card select,#today-todos-card textarea{font-size:16px!important;box-sizing:border-box}
+#today-todos-card .fc-today-quick-input-row button{flex:0 0 auto}
+#today-todos-list .fc-todo-group{margin:5px 0;border:1px solid var(--fc-border,var(--border-subtle));border-radius:11px;overflow:hidden;background:transparent}
+#today-todos-list .fc-todo-group-summary{display:flex;align-items:center;gap:8px;min-height:34px;padding:5px 9px;list-style:none;cursor:pointer;font-size:13px;font-weight:650}
+#today-todos-list .fc-todo-group-summary::-webkit-details-marker{display:none}
+#today-todos-list .fc-todo-group-count{margin-left:auto;min-width:22px;text-align:center;padding:1px 6px;border-radius:999px;background:var(--fc-surface-soft);font-size:11px}
+#today-todos-list .fc-todo-group-arrow{font-size:15px;transition:transform .16s ease}
+#today-todos-list .fc-todo-group[open] .fc-todo-group-arrow{transform:rotate(180deg)}
+#today-todos-list .fc-todo-group-items{padding:0 7px 4px}
+#today-todos-list .fc-todo-row{min-height:32px!important;padding:3px 1px!important;gap:7px!important;border:0!important;border-bottom:1px solid var(--fc-border-subtle,rgba(140,150,165,.12))!important;border-radius:0!important;background:transparent!important}
+#today-todos-list .fc-todo-title-button{min-height:26px!important;line-height:1.25!important}
+#today-todos-list .fc-todo-time-badge{font-size:11px!important;padding:2px 7px!important;min-height:23px!important}
+#today-todos-list .fc-todo-time-badge.is-overdue{color:#e45d62!important;background:rgba(228,93,98,.13)!important}
+#today-todos-list .fc-todo-reschedule{min-height:26px;padding:2px 7px;font-size:11px;white-space:nowrap}
+#today-todos-list .fc-todo-edit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#today-todos-list .fc-todo-edit-date,#today-todos-list .fc-todo-time-input{width:auto;min-width:118px;height:34px;padding:4px 7px;font-size:16px!important}
+@media(max-width:430px){
+  #today-priority-details>.fc-today-priority-summary{gap:5px}
+  .fc-today-priority-tools{gap:4px}
+  .fc-today-priority-tools .fc-priority-filter button{padding:4px 6px;font-size:11px}
+  #today-todos-list .fc-todo-row{gap:5px!important}
+}
