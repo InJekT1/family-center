@@ -98,7 +98,7 @@ def build_dashboard_router(session_dependency):
                 )
                 income_period = (
                     finance_service.get_or_create_transaction_period(
-                        db, user, "income", current_period.start_date, settings.timezone_name
+                        db, user, "income", today, settings.timezone_name
                     ) if cycle_mode == "salary_overlap" else current_period
                 )
                 expense_rows = [
