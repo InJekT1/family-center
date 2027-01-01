@@ -23,6 +23,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
             family = Family(name="Synthetic family", invite_code="extended-family")
             db.add(family)
             db.flush()
+            self.family_id = family.id
             db.add_all([
                 User(username="extended-owner", display_name="Owner", hashed_password=hash_password("owner password long enough"), family_id=family.id, is_admin=True),
                 User(username="extended-member", display_name="Member", hashed_password=hash_password("member password long enough"), family_id=family.id),
@@ -158,7 +159,7 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         # so this case verifies the income-window query rather than period_id alone.
         with Session(self.engine) as db:
             db.add(FinanceCycleSettings(
-                family_id=self.owner.get("/api/v2/auth/me").json().get("family_id"),
+                family_id=self.family_id,
                 workspace_owner_id=None, close_day=31, cycle_mode="salary_overlap",
             ))
             db.commit()
