@@ -62,6 +62,7 @@
             }
           }
           const miniShoppingOpen=document.getElementById("today-shopping-open");if(miniShoppingOpen&&!miniShoppingOpen.dataset.initialized){miniShoppingOpen.dataset.initialized="true";miniShoppingOpen.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();window.FCV2SetSection?.("shopping");});}
+          const miniShoppingAdd=document.getElementById("today-shopping-add");if(miniShoppingAdd&&!miniShoppingAdd.dataset.initialized){miniShoppingAdd.dataset.initialized="true";miniShoppingAdd.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();window.FCV2SetSection?.("shopping");document.querySelector("#quick-shopping-form input[name=title]")?.focus({preventScroll:true});});}
           const shoppingSearchInput = document.getElementById("shopping-search");
           const shoppingStoreSelect = document.getElementById("shopping-store-filter");
           const stores = snapshot.shopping?.stores || [];
