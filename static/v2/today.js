@@ -174,6 +174,7 @@
     getCsrf,
     setView,
     showDashboard,
+    renderDashboard,
     authLoading,
     authLoadingMessage,
     loginPanel,
