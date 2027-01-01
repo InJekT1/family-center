@@ -19,6 +19,10 @@
   try { const savedOwner = Number(window.localStorage.getItem("fc-v2-workspace-owner")); if (Number.isInteger(savedOwner) && savedOwner > 0) selectedWorkspaceOwnerId = savedOwner; } catch (_) {}
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
 
+  const dashboardState = window.FCV2.createTodayDashboardState();
+  const selectedShoppingIds = dashboardState.selectedShoppingIds;
+  const getDashboardSnapshot = () => dashboardState.latestDashboardSnapshot;
+
   window.FCV2?.initFamilyHubSummaries?.({ getSnapshot: getDashboardSnapshot });
   window.FCV2?.initFamilyWorkspaces?.({ getSnapshot: getDashboardSnapshot, updateSummaries: (snapshot) => window.FCV2.updateFamilyHubSummaries(snapshot) });
   window.FCV2?.initStatusUI?.({ getDashboard: () => dashboard, refresh: () => refresh() });
@@ -63,9 +67,6 @@
     return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
   };
 
-  const dashboardState = window.FCV2.createTodayDashboardState();
-  const selectedShoppingIds = dashboardState.selectedShoppingIds;
-  const getDashboardSnapshot = () => dashboardState.latestDashboardSnapshot;
 
   const dashboardControllerState = {
     get selectedWorkspaceOwnerId() { return selectedWorkspaceOwnerId; },
