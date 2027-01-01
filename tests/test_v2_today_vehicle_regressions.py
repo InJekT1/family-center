@@ -13,13 +13,13 @@ class V2TodayVehicleRegressionTests(unittest.TestCase):
         customizer = (ROOT / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
 
         self.assertIn('id="today-priority-details"', template)
-        self.assertIn('id="today-fund-balances"', template)
-        self.assertIn('id="today-todos-card"', template)
+        self.assertIn('id="today-budget-details"', template)
+        self.assertIn('id="today-todos-details"', template)
         self.assertIn(
-            'new Set(["today-priority-details", "today-fund-balances", "today-quick-add", "today-todos-card", "finance-card", "shopping-card"])',
+            'new Set(["today-priority-details", "today-budget-details", "today-quick-add", "today-todos-details", "finance-card", "shopping-card"])',
             customizer,
         )
-        self.assertIn('id !== "today-fund-balances"', customizer)
+        self.assertIn('id !== "today-budget-details"', customizer)
 
     def test_vehicle_empty_state_initializes_tabs_and_funds_before_return(self):
         script = (ROOT / "static/v2/vehicle.js").read_text(encoding="utf-8")
