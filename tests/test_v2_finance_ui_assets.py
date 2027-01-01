@@ -1,6 +1,12 @@
 import unittest
 from pathlib import Path
 
+from tests.v2_asset_helpers import read_v2_template
+
+def _read_v2_scripts(root):
+    return "\\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
+
+
 def _read_v2_styles(root):
     css_dir = root / "static/v2/css"
     return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
@@ -33,9 +39,9 @@ class V2FinanceUiAssetTests(unittest.TestCase):
 
     def test_account_transfer_and_history_are_available_in_the_funds_panel(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(root)
         finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
-        today = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        today = _read_v2_scripts(root)
 
         self.assertIn('id="finance-account-transfer-form"', template)
         self.assertIn('name="source_account_id"', template)
@@ -50,13 +56,13 @@ class V2FinanceUiAssetTests(unittest.TestCase):
     def test_mandatory_payment_forecast_is_loaded_and_rendered(self):
         root = Path(__file__).resolve().parents[1]
         finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
-        today = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        today = _read_v2_scripts(root)
         self.assertIn('"/api/v2/finance/mandatory/overview"', today)
         self.assertIn("mandatoryOverview: financeMandatoryOverview", today)
         self.assertIn("overview.remaining_total", finance)
         self.assertIn('payment.status === "overdue"', finance)
         self.assertIn("payment.due_date", finance)
-        self.assertIn('id="finance-filter-summary"', (root / "templates/v2/today.html").read_text(encoding="utf-8"))
+        self.assertIn('id="finance-filter-summary"', read_v2_template(root))
         self.assertIn("income - expense", finance)
 
     def test_account_history_labels_transfer_ledger_entries(self):
@@ -87,8 +93,8 @@ if __name__ == "__main__":
 
     def test_spending_forecast_is_loaded_and_rendered(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
-        today = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        template = read_v2_template(root)
+        today = _read_v2_scripts(root)
         finance = (root / "static/v2/finance.js").read_text(encoding="utf-8")
         self.assertIn('id="finance-spending-forecast"', template)
         self.assertIn('"/api/v2/finance/forecast"', today)
