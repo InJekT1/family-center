@@ -4,7 +4,7 @@ import unittest
 from tests.v2_asset_helpers import read_v2_template
 
 def _read_v2_scripts(root):
-    return "\\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
 
 
 def _read_v2_styles(root):
@@ -69,7 +69,7 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.assertIn('method: "PATCH"', script)
 
     def test_shopping_list_supports_batch_purchase(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(self.root)
         self.assertIn('id="shopping-purchase-all"', self.template)
         self.assertIn('/api/v2/shopping/items/checkout', script)
         self.assertIn('/api/v2/shopping/items/receipts?limit=50', script)
@@ -77,14 +77,14 @@ class V2DashboardFilterAssetTests(unittest.TestCase):
         self.assertIn('html[data-fc-section="shopping"] .fc-grid > [data-section]:not([data-section="shopping"])', _read_v2_styles(self.root))
 
     def test_dated_meal_preview_can_expand_and_labels_each_meal_type(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(self.root)
         self.assertIn('id="dated-meals-show-all"', self.template)
         self.assertIn("showAllDatedMeals ? datedMeals : datedMeals.slice(0, 8)", script)
         self.assertIn('breakfast: "Завтрак", lunch: "Обед", dinner: "Ужин"', script)
         self.assertIn('aria-expanded', script)
 
     def test_weekly_meal_slots_can_be_removed_from_the_week_view(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(self.root)
         self.assertIn('Убрать блюдо:', script)
         self.assertIn('"/api/v2/meals/week/" + day + "/" + mealType', script)
         self.assertIn('method: "DELETE"', script)
@@ -150,7 +150,7 @@ class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
         self.assertIn('medicationMemberFilter=""', script)
 
     def test_recipe_search_and_category_filters_can_be_cleared_with_escape(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(self.root)
         self.assertIn('control.dataset.escapeReady', script)
         self.assertIn('control.value = ""', script)
         self.assertIn("applyRecipeFilters();", script)
@@ -159,14 +159,14 @@ class V2UrgencyAndGroupingEnhancementTests(unittest.TestCase):
         script = (self.root / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
         self.assertIn('page.locator("#storage-card").wait_for(state="visible", timeout=10000)', script)
         self.assertNotIn('page.locator("#home-card").wait_for(state="visible"', script)
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(self.root)
         self.assertIn('id="storage-card" data-section="family"', template)
 
 
     def test_english_tile_is_visible_only_in_development_and_not_customizable_on_today(self):
-        dashboard = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        dashboard = _read_v2_scripts(self.root)
         customizer = (self.root / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(self.root)
         self.assertIn('id="english-card" data-section="development"', template)
         self.assertIn('englishEntry.hidden = section !== "development"', dashboard)
         self.assertIn('englishEntry.classList.remove("fc-user-hidden")', dashboard)
@@ -180,8 +180,8 @@ if __name__ == "__main__":
 class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
-        self.script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.template = read_v2_template(self.root)
+        self.script = _read_v2_scripts(self.root)
         self.css = _read_v2_styles(self.root)
 
     def test_shopping_section_marker_exists_only_on_workspace_parent(self):
@@ -242,7 +242,7 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
 
 class V2DashboardAdditionalWorkflowTests(unittest.TestCase):
     def test_task_dashboard_prioritizes_overdue_and_soon_due_items(self):
-        script = (Path(__file__).resolve().parents[1] / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(Path(__file__).resolve().parents[1])
         self.assertIn("const ordered = [...items].sort", script)
         self.assertIn("Просрочено", script)
 
@@ -262,8 +262,8 @@ class V2DashboardAdditionalWorkflowTests(unittest.TestCase):
 class V2ShoppingAndMealsWorkflowTests(unittest.TestCase):
     def test_shopping_can_search_and_filter_all_items_by_store(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        template = read_v2_template(root)
+        script = _read_v2_scripts(root)
         self.assertIn('id="shopping-search"', template)
         self.assertIn('id="shopping-store-filter"', template)
         self.assertIn("filteredShoppingItems", script)
@@ -271,8 +271,8 @@ class V2ShoppingAndMealsWorkflowTests(unittest.TestCase):
 
     def test_weekly_menu_shows_completion_ratio(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        template = read_v2_template(root)
+        script = _read_v2_scripts(root)
         self.assertIn('id="meal-week-summary"', template)
         self.assertIn('id="meal-week-progress"', template)
         self.assertIn("filledSlots", script)
@@ -289,7 +289,7 @@ class V2ShoppingAndMealsWorkflowTests(unittest.TestCase):
 class V2ReminderHorizonWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.template = read_v2_template(self.root)
 
     def test_birthdays_support_upcoming_horizons(self):
         self.assertIn('id="birthdays-horizon"', self.template)
@@ -325,7 +325,7 @@ class V2DeterministicOrderingTests(unittest.TestCase):
         self.assertIn('localeCompare(String(b.title || ""), "ru")', script)
 
     def test_today_tasks_have_stable_title_order_for_equal_deadlines(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(self.root)
         self.assertIn('String(a.title || "").localeCompare(String(b.title || ""), "ru")', script)
 
     def test_vehicle_history_is_newest_date_then_mileage(self):
@@ -335,7 +335,7 @@ class V2DeterministicOrderingTests(unittest.TestCase):
 
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.template = read_v2_template(self.root)
 
     def test_birthdays_filter_reset_restores_default_horizon_and_search(self):
         script = (self.root / "static/v2/birthdays.js").read_text(encoding="utf-8")
@@ -350,7 +350,7 @@ class V2DeterministicOrderingTests(unittest.TestCase):
         self.assertIn("applyHomeFilters();", script)
 
     def test_shopping_filter_reset_clears_search_and_store(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(self.root)
         self.assertIn('id="shopping-filter-reset"', self.template)
         self.assertIn('shoppingSearch = ""', script)
         self.assertIn('shoppingStoreFilter = ""', script)
@@ -370,7 +370,7 @@ class V2DeterministicOrderingTests(unittest.TestCase):
 class V2FilterResetRegressionTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        self.template = read_v2_template(self.root)
 
     def test_calendar_reset_restores_all_default_filters(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
@@ -379,7 +379,7 @@ class V2FilterResetRegressionTests(unittest.TestCase):
             self.assertIn(value, script)
 
     def test_today_checklist_timing_mode_is_one_tap(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(self.root)
         self.assertIn('id="today-todos-timing"', self.template)
         self.assertIn('timingToggle.setAttribute("aria-pressed",String(enabled))', script)
         self.assertIn('time.type="time"', script)
@@ -393,8 +393,8 @@ class V2FilterResetRegressionTests(unittest.TestCase):
 class V2TaskListExpansionTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
-        self.template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
-        self.script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
+        self.template = read_v2_template(self.root)
+        self.script = _read_v2_scripts(self.root)
 
     def test_today_checklist_renders_all_open_items_without_old_preview_limit(self):
         self.assertIn('id="today-todos-list"', self.template)
