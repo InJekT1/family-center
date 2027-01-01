@@ -1,7 +1,7 @@
 (() => {
   window.FCV2 = window.FCV2 || {};
   window.FCV2.initSessionView = function ({ clearDashboardNote, loginPanel, authLoading, dashboard, logoutButton, sectionTargets, setSection }) {
-    const setView = (authenticated, clearAuthFlag = !authenticated) => {
+    const setView = (authenticated, clearAuthFlag = !authenticated, preserveSection = false) => {
     clearDashboardNote();
     loginPanel.hidden = authenticated;
     if (authLoading) authLoading.hidden = true;
@@ -20,7 +20,7 @@
       let savedSection = "today";
       try { savedSection = window.localStorage.getItem("fc-v2-section") || "today"; } catch (_) {}
       if (!sectionTargets.has(savedSection)) savedSection = "today";
-      setSection(initialized ? savedSection : "today");
+      setSection(preserveSection || initialized ? savedSection : "today");
       try { window.sessionStorage.setItem("fc-v2-session-initialized", "1"); } catch (_) {}
     } else {
       try { window.sessionStorage.removeItem("fc-v2-session-initialized"); } catch (_) {}
