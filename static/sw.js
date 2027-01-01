@@ -1,13 +1,25 @@
 const CACHE_NAME = "family-center-v2-app-shell-v4";
 const APP_SHELL = ["/"];
 
+async function cacheReferencedAssets(cache, response) {
+  try {
+    const html = await response.clone().text();
+    const urls = [...new Set(html.match(/\\/assets\\/v2\\/[^"'\\s<>]+/g) || [])];
+    await Promise.allSettled(urls.map(async value => {
+      const request = new Request(new URL(value, self.location.origin).href, { credentials: "same-origin" });
+      const asset = await fetch(request, { cache: "no-store" });
+      if (asset.ok) await cache.put(request, asset);
+    }));
+  } catch (_) {}
+}
+
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await Promise.all(APP_SHELL.map(async path => {
       try {
         const response = await fetch(path, { cache: "no-store" });
-        if (response.ok) await cache.put(path, response);
+        if (response.ok) { await cache.put(path, response.clone()); await cacheReferencedAssets(cache, response); }
       } catch (_) {}
     }));
     await self.skipWaiting();
@@ -42,8 +54,11 @@ self.addEventListener("fetch", event => {
   if (!isNavigation && !isAsset && !isManifest) return;
 
   const cachePromise = caches.open(CACHE_NAME);
-  const updatePromise = cachePromise.then(cache => fetch(request, { cache: "no-store" }).then(response => {
-    if (response.ok) return cache.put(request, response.clone()).then(() => response);
+  const updatePromise = cachePromise.then(cache => fetch(request, { cache: "no-store" }).then(async response => {
+    if (response.ok) {
+      await cache.put(request, response.clone());
+      if (isNavigation) await cacheReferencedAssets(cache, response);
+    }
     return response;
   }));
   // Keep the revalidation alive after returning a cached response.
