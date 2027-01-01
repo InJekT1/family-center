@@ -28,9 +28,9 @@
     Object.entries(attrs).forEach(([key,val])=>input.setAttribute(key,String(val)));
     label.append(caption,input);return label;
   }
-  let ctx=null, dashboardSnapshot=null, rooms=[], courses=[], members=[], roomId=null, courseId=null;
+  let ctx=null, dashboardSnapshot=null;
   let workspaceIsGuest=false, canViewFamilyStatus=false;
-  let vehicleLogs=[], activeVehicleId=null, vehiclePreviousId=null, vehicleCreating=false, vehicleActiveTab="journal", vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, vehicleCatalog=[], tripSelectedCar=null, tripCustomSelected=false, medicationMemberFilter="", medicationStateFilter="all", medicationCoursesExpanded=false, chatMessageSearch="", chatPollTimer=null, chatPollPending=false;
+  let vehicleLogs=[], activeVehicleId=null, vehiclePreviousId=null, vehicleCreating=false, vehicleActiveTab="journal", vehicleLogTotal=0, vehicleLogOffset=0, vehicleLogLimit=20, vehicleCatalog=[], tripSelectedCar=null, tripCustomSelected=false;
 
   function vehicleChoiceModal(message, acceptLabel, declineLabel) {
     return new Promise(resolve => {
@@ -559,162 +559,14 @@
     if(!data.items?.length)empty(list,"Участники ещё не публиковали статусы.");
   }
 
-  function makeMessageNode(msg) {
-    const row=document.createElement("article");row.className="fc-chat-message";row.dataset.messageId=String(msg.id);
-    const body=document.createElement("p");body.textContent=msg.body;
-    const meta=document.createElement("small");const sender=members.find(x=>x.id===msg.sender_id);meta.textContent=(sender?.display_name||"Участник")+" · "+new Date(msg.created_at+"Z").toLocaleString("ru-RU",{dateStyle:"short",timeStyle:"short"});
-    row.append(body,meta);return row;
-  }
-  function applyChatMessageSearch() {
-    const list=$("chat-message-list");if(!list)return;
-    const term=chatMessageSearch.trim().toLocaleLowerCase("ru-RU");let visible=0,total=0;
-    list.querySelectorAll("[data-message-id]").forEach(row=>{total+=1;const match=!term||row.textContent.toLocaleLowerCase("ru-RU").includes(term);row.hidden=!match;if(match)visible+=1;});
-    const count=$("chat-message-search-count");if(count)count.textContent=term?"Найдено "+visible+" из "+total+" загруженных сообщений":"Сообщений загружено: "+total;
-  }
-  $("chat-message-search")?.addEventListener("input",event=>{chatMessageSearch=event.currentTarget.value;applyChatMessageSearch();});
-  $("chat-message-search")?.addEventListener("keydown",event=>{if(event.key!=="Escape"||!event.currentTarget.value)return;event.currentTarget.value="";chatMessageSearch="";applyChatMessageSearch();});
-
-  async function openRoom(id) {
-    if(!ctx)return;roomId=id;const room=rooms.find(x=>x.id===id);
-    $("chat-active-title").textContent=room?.title||"Сообщения";$("chat-panel").hidden=false;renderRooms();
-    try{const data=await ctx.apiRequest("/api/v2/chat/rooms/"+id+"/messages?limit=50");if(roomId!==id)return;
-      const list=$("chat-message-list");list.replaceChildren();
-      (data.items||[]).forEach(msg=>list.append(makeMessageNode(msg)));
-      applyChatMessageSearch();
-      const older=$("chat-load-older");if(older)older.hidden=(data.items||[]).length<50;
-      if(!data.items?.length)empty(list,"Сообщений пока нет. Напишите первым.");list.scrollTop=list.scrollHeight;
-    }catch(error){note(error.message);}
-  }
-  async function pollChatMessages() {
-    if(chatPollPending||!ctx?.apiRequest||!roomId||document.visibilityState!=="visible")return;
-    const panel=$("chat-panel"),list=$("chat-message-list");
-    if(!panel||panel.hidden||!list||panel.getClientRects().length===0)return;
-    const requestedRoom=roomId;
-    chatPollPending=true;
-    try{
-      const data=await ctx.apiRequest("/api/v2/chat/rooms/"+requestedRoom+"/messages?limit=50");
-      if(roomId!==requestedRoom||document.visibilityState!=="visible")return;
-      const items=data.items||[];
-      const known=new Set(Array.from(list.querySelectorAll("[data-message-id]"),node=>node.dataset.messageId));
-      const fresh=items.filter(item=>!known.has(String(item.id)));
-      if(!fresh.length)return;
-      const nearBottom=list.scrollHeight-list.scrollTop-list.clientHeight<80;
-      list.querySelector(".fc-list-empty")?.remove();
-      fresh.forEach(item=>list.append(makeMessageNode(item)));
-      applyChatMessageSearch();
-      if(nearBottom)list.scrollTop=list.scrollHeight;
-    }catch(_){
-      // A transient poll failure must not interrupt typing or replace chat history.
-    }finally{
-      chatPollPending=false;
-    }
-  }
-  function scheduleChatPoll(delay=6000) {
-    clearTimeout(chatPollTimer);
-    chatPollTimer=setTimeout(async()=>{
-      await pollChatMessages();
-      scheduleChatPoll(document.visibilityState==="visible"?6000:12000);
-    },delay);
-  }
-  document.addEventListener("visibilitychange",()=>{
-    if(document.visibilityState==="visible")scheduleChatPoll(250);
-    else clearTimeout(chatPollTimer);
-  });
-  window.addEventListener("online",()=>scheduleChatPoll(250));
-  scheduleChatPoll(6000);
-
-  async function loadOlderMessages() {
-    const list=$("chat-message-list"),button=$("chat-load-older");if(!ctx||!roomId||!list||!button||button.disabled)return;
-    const first=list.querySelector("[data-message-id]");if(!first)return;
-    button.disabled=true;const oldHeight=list.scrollHeight;
-    try{const data=await ctx.apiRequest("/api/v2/chat/rooms/"+roomId+"/messages?before_id="+encodeURIComponent(first.dataset.messageId)+"&limit=50");
-      if(!data.items?.length){button.hidden=true;return;}
-      data.items.forEach(msg=>list.insertBefore(makeMessageNode(msg),list.firstChild));
-      if(data.items.length<50)button.hidden=true;
-      applyChatMessageSearch();
-      list.scrollTop=list.scrollHeight-oldHeight;
-    }catch(error){note(error.message);}finally{button.disabled=false;}
-  }
-
-  function renderRooms() {
-    const list=$("chat-room-list");if(!list)return;list.replaceChildren();
-    rooms.forEach(room=>{const b=document.createElement("button");b.type="button";b.className="fc-chat-room"+(room.id===roomId?" is-active":"");b.textContent=room.title;b.setAttribute("aria-pressed",String(room.id===roomId));b.addEventListener("click",()=>openRoom(room.id));list.append(b);});
-    if(!rooms.length)empty(list,"Создайте чат для участников пространства.");
-  }
-
-  function renderCourses(data) {
-    courses=data.items||[];const list=$("medication-course-list");if(!list)return;
-    const memberInput=$("medication-member-filter"),stateSelect=$("medication-state-filter");
-    if(memberInput&&!memberInput.dataset.initialized){memberInput.addEventListener("input",()=>{medicationMemberFilter=memberInput.value.trim().toLocaleLowerCase("ru-RU");medicationCoursesExpanded=false;renderCourses({items:courses});});memberInput.dataset.initialized="true";}
-    if(memberInput&&!memberInput.dataset.escapeReady){memberInput.addEventListener("keydown",event=>{if(event.key!=="Escape"||!memberInput.value)return;memberInput.value="";medicationMemberFilter="";medicationCoursesExpanded=false;renderCourses({items:courses});});memberInput.dataset.escapeReady="true";}
-    if(stateSelect&&!stateSelect.dataset.initialized){stateSelect.addEventListener("change",()=>{medicationStateFilter=stateSelect.value;medicationCoursesExpanded=false;renderCourses({items:courses});});stateSelect.dataset.initialized="true";}
-    const medicationReset=$("medication-filter-reset");if(medicationReset&&!medicationReset.dataset.initialized){medicationReset.addEventListener("click",()=>{medicationMemberFilter="";medicationStateFilter="all";medicationCoursesExpanded=false;if(memberInput)memberInput.value="";if(stateSelect)stateSelect.value="all";renderCourses({items:courses});});medicationReset.dataset.initialized="true";}
-    if(memberInput)memberInput.value=medicationMemberFilter;if(stateSelect)stateSelect.value=medicationStateFilter;
-    const today=new Date().toLocaleDateString("sv-SE");
-    const visibleCourses=courses.filter(course=>{
-      const matchesMember=!medicationMemberFilter||[course.member_name,course.medicine_name].join(" ").toLocaleLowerCase("ru-RU").includes(medicationMemberFilter);
-      const active=Boolean(course.is_active)&&(!course.end_date||course.end_date>=today);
-      return matchesMember&&(medicationStateFilter==="all"||(medicationStateFilter==="active"?active:!active));
-    });
-    const count=$("medication-course-count");
-    const toggle=$("medication-courses-toggle");
-    const displayedCourses=medicationCoursesExpanded?visibleCourses:visibleCourses.slice(0,6);
-    if(count)count.textContent="Курсов: "+visibleCourses.length+" · показано "+displayedCourses.length;
-    if(toggle){toggle.hidden=visibleCourses.length<=6;toggle.textContent=medicationCoursesExpanded?"Свернуть курсы":"Показать все ("+visibleCourses.length+")";toggle.setAttribute("aria-expanded",String(medicationCoursesExpanded));}
-    list.replaceChildren();
-    displayedCourses.forEach(course=>{
-      const row=document.createElement("article");row.className="fc-medication-course";const copy=document.createElement("div");
-      const title=document.createElement("strong");title.textContent=course.medicine_name;
-      const meta=document.createElement("small");meta.textContent=course.member_name+" · "+dateLabel(course.start_date)+(course.end_date?" — "+dateLabel(course.end_date):" · без даты окончания")+(course.schedule?.length?" · "+course.schedule.join(", "):"");
-      copy.append(title,meta);if(course.instructions){const p=document.createElement("p");p.textContent=course.instructions;copy.append(p);}
-      const b=document.createElement("button");b.type="button";b.className="fc-small-button";b.textContent="История";b.addEventListener("click",()=>openCourse(course.id));row.append(copy,b);
-      if(course.can_edit){const edit=document.createElement("button");edit.type="button";edit.className="fc-text-button";edit.textContent="Изменить";edit.addEventListener("click",()=>{const form=$("medication-course-form");if(!form)return;form.elements.member_name.value=course.member_name;form.elements.medicine_name.value=course.medicine_name;form.elements.instructions.value=course.instructions||"";form.elements.start_date.value=course.start_date;form.elements.end_date.value=course.end_date||"";form.elements.schedule.value=(course.schedule||[]).join(", ");form.elements.is_shared.checked=Boolean(course.is_shared);form.dataset.editId=String(course.id);form.querySelector("button[type=submit]").textContent="Сохранить изменения";form.closest("details").open=true;form.scrollIntoView({behavior:"smooth",block:"center"});});row.append(edit);}
-      list.append(row);
-    });
-    if(!visibleCourses.length)empty(list,courses.length?"По выбранным условиям курсов нет.":"Добавьте курс, чтобы отмечать приёмы и видеть историю.");
-  }
-
-  async function openCourse(id) {
-    if(!ctx)return;courseId=id;const course=courses.find(x=>x.id===id);$("medication-dose-panel").hidden=false;
-    $("medication-active-title").textContent=(course?.medicine_name||"Курс")+" · "+(course?.member_name||"");
-    try{const [data,adherence]=await Promise.all([
-      ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/doses"),
-      ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/adherence")
-    ]);if(courseId!==id)return;
-      const list=$("medication-dose-list");list.replaceChildren();
-      (data.items||[]).forEach(dose=>{const row=document.createElement("div");row.className="fc-finance-row";const copy=document.createElement("span"),title=document.createElement("strong"),meta=document.createElement("small");
-        title.textContent=dose.state==="taken"?"Принято":"Пропущено";meta.textContent=new Date(dose.scheduled_at).toLocaleString("ru-RU")+(dose.note?" · "+dose.note:"");copy.append(title,meta);row.append(copy);
-        if(dose.can_delete){const remove=document.createElement("button");remove.type="button";remove.className="fc-text-button";remove.textContent="Отменить";remove.setAttribute("aria-label","Удалить отметку о приёме");remove.addEventListener("click",async()=>{if(!window.confirm("Удалить эту отметку о приёме?"))return;remove.disabled=true;try{await ctx.apiRequest("/api/v2/health/medication-courses/"+id+"/doses/"+dose.id,{method:"DELETE"});await openCourse(id);}catch(error){note(error.message);remove.disabled=false;}});row.append(remove);}
-        list.append(row);});
-      const doses=data.items||[];const taken=doses.filter(x=>x.state==="taken").length;const skipped=doses.filter(x=>x.state==="skipped").length;
-      const summary=$("medication-dose-summary");if(summary)summary.textContent="Отметок: "+doses.length+" · принято: "+taken+" · пропущено: "+skipped+
-        " · просрочено без отметки: "+Number(adherence.unrecorded_overdue_count||0)+
-        " · выполнение: "+(adherence.adherence_percent===null?"пока нет данных":adherence.adherence_percent+"%");
-      if(!data.items?.length)empty(list,"Отметок пока нет.");
-    }catch(error){note(error.message);}
-  }
-
-  $("medication-courses-toggle")?.addEventListener("click",()=>{medicationCoursesExpanded=!medicationCoursesExpanded;renderCourses({items:courses});});
-
   async function loadAll() {
     if(!ctx?.apiRequest)return;
     try {
       const workspace = await ctx.apiRequest("/api/v2/workspaces/members");
-      members = workspace.items || [];
+      const members = workspace.items || [];
+      communication.setMembers(members);
       workspaceIsGuest = Boolean(workspace.is_guest);
       canViewFamilyStatus = Boolean(workspace.can_view_family_status);
-      const memberSelect = $("chat-room-members");
-      if (memberSelect) {
-        const selected = new Set(Array.from(memberSelect.selectedOptions, option => option.value));
-        memberSelect.replaceChildren();
-        members.forEach(member => {
-          const option = document.createElement("option");
-          option.value = String(member.id);
-          option.textContent = member.display_name || "Участник";
-          option.selected = selected.has(option.value);
-          memberSelect.append(option);
-        });
-      }
       const statusCard = $("family-status-list")?.closest(".fc-card");
       if (statusCard) {
         statusCard.dataset.workspaceAccessHidden = canViewFamilyStatus ? "false" : "true";
@@ -741,8 +593,8 @@
         vehicleLogs=logs.items||[];vehicleLogTotal=Number(logs.total||0);
         renderVehicle({vehicle:selected,logs:vehicleLogs,logTotal:vehicleLogTotal,vehicles});
       }],
-      ["/api/v2/chat/rooms",data=>{rooms=data.items||[];if(!rooms.some(x=>x.id===roomId))roomId=rooms[0]?.id||null;renderRooms();if(roomId)openRoom(roomId);else $("chat-panel").hidden=true;}],
-      ["/api/v2/health/medication-courses",renderCourses]
+      ["/api/v2/chat/rooms",data=>communication.setRooms(data)],
+      ["/api/v2/health/medication-courses",data=>medication.setCourses(data)]
     ];
     if (canViewFamilyStatus) jobs.push(["/api/v2/family/status", renderStatuses]);
     await Promise.all(jobs.map(async([url,render])=>{try{render(await ctx.apiRequest(url));}catch(error){/* Background list refresh; do not report this as a failed save. */}}));
@@ -895,34 +747,6 @@
     try{await ctx.apiRequest("/api/v2/family/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.elements.note.value="";await loadAll();note("Семейный статус обновлён.");}
     catch(error){note(error.message);}finally{b.disabled=false;}
   });
-  $("chat-room-form")?.addEventListener("submit",async e=>{
-    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
-    const data=Object.fromEntries(new FormData(form));data.member_ids=Array.from($("chat-room-members").selectedOptions).map(x=>Number(x.value));
-    data.is_shared = data.room_type === "family";
-    if(data.room_type==="direct"&&data.member_ids.length!==1){note("Для личного чата выберите ровно одного собеседника.");b.disabled=false;return;}
-    if(data.room_type==="group"&&!data.member_ids.length){note("Выберите хотя бы одного участника группового чата.");b.disabled=false;return;}
-    try{const room=await ctx.apiRequest("/api/v2/chat/rooms",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await loadAll();await openRoom(room.id);}
-    catch(error){note(error.message);}finally{b.disabled=false;}
-  });
-  $("chat-load-older")?.addEventListener("click",loadOlderMessages);
-  $("chat-message-form")?.addEventListener("submit",async e=>{
-    e.preventDefault();if(!roomId)return;const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
-    try{await ctx.apiRequest("/api/v2/chat/rooms/"+roomId+"/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({body:form.elements.body.value})});form.reset();await openRoom(roomId);}
-    catch(error){note(error.message);}finally{b.disabled=false;}
-  });
-  $("medication-course-form")?.addEventListener("submit",async e=>{
-    e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
-    const data=Object.fromEntries(new FormData(form));data.schedule=data.schedule.split(",").map(x=>x.trim()).filter(Boolean);data.end_date=data.end_date||null;data.is_shared=form.elements.is_shared.checked;
-    const editId=form.dataset.editId;const method=editId?"PATCH":"POST";const url=editId?"/api/v2/health/medication-courses/"+editId:"/api/v2/health/medication-courses";
-    try{await ctx.apiRequest(url,{method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();delete form.dataset.editId;form.querySelector("button[type=submit]").textContent="Сохранить курс";await loadAll();note(editId?"Курс обновлён.":"Курс добавлен.");}
-    catch(error){note(error.message);}finally{b.disabled=false;}
-  });
-  $("medication-dose-form")?.addEventListener("submit",async e=>{
-    e.preventDefault();if(!courseId)return;const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
-    const data=Object.fromEntries(new FormData(form));
-    try{await ctx.apiRequest("/api/v2/health/medication-courses/"+courseId+"/doses",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();await openCourse(courseId);note("Отметка о приёме сохранена.");}
-    catch(error){note(error.message);}finally{b.disabled=false;}
-  });
   $("notification-categories-all")?.addEventListener("click",()=>{
     const form=$("notification-categories-form");
     ["tasks","calendar","birthdays","shopping","health","chat","finance"].forEach(key=>{form.elements[key].checked=true;});
@@ -970,10 +794,10 @@
       }finally{microphoneButton.disabled=false;}
     });
   };
+  const communication = window.FCV2Communication.create({getContext:()=>ctx,note,empty,loadAll});
+  const medication = window.FCV2Medication.create({getContext:()=>ctx,note,empty,loadAll});
   window.FCV2Extended={render(snapshot,options){
-    ctx=options||ctx;dashboardSnapshot=snapshot;members=snapshot.family?.members||[];initMicrophoneAccess();
-    const select=$("chat-room-members");
-    if(select&&!select.dataset.loaded){members.forEach(member=>{const option=document.createElement("option");option.value=String(member.id);option.textContent=member.display_name||"Участник";select.append(option);});select.dataset.loaded="true";}
+    ctx=options||ctx;dashboardSnapshot=snapshot;communication.setMembers(snapshot.family?.members||[]);initMicrophoneAccess();
     loadAll();
   }};
 })();
