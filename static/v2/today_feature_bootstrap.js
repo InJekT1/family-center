@@ -66,5 +66,6 @@
         loadShoppingReceipts,
         updateShoppingSelectionControls
       });
+      return { loadShoppingFunds, updateShoppingSelectionControls };
   };
 })();
