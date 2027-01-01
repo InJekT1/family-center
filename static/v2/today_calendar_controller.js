@@ -22,7 +22,7 @@
     return { start, end, query };
   };
 
-  const init = ({ getDate, setDate, getViewMode, setViewMode, refresh }) => {
+  const init = ({ getDate, setDate, getViewMode, setViewMode, getTodayDate, refresh }) => {
     document.getElementById("calendar-view-mode")?.addEventListener("change", (event) => {
       setViewMode(event.target.value === "week" ? "week" : "day");
       refresh();
