@@ -127,6 +127,13 @@
     state: dashboardControllerState
   }) || { showDashboard: async () => {}, refresh: async () => {} };
 
+  ["today-priority-details","today-budget-details","today-todos-details","today-shopping-details"].forEach((id)=>{
+    const details=document.getElementById(id);if(!details)return;
+    try{const saved=window.localStorage.getItem("fc-v2-disclosure-"+id);if(saved==="open"||saved==="closed")details.open=saved==="open";}catch(_){}
+    const update=()=>{try{window.localStorage.setItem("fc-v2-disclosure-"+id,details.open?"open":"closed");}catch(_){}const indicator=details.querySelector(":scope > summary .fc-card-collapse");if(indicator)indicator.textContent=details.open?"−":"+";};
+    details.addEventListener("toggle",update);update();
+  });
+
   window.FCV2?.initTodayWalletActions?.({
     apiRequest,
     getSnapshot: getDashboardSnapshot,
