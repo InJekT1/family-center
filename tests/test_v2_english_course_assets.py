@@ -91,6 +91,18 @@ class V2EnglishCourseAssetTests(unittest.TestCase):
         self.assertNotIn('$("#english-open")', self.script)
         self.assertIn('document.getElementById("english-level-badge").textContent', self.script)
 
+    def test_english_course_assets_are_not_prefetched_before_user_opens_module(self):
+        self.assertNotIn('requestIdleCallback', self.loader)
+        self.assertNotIn('link.rel = "prefetch"', self.loader)
+        self.assertIn("const versioned = (src)", self.loader)
+        self.assertIn("script.src = versioned(src)", self.loader)
+
+    def test_advanced_level_selection_replays_click_after_reenabling_button(self):
+        click_index = self.loader.index("trigger.click();")
+        reenable_index = self.loader.rfind("trigger.disabled = false;", 0, click_index)
+        self.assertGreaterEqual(reenable_index, 0)
+        self.assertLess(reenable_index, click_index)
+
     def test_expanded_levels_are_loaded_as_v2_data_modules(self):
         for level in ("a2", "b1", "b2", "c1", "c2"):
             asset = f"english_content_{level}.js"
