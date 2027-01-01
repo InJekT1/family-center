@@ -7,6 +7,7 @@ from ...modules.identity.models import User
 from ...core.workspaces import personal_workspace_scope, workspace_owner_id
 from ..recipes.service import _ingredient_parts, get_recipe
 from ..shopping.models import ShoppingItem
+from ..shopping.intelligence import aggregate_ingredients
 from ..shopping.service import shopping_scope_clause
 from .models import DatedMealPlan, WeeklyMealPlan
 from .schemas import DATED_MEAL_TYPES, MEAL_TYPES, MealSlotUpdate
@@ -193,7 +194,7 @@ def weekly_ingredients(db: Session, user: User) -> list[str]:
             if clean.casefold() not in existing:
                 ingredients.append(clean)
                 existing.add(clean.casefold())
-    return ingredients
+    return aggregate_ingredients(ingredients)
 
 
 def dated_ingredients(
@@ -213,7 +214,7 @@ def dated_ingredients(
             if key not in seen:
                 ingredients.append(ingredient)
                 seen.add(key)
-    return ingredients
+    return aggregate_ingredients(ingredients)
 
 
 def _add_ingredients_to_shopping(
