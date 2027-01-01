@@ -9,6 +9,7 @@ class V2ExtractedDashboardModuleTests(unittest.TestCase):
         self.orchestrator = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
         self.quick_entry = (self.root / "static/v2/quick_entry.js").read_text(encoding="utf-8")
         self.family_summaries = (self.root / "static/v2/family_hub_summaries.js").read_text(encoding="utf-8")
+        self.wallet_actions = (self.root / "static/v2/today_wallet_actions.js").read_text(encoding="utf-8")
 
     def test_quick_entry_module_loads_before_orchestrator_and_receives_lazy_dependencies(self):
         quick_script = self.template.index('src="/assets/v2/quick_entry.js')
@@ -30,6 +31,19 @@ class V2ExtractedDashboardModuleTests(unittest.TestCase):
         self.assertIn("refresh: () => showDashboard()", self.orchestrator)
         self.assertNotIn('const quickTodoInput=document.getElementById("today-quick-text")', self.orchestrator)
 
+    def test_today_wallet_actions_are_loaded_before_orchestrator_and_keep_finance_flows(self):
+        wallet_script = self.template.index('src="/assets/v2/today_wallet_actions.js')
+        quick_script = self.template.index('src="/assets/v2/quick_entry.js')
+        orchestrator_script = self.template.index('src="/assets/v2/today.js')
+        self.assertLess(wallet_script, quick_script)
+        self.assertLess(quick_script, orchestrator_script)
+        self.assertIn("window.FCV2.initTodayWalletActions", self.wallet_actions)
+        self.assertIn("window.FCV2.openTodayWalletAction = openTodayWalletAction", self.wallet_actions)
+        for endpoint in ("/api/v2/finance/transactions", "/api/v2/vehicles/", "/api/v2/finance/accounts/"):
+            self.assertIn(endpoint, self.wallet_actions)
+        self.assertIn("setTodayBudgetMode", self.wallet_actions)
+        self.assertIn("add_to_budget:true", self.wallet_actions)
+        self.assertIn("window.FCV2.openTodayWalletAction(action.dataset.walletAction)", self.orchestrator)
     def test_family_hub_summaries_are_isolated_and_keep_observer_refresh(self):
         summary_script = self.template.index('src="/assets/v2/family_hub_summaries.js')
         family_script = self.template.index('src="/assets/v2/family_workspaces.js')
