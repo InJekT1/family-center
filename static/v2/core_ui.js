@@ -60,4 +60,43 @@
       input.focus({ preventScroll: true });
     });
   });
+  window.FCV2.initStatusUI = function({ getDashboard, refresh }) {
+    const dashboardNote = document.getElementById("dashboard-note");
+    const offlineBanner = document.getElementById("offline-banner");
+    window.FCV2.dashboardNote = dashboardNote;
+    let dashboardNoteTimer = null;
+    const clearDashboardNote = () => {
+      if (dashboardNoteTimer) window.clearTimeout(dashboardNoteTimer);
+      dashboardNoteTimer = null;
+      if (dashboardNote) {
+        dashboardNote.textContent = "";
+        dashboardNote.hidden = true;
+        dashboardNote.classList.remove("is-error");
+      }
+    };
+    const displayDashboardNote = () => {
+      if (!dashboardNote) return;
+      if (dashboardNoteTimer) window.clearTimeout(dashboardNoteTimer);
+      const message = dashboardNote.textContent.trim();
+      if (!message) {
+        dashboardNote.hidden = true;
+        dashboardNote.classList.remove("is-error");
+        dashboardNoteTimer = null;
+        return;
+      }
+      const isError = /^(Ошибка|Не удалось)/i.test(message) || /HTTP [45]\\d\\d/i.test(message);
+      dashboardNote.classList.toggle("is-error", isError);
+      dashboardNote.hidden = false;
+      dashboardNoteTimer = window.setTimeout(clearDashboardNote, isError ? 6000 : 4000);
+    };
+    if (dashboardNote) new MutationObserver(displayDashboardNote).observe(dashboardNote, { childList: true, characterData: true, subtree: true });
+    const syncOfflineBanner = () => { if (offlineBanner) offlineBanner.hidden = navigator.onLine; };
+    window.addEventListener("offline", () => { if (offlineBanner) offlineBanner.hidden = false; });
+    window.addEventListener("online", () => {
+      syncOfflineBanner();
+      if (!getDashboard()?.hidden) refresh().catch((error) => { if (dashboardNote) dashboardNote.textContent = error.message; });
+    });
+    syncOfflineBanner();
+  };
+
 })();
