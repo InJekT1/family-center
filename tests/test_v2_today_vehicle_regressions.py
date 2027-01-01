@@ -1,13 +1,15 @@
 from pathlib import Path
 import unittest
 
+from tests.v2_asset_helpers import read_v2_template, read_v2_styles
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class V2TodayVehicleRegressionTests(unittest.TestCase):
     def test_essential_today_layout_keeps_priority_and_fund_cards_visible(self):
-        template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_v2_template(ROOT)
         customizer = (ROOT / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
 
         self.assertIn('id="today-priority-card"', template)
@@ -32,7 +34,7 @@ class V2TodayVehicleRegressionTests(unittest.TestCase):
 
     def test_today_section_visibility_and_core_script_order_are_consistent(self):
         template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
-        premium = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
+        premium = read_v2_styles(ROOT)
         for asset in ("extended.js", "finance.js", "priorities.js", "today.js"):
             self.assertIn(f"/assets/v2/{asset}?v={{{{ asset_version }}}}", template)
         self.assertLess(template.index("priorities.js"), template.index("today.js"))
