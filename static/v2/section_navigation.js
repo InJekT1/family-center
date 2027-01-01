@@ -30,7 +30,7 @@
     });
     // Core Today cards must not inherit stale hidden/display state.
     if (section === "today") {
-      ["today-priority-details", "today-fund-balances"].forEach((id) => {
+      ["today-priority-details", "today-budget-details", "today-todos-details"].forEach((id) => {
         const card = document.getElementById(id);
         if (card) {
           card.hidden = false;
