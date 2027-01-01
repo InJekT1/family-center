@@ -187,7 +187,7 @@ class V2ExtendedFilteringWorkflowTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
         self.template = read_v2_template(self.root)
-        self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+        self.script = _read_extended_scripts(self.root)
 
     def test_vehicle_picker_supports_multiple_profiles_and_scoped_logs(self):
         self.assertIn('"/api/v2/vehicles"', self.script)
