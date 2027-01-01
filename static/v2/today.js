@@ -91,50 +91,7 @@
 
   // Shopping stays a single section with three compact views. The existing
   // AJAX handlers and API endpoints remain the source of truth for all data.
-  const shoppingWorkspace = document.getElementById("shopping-workspace");
-  const shoppingCard = document.getElementById("shopping-card");
-  const mealsCard = document.getElementById("meals-card");
-  const shoppingTabs = [...document.querySelectorAll("[data-shopping-tab]")].filter((node) => node.tagName === "BUTTON");
-  const savedMealDay = Number(localStorage.getItem("fc-v2-meal-day"));
-  let selectedWeekDay = Number.isInteger(savedMealDay) && savedMealDay >= 0 && savedMealDay <= 6
-    ? savedMealDay : (new Date().getDay() + 6) % 7;
-  const mealDayButtons = [...document.querySelectorAll("[data-meal-day]")];
-  mealDayButtons.forEach((button) => button.addEventListener("click", async () => {
-    selectedWeekDay = Number(button.dataset.mealDay);
-    localStorage.setItem("fc-v2-meal-day", String(selectedWeekDay));
-    mealDayButtons.forEach((node) => node.setAttribute("aria-pressed", String(node === button)));
-    // Day selection is presentation state: reuse the already loaded snapshot.
-    if (latestDashboardSnapshot) renderDashboard(latestDashboardSnapshot);
-  }));
-  const setShoppingTab = (tab) => {
-    if (!shoppingWorkspace || !["list", "menu", "archive"].includes(tab)) return;
-    shoppingWorkspace.dataset.shoppingTab = tab;
-    const canAccess = (node) => Boolean(node) && node.dataset.workspaceAccessHidden !== "true";
-    shoppingCard.hidden = tab !== "list" || !canAccess(shoppingCard);
-    mealsCard.hidden = tab === "list" || !canAccess(mealsCard);
-    const entry = document.getElementById("shopping-entry");
-    if (entry) entry.hidden = tab !== "list" || !canAccess(entry);
-    const archiveRecipes = document.getElementById("shopping-recipes-archive");
-    const archiveHistory = document.getElementById("shopping-history-archive");
-    const datedMenuTools = document.getElementById("dated-meal-tools");
-    const datedMealsArchive = document.getElementById("dated-meals-archive");
-    if (archiveRecipes) archiveRecipes.hidden = tab !== "archive" || !canAccess(archiveRecipes);
-    if (archiveHistory) archiveHistory.hidden = tab !== "archive" || !canAccess(archiveHistory);
-    if (datedMenuTools) datedMenuTools.hidden = tab !== "menu" || !canAccess(datedMenuTools);
-    if (datedMealsArchive) datedMealsArchive.hidden = tab !== "menu" || !canAccess(datedMealsArchive);
-    shoppingTabs.forEach((button) => {
-      if (button.dataset.shoppingTab === tab) button.setAttribute("aria-current", "page");
-      else button.removeAttribute("aria-current");
-    });
-    try { window.localStorage.setItem("fc-v2-shopping-tab", tab); } catch (_) {}
-  };
-  shoppingTabs.forEach((button) => button.addEventListener("click", () => setShoppingTab(button.dataset.shoppingTab)));
-  let initialShoppingTab = "list";
-  try {
-    const candidate = window.localStorage.getItem("fc-v2-shopping-tab");
-    if (["list", "menu", "archive"].includes(candidate)) initialShoppingTab = candidate;
-  } catch (_) {}
-  setShoppingTab(initialShoppingTab);
+  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: () => latestDashboardSnapshot, renderDashboard });
   const sectionMeta = {
     today: { title: "Сегодня", eyebrow: "Семейная панель", description: "Самое важное — коротко и на одном экране.", label: "Главное за сегодня" },
     family: { title: "Семья и быт", eyebrow: "Совместные и бытовые дела", description: "Календарь, дни рождения, автомобиль и дом.", label: "Раздел семьи и быта" },
@@ -1249,14 +1206,14 @@
     weekList.replaceChildren();
     const weekItems = mealData.week || [];
     const filledSlots = weekItems.filter((item) => Boolean(item.recipe_title || item.custom_title)).length;
-    const selectedDayFilled = weekItems.filter((item) => item.day_index === selectedWeekDay && Boolean(item.recipe_title || item.custom_title)).length;
+    const selectedDayFilled = weekItems.filter((item) => item.day_index === window.FCV2.selectedWeekDay && Boolean(item.recipe_title || item.custom_title)).length;
     const mealSummary = document.getElementById("meal-week-summary");
-    if (mealSummary) mealSummary.textContent = dayNames[selectedWeekDay] + " · заполнено " + selectedDayFilled + " из 3 приёмов пищи";
+    if (mealSummary) mealSummary.textContent = dayNames[window.FCV2.selectedWeekDay] + " · заполнено " + selectedDayFilled + " из 3 приёмов пищи";
     const mealProgress = document.getElementById("meal-week-progress");
     if (mealProgress) mealProgress.textContent = "Меню недели: " + filledSlots + " из 21 · " + Math.round(filledSlots / 21 * 100) + "%";
     mealDayButtons.forEach((button) => {
       const dayIndex = Number(button.dataset.mealDay);
-      const active = dayIndex === selectedWeekDay;
+      const active = dayIndex === window.FCV2.selectedWeekDay;
       const dayFilled = weekItems.filter((item) => item.day_index === dayIndex && Boolean(item.recipe_title || item.custom_title)).length;
       button.dataset.mealsFilled = String(dayFilled);
       button.setAttribute("aria-pressed", String(active));
@@ -1273,7 +1230,7 @@
     }
     const recipeMap = new Map((mealData.recipes || []).map((recipe) => [String(recipe.id), recipe]));
     ["breakfast", "lunch", "dinner"].forEach((mealType) => {
-      const slot = weekItems.find((item) => item.day_index === selectedWeekDay && item.meal_type === mealType);
+      const slot = weekItems.find((item) => item.day_index === window.FCV2.selectedWeekDay && item.meal_type === mealType);
       const value = slot?.recipe_title || slot?.custom_title || "";
       const item = document.createElement("button");
       item.type = "button";
@@ -1291,15 +1248,15 @@
         recipeSelect.value = slot?.recipe_id ? String(slot.recipe_id) : "";
         document.getElementById("meal-slot-custom-title").value = slot?.custom_title || "";
         document.getElementById("meal-slot-is-shared").checked = Boolean(slot?.is_shared);
-        hiddenForm.elements.day_index.value = String(selectedWeekDay);
-        document.getElementById("meal-slot-day").value = String(selectedWeekDay);
+        hiddenForm.elements.day_index.value = String(window.FCV2.selectedWeekDay);
+        document.getElementById("meal-slot-day").value = String(window.FCV2.selectedWeekDay);
         hiddenForm.elements.meal_type.value = mealType;
         document.getElementById("meal-slot-type").value = mealType;
-        document.getElementById("meal-slot-title").textContent = mealLabels[mealType] + " · " + dayNames[selectedWeekDay];
+        document.getElementById("meal-slot-title").textContent = mealLabels[mealType] + " · " + dayNames[window.FCV2.selectedWeekDay];
         const mealError = document.getElementById("meal-slot-error");
         if (mealError) { mealError.hidden = true; mealError.textContent = ""; }
         document.getElementById("meal-slot-clear").hidden = !value;
-        document.getElementById("meal-slot-clear").setAttribute("aria-label", "Убрать блюдо: " + mealLabels[mealType] + " · " + dayNames[selectedWeekDay]);
+        document.getElementById("meal-slot-clear").setAttribute("aria-label", "Убрать блюдо: " + mealLabels[mealType] + " · " + dayNames[window.FCV2.selectedWeekDay]);
         document.getElementById("meal-slot-dialog").showModal();
       });
       weekList.append(item);
@@ -3265,13 +3222,13 @@
   document.getElementById("recipe-menu-weekly-choice")?.addEventListener("click", () => {
     const recipeId = document.getElementById("recipe-detail-menu").dataset.recipeId;
     const hiddenForm = document.getElementById("quick-meal-form");
-    hiddenForm.elements.day_index.value = String(selectedWeekDay);
-    document.getElementById("meal-slot-day").value = String(selectedWeekDay);
+    hiddenForm.elements.day_index.value = String(window.FCV2.selectedWeekDay);
+    document.getElementById("meal-slot-day").value = String(window.FCV2.selectedWeekDay);
     hiddenForm.elements.meal_type.value = "breakfast";
     document.getElementById("meal-slot-recipe").value = recipeId;
     document.getElementById("meal-slot-custom-title").value = "";
     document.getElementById("meal-slot-type").value = "breakfast";
-    document.getElementById("meal-slot-title").textContent = "Добавить рецепт · " + ["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"][selectedWeekDay];
+    document.getElementById("meal-slot-title").textContent = "Добавить рецепт · " + ["Понедельник","Вторник","Среда","Четверг","Пятница","Суббота","Воскресенье"][window.FCV2.selectedWeekDay];
     const mealError = document.getElementById("meal-slot-error");
     if (mealError) { mealError.hidden = true; mealError.textContent = ""; }
     document.getElementById("recipe-menu-choice-dialog").close();
