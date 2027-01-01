@@ -11,6 +11,7 @@
       const run = async () => {
         const ownerId = options.workspaceOwnerId !== undefined
           ? options.workspaceOwnerId : state.selectedWorkspaceOwnerId;
+        state.selectedWorkspaceOwnerId = ownerId;
         if (!options.quiet && refreshButton) refreshButton.disabled = true;
         try {
           let snapshot = options.data;
@@ -29,7 +30,6 @@
           }
           await loadWorkspaceOptions();
           applyWorkspacePermissions();
-          state.selectedWorkspaceOwnerId = ownerId;
           await renderDashboard(snapshot);
           updateTodayGreetingAndWeather(snapshot);
           state.lastSuccessfulRefreshAt = Date.now();
