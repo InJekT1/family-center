@@ -747,3 +747,52 @@
   #today-priority-details .fc-priority-title-full { display:inline; }
   #today-priority-details .fc-priority-title-short { display:none; }
 }
+
+
+/* Unified Today geometry and compact two-line heading. */
+.fc-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.fc-heading-greeting{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1 1 auto}
+.fc-heading-greeting #today-title{margin:0;font-size:20px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.fc-heading-greeting #today-date-line{margin:2px 0 0;font-size:13px;line-height:1.25;white-space:nowrap;opacity:.75}
+.fc-heading-tools{display:flex;align-items:center;gap:6px;flex:0 0 auto;min-width:0}
+#today-weather-strip{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;white-space:nowrap;padding:6px 10px;font-size:12px}
+#today-priority-details,#today-budget-details,#today-todos-details,#today-shopping-details{padding:0!important;border-radius:16px}
+#today-priority-details>summary,#today-budget-details>summary,#today-todos-details>summary,#today-shopping-details>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;padding:10px 14px;box-sizing:border-box}
+#today-priority-details>.fc-priority-list,#today-budget-details>.fc-today-fund-grid,#today-todos-details>.fc-today-quick-add,#today-todos-details>.fc-today-todos-list,#today-shopping-details>.fc-today-shopping-mini-list{padding-left:14px;padding-right:14px}
+#today-priority-details>.fc-priority-list,#today-todos-details>.fc-today-todos-list,#today-shopping-details>.fc-today-shopping-mini-list{padding-bottom:12px}
+#today-budget-details>.fc-today-fund-grid{padding-bottom:12px;margin-top:0}
+#today-budget-details .fc-wallet-mini{padding:7px 4px}
+#today-budget-details .fc-wallet-mini-title{font-size:10px;letter-spacing:-.01em;overflow:visible;text-overflow:clip}
+#today-budget-details .fc-today-fund-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#today-budget-details .fc-today-budget-summary>.fc-card-title{flex:1 1 auto}
+#today-priority-details .fc-today-priority-tools{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+#today-priority-details .fc-summary-chip,#today-priority-details .fc-priority-filter button{padding:3px 6px;font-size:11px}
+#today-priority-details .fc-card-collapse,#today-budget-details .fc-card-collapse,#today-todos-details .fc-card-collapse,#today-shopping-details .fc-card-collapse{margin-left:auto;flex:0 0 28px}
+.fc-todo-row{display:flex;align-items:center;gap:6px;padding:7px 0;min-width:0}
+.fc-todo-row>input[type=checkbox]{flex:0 0 auto;margin:0}
+.fc-todo-row>.fc-todo-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.fc-todo-row>.fc-todo-time-badge{flex:0 0 auto;max-width:118px;white-space:nowrap;cursor:pointer}
+.fc-todo-row>.fc-todo-reschedule{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;min-height:26px;padding:0;border-radius:8px;font-size:14px}
+.fc-todo-row>.fc-todo-delete{flex:0 0 26px;width:26px;height:26px;min-height:26px;padding:0}
+.fc-todo-row>.fc-todo-inline-editor{flex-basis:100%;width:100%;min-width:0}
+.fc-todo-reschedule-menu{position:relative;display:flex;align-items:center;gap:4px;flex:0 0 auto}
+.fc-todo-reschedule-menu>[data-reschedule-menu]{position:absolute;z-index:5;right:0;top:calc(100% + 5px);display:grid;gap:4px;min-width:142px;padding:7px;border:1px solid var(--fc-border);border-radius:11px;background:var(--fc-surface);box-shadow:0 8px 24px #0003}
+.fc-todo-reschedule-menu>[data-reschedule-menu] button{min-height:32px;padding:5px 9px;text-align:left;white-space:nowrap}
+.fc-todo-reschedule-menu>[data-reschedule-menu] input{width:100%;min-height:34px;color:var(--fc-text);background:var(--fc-surface-soft)}
+@media(max-width:430px){
+ .fc-heading{gap:7px}
+ .fc-heading-greeting #today-title{font-size:20px}
+ .fc-heading-tools{gap:4px}
+ #today-weather-strip{padding:6px 8px;font-size:11px}
+ #today-priority-details>summary,#today-budget-details>summary,#today-todos-details>summary,#today-shopping-details>summary{min-height:46px;padding:10px 12px}
+ #today-budget-details .fc-wallet-mini{padding:7px 4px}
+ #today-budget-details .fc-wallet-mini-title{font-size:10px}
+ .fc-todo-row{gap:5px}
+ .fc-todo-row>.fc-todo-time-badge{max-width:106px;padding-inline:5px;font-size:10px}
+}
+@media(max-width:379px){
+ .fc-heading-greeting #today-title{font-size:18px}
+ #today-weather-strip{padding:5px 6px;font-size:10px}
+ #today-priority-details .fc-priority-title-full{display:none}
+ #today-priority-details .fc-priority-title-short{display:inline}
+}
