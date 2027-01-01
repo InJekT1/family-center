@@ -1357,6 +1357,7 @@
     getDate: () => selectedCalendarDate,
     setDate: (value) => { selectedCalendarDate = value; },
     getViewMode: () => calendarViewMode,
+    getTodayDate: () => localDateString(new Date()),
     setViewMode: (value) => { calendarViewMode = value; },
     refresh: () => showDashboard().catch((error) => {
       document.getElementById("dashboard-note").textContent = error.message;
