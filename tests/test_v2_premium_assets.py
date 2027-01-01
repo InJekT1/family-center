@@ -104,6 +104,20 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('const pendingCount = items.filter((item) => !item.is_purchased).length', self.script)
         self.assertIn('heading.textContent = storeName + " (" + pendingCount + ")"', self.script)
 
+    def test_today_compact_headers_and_mini_shopping_checkout(self):
+        self.assertIn('id="today-summary-tasks"', self.template)
+        self.assertIn('id="today-summary-shopping"', self.template)
+        self.assertNotIn('fc-today-summary-chips', self.template)
+        self.assertIn('fc-priority-title-short', self.template)
+        self.assertIn('grid-template-columns:repeat(3,minmax(0,1fr))', self.css)
+        self.assertIn('fc-today-shopping-basket-title', self.script)
+        self.assertIn('checkedMiniShopping=shoppingItems.filter(item=>Boolean(item.is_purchased))', self.script)
+        self.assertIn('is_purchased:checkbox.checked', self.script)
+        self.assertIn('Закрыть чек (', self.script)
+        self.assertIn('"/api/v2/shopping/items/checkout"', self.script)
+        self.assertIn('values.get("add_to_budget") !== null', self.script)
+        self.assertIn('input[name=receipt_total]{font-size:16px!important}', self.css)
+
     def test_calendar_can_show_only_events_or_only_tasks(self):
         calendar = (ROOT / "static/v2/calendar.js").read_text(encoding="utf-8")
         self.assertIn('id="calendar-item-type-filter"', self.template)
