@@ -29,9 +29,9 @@
     if (frequentProducts) { frequentProducts.hidden = true; frequentProducts.replaceChildren(); }
     productInput?.focus({ preventScroll: true });
   };
-  const addShoppingProduct = async (title, quantity = "") => {
+  const addShoppingProduct = async (title, quantity = "", explicitStore = null) => {
     const parsed = quantity ? { title: String(title || "").trim(), quantity } : parseShoppingQuantity(title);
-    const storeName = quickStorePicker?.value === "__manage_stores__" ? "" : (quickStorePicker?.value || "");
+    const storeName = explicitStore !== null ? explicitStore : (quickStorePicker?.value === "__manage_stores__" ? "" : (quickStorePicker?.value || ""));
     return apiRequest("/api/v2/shopping/items", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: parsed.title, quantity: parsed.quantity, store_name: storeName })
@@ -117,36 +117,12 @@
   let voiceAudioContext = null;
   let voiceAnimationFrame = 0;
   let voiceFinalizing = false;
-  const splitDictatedProducts = (phrase) => {
-    const normalized = String(phrase || "").replace(/[.!?]+$/g, "").trim();
-    if (!normalized) return [];
-    const splitAtConjunctions = (value) => value.split(/\s+и\s+/i).map((part) => part.trim()).filter(Boolean);
-    const clean = (value) => value.trim().replace(/^\s*(?:и|а)\s+/i, "").replace(/\s+/g, " ");
-    const adjectiveEndings = /(?:ая|яя|ое|ее|ый|ий|ой|ые|ие|ого|его|ому|ему|ую|юю)$/i;
-    const units = new Set(["г", "гр", "грамм", "грамма", "граммов", "кг", "килограмм", "килограмма", "л", "литр", "литра", "литров", "мл", "миллилитр", "шт", "штук", "уп", "упаковка"]);
-    const connectors = new Set(["без", "с", "со", "для", "из", "от", "до", "на", "в", "во", "к", "по", "под", "над", "при"]);
-    const splitWordsSmartly = (part) => {
-      const words = clean(part).split(/\s+/).filter(Boolean);
-      const products = [];
-      for (let index = 0; index < words.length;) {
-        let item = words[index++];
-        const lower = item.toLocaleLowerCase("ru-RU");
-        if (/^\d+(?:[.,]\d+)?$/.test(item) && index < words.length && units.has(words[index].toLocaleLowerCase("ru-RU"))) {
-          item += " " + words[index++];
-          if (products.length) products[products.length - 1] += " " + item;
-          else products.push(item);
-          continue;
-        } else if (adjectiveEndings.test(lower) && index < words.length) {
-          item += " " + words[index++];
-        } else if (connectors.has(lower) && index < words.length) {
-          item += " " + words[index++];
-        }
-        products.push(clean(item));
-      }
-      return products.filter((item) => item.length > 1);
-    };
-    const explicitParts = normalized.split(/[,;\n]+/).flatMap(splitAtConjunctions).map(clean).filter(Boolean);
-    return explicitParts.flatMap((part) => splitWordsSmartly(part));
+  const parseVoicePhrase = async (phrase) => {
+    const result = await apiRequest("/api/v2/shopping/items/voice-parse", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phrase })
+    });
+    return Array.isArray(result.items) ? result.items : [];
   };
   const stopVoiceMeter = () => {
     if (voiceAnimationFrame) cancelAnimationFrame(voiceAnimationFrame);
@@ -186,7 +162,7 @@
     voiceFinalizing = true;
     stopVoiceMeter();
     const phrase = voiceFinalTranscript.trim();
-    const products = splitDictatedProducts(phrase);
+    let products = [];\n    try { products = await parseVoicePhrase(phrase); } catch (error) {\n      if (voiceStatus) voiceStatus.textContent = "Не удалось разобрать диктовку: " + error.message;\n      voiceFinalizing = false; return;\n    }
     if (voicePanel) voicePanel.hidden = true;
     if (voiceButton) voiceButton.hidden = false;
     if (voiceStopButton) voiceStopButton.hidden = true;
@@ -197,8 +173,8 @@
     }
     let added = 0;
     try {
-      for (const title of products) { await addShoppingProduct(title); added += 1; }
-      if (voiceStatus) voiceStatus.textContent = "Добавлено отдельных товаров: " + added + ".";
+      for (const item of products) { await addShoppingProduct(item.title, item.quantity || "", item.store_name || ""); added += 1; }
+      if (voiceStatus) voiceStatus.textContent = "Добавлено товаров: " + added + " по магазинам и спискам.";
       clearProductEntry();
       await showDashboard();
       productInput?.focus({ preventScroll: true });
