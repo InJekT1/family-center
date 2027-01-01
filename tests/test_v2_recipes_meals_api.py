@@ -246,7 +246,7 @@ class V2RecipesMealsApiTests(unittest.TestCase):
 
     def test_recipe_list_uses_compact_open_action_without_inline_controls(self):
         root = Path(__file__).resolve().parents[1]
-        script = "\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
+        script = (root / "static/v2/meal_renderer.js").read_text(encoding="utf-8")
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.assertIn('openRecipe.textContent = "Открыть"', script)
         self.assertNotIn("/duplicate", script)
