@@ -145,6 +145,6 @@
     }
   });
 
-    return { workspaceSwitch, loadWorkspaceOptions, applyWorkspacePermissions };
+    return { workspaceSwitch, loadWorkspaceOptions, applyWorkspacePermissions, get workspaceOptionsLoaded() { return workspaceOptionsLoaded; } };
   };
 })();
