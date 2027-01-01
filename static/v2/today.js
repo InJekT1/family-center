@@ -1,6 +1,4 @@
 (() => {
-  const root = document.documentElement;
-  const toggle = document.getElementById("theme-toggle");
   const loginPanel = document.getElementById("login-panel");
   const authLoading = document.getElementById("fc-auth-loading");
   const authLoadingMessage = document.getElementById("fc-auth-loading-message");
@@ -13,34 +11,12 @@
   const refreshButton = document.getElementById("refresh-button");
   let lastSuccessfulRefreshAt = 0;
 
-  const allowed = new Set(["dark", "light"]);
-  let saved = "dark";
-  try {
-    const candidate = window.localStorage.getItem("fc-v2-theme");
-    if (allowed.has(candidate)) saved = candidate;
-  } catch (_) {}
-  root.dataset.theme = saved;
-  const syncThemeControl = () => {
-    if (toggle) toggle.textContent = root.dataset.theme === "dark" ? "☼ Светлая тема" : "◐ Тёмная тема";
-    const profileTheme = document.querySelector("#profile-form select[name=\"theme\"]");
-    if (profileTheme) profileTheme.value = root.dataset.theme;
-  };
-  syncThemeControl();
-  toggle?.addEventListener("click", () => {
-    const next = root.dataset.theme === "dark" ? "light" : "dark";
-    root.dataset.theme = next;
-    syncThemeControl();
-    try { window.localStorage.setItem("fc-v2-theme", next); } catch (_) {}
-    if (csrfToken) apiRequest("/api/v2/profile", {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ theme: next })
-    }).catch(() => {});
-  });
 
   let csrfToken = "";
   let selectedWorkspaceOwnerId = null;
   try { const savedOwner = Number(window.localStorage.getItem("fc-v2-workspace-owner")); if (Number.isInteger(savedOwner) && savedOwner > 0) selectedWorkspaceOwnerId = savedOwner; } catch (_) {}
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
+  window.FCV2?.initThemeUI?.({ getCsrfToken: () => csrfToken, apiRequest: (url, options) => apiRequest(url, options) });
 
   window.FCV2?.initFamilyWorkspaces?.({ getSnapshot: () => latestDashboardSnapshot, updateSummaries: (snapshot) => updateFamilyHubSummaries(snapshot) });
   window.FCV2?.initStatusUI?.({ getDashboard: () => dashboard, refresh: () => refresh() });
@@ -55,7 +31,7 @@
 
   // Shopping stays a single section with three compact views. The existing
   // AJAX handlers and API endpoints remain the source of truth for all data.
-  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: () => latestDashboardSnapshot, renderDashboard });
+  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: () => latestDashboardSnapshot, renderDashboard: (snapshot) => renderDashboard(snapshot) });
   const sectionMeta = {
     today: { title: "Сегодня", eyebrow: "Семейная панель", description: "Самое важное — коротко и на одном экране.", label: "Главное за сегодня" },
     family: { title: "Семья и быт", eyebrow: "Совместные и бытовые дела", description: "Календарь, дни рождения, автомобиль и дом.", label: "Раздел семьи и быта" },
