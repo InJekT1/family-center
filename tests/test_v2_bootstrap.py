@@ -165,8 +165,10 @@ class V2BootstrapTests(unittest.TestCase):
         csrf_token = self.client.cookies.get("fc_v2_csrf")
         headers = {"x-csrf-token": csrf_token}
         initial_finance = self.client.get("/api/v2/dashboard/snapshot").json()["finance"]
-        period_start = date.fromisoformat(initial_finance["period"]["start_date"])
-        income_date = date(period_start.year, period_start.month, 20)
+        # Salary-overlap income belongs to the current calendar month,
+        # not to the shifted expense-cycle start month.
+        dashboard_date = date.fromisoformat(self.client.get("/api/v2/dashboard/snapshot").json()["date"])
+        income_date = date(dashboard_date.year, dashboard_date.month, 20)
         for entry_type, category, amount, occurred_on in (
             ("income", "Зарплата", 1250.00, income_date),
             ("expense", "Продукты", 320.00, date.today()),
