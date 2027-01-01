@@ -383,7 +383,7 @@ class V2FilterResetRegressionTests(unittest.TestCase):
     def test_today_checklist_timing_mode_is_one_tap(self):
         script = _read_v2_scripts(self.root)
         self.assertIn('id="today-todo-create-time-toggle"', self.template)
-        self.assertIn('timingToggle.setAttribute("aria-pressed",String(enabled))', script)
+        self.assertIn('quickTodoCreateTimeToggle.setAttribute("aria-pressed",String(quickTodoCreateTimeEnabled))', script)
         self.assertIn('time.type="time"', script)
 
     def test_health_reset_invalidates_pending_debounced_filter_request(self):
