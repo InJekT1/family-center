@@ -19,7 +19,7 @@ self.addEventListener("install", event => {
     await Promise.all(APP_SHELL.map(async path => {
       try {
         const response = await fetch(path, { cache: "no-store" });
-        if (response.ok) { await cache.put(path, response.clone()); await cacheReferencedAssets(cache, response); }
+        if (response.ok) { await cache.put(new Request(new URL(path, self.location.origin).href), response.clone()); await cacheReferencedAssets(cache, response); }
       } catch (_) {}
     }));
     await self.skipWaiting();
@@ -71,7 +71,7 @@ self.addEventListener("fetch", event => {
       return await updatePromise;
     } catch (error) {
       if (isNavigation) {
-        const home = await cache.match("/");
+        const home = await cache.match(new Request(new URL("/", self.location.origin).href));
         if (home) return home;
       }
       throw error;
