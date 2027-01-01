@@ -872,14 +872,14 @@
         tasksList.append(row);
       });
     };
-    const renderTodayTodos=async()=>{
+    const renderTodayTodos=async(localTasks=null)=>{
       const list=document.getElementById("today-todos-list");
       const completedList=document.getElementById("today-todos-completed-list");
       const completedWrap=document.getElementById("today-todos-completed");
       if(!list||!completedList||!completedWrap)return;
       const todayKey=snapshot.date||todayLocalDate();
-      let all=snapshot.tasks?.items||[];
-      try{const fullTaskList=await apiRequest("/api/v2/tasks?include_completed=true");if(Array.isArray(fullTaskList.items))all=fullTaskList.items;}catch(_){}
+      let all=Array.isArray(localTasks)?localTasks:(snapshot.tasks?.items||[]);
+      if(!Array.isArray(localTasks)){try{const fullTaskList=await apiRequest("/api/v2/tasks?include_completed=true");if(Array.isArray(fullTaskList.items))all=fullTaskList.items;}catch(_){}}
       const dayKey=value=>{
         if(!value)return "";
         const raw=String(value);
@@ -928,7 +928,13 @@
           const today=document.createElement("button");today.type="button";today.textContent="Сегодня";
           const tomorrow=document.createElement("button");tomorrow.type="button";tomorrow.textContent="Завтра";
           const clearDue=document.createElement("button");clearDue.type="button";clearDue.textContent="Без даты";
-          const patch=async(payload)=>{editor.querySelectorAll("button,input").forEach(node=>node.disabled=true);try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});await renderTodayTodos();}catch(error){editor.querySelectorAll("button,input").forEach(node=>node.disabled=false);showTodoError(error);}};
+          const patch=async(payload)=>{
+            editor.querySelectorAll("button,input").forEach(node=>node.disabled=true);
+            const previous={};Object.keys(payload).forEach(key=>{previous[key]=task[key];task[key]=payload[key];});
+            await renderTodayTodos(all);
+            try{await apiRequest("/api/v2/tasks/"+task.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});await renderTodayTodos(all);}
+            catch(error){Object.keys(previous).forEach(key=>{task[key]=previous[key];});await renderTodayTodos(all);showTodoError(error);}
+          };
           const saveName=()=>{const value=nameInput.value.trim();if(!value){nameInput.focus();return;}patch({title:value});};
           const saveDate=()=>{if(!dateInput.value){dateInput.focus();return;}patch({due_at:dateInput.value+"T"+(time.value||"23:59")+":00"});};
           saveTitle.addEventListener("click",saveName);nameInput.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();saveName();}if(event.key==="Escape"){editor.hidden=true;nameInput.value=task.title||"";}});
