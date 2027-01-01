@@ -28,7 +28,7 @@ class V2CalendarTaskEditorAssetTests(unittest.TestCase):
         self.assertIn("fc-task-assignees", script)
 
     def test_calendar_has_task_filters_and_batch_completion_controls(self):
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = (self.root / "templates/v2/partials/section_family.html").read_text(encoding="utf-8")
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
         for value in ("calendar-task-filter", "calendar-task-complete-selected", "calendar-task-selected-count"):
             self.assertIn(value, template)
