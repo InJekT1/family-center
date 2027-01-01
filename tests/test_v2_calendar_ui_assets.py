@@ -2,6 +2,20 @@ import unittest
 from pathlib import Path
 
 
+import re
+
+
+def read_dashboard_template(root):
+    template = read_dashboard_template(root)
+    include_pattern = re.compile(r'{%\\s*include\\s+"([^"]+)"\\s*%}')
+
+    def expand(match):
+        partial = root / "templates/v2" / match.group(1)
+        return partial.read_text(encoding="utf-8")
+
+    return include_pattern.sub(expand, template)
+
+
 class V2CalendarUiAssetTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
@@ -11,7 +25,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn("/api/v2/calendar/events/", script)
         self.assertIn("/duplicate", script)
         self.assertIn("Дублировать", script)
-        template = (self.root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = read_dashboard_template(self.root)
         self.assertIn('id="calendar-event-delete-selected"', template)
         self.assertIn("/api/v2/calendar/events/delete-batch", script)
         self.assertIn('"/api/v2/calendar/events/" + item.id + "/series"', script)
