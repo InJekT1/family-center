@@ -71,7 +71,9 @@ def build_push_router(session_dependency):
             raise HTTPException(status_code=409, detail="Уведомления отключены в настройках профиля")
         if is_user_muted(user):
             raise HTTPException(status_code=409, detail="Уведомления приостановлены режимом «Не беспокоить»")
-        send_push_to_user(db, user.id, "Family Center · Тест", "Push-уведомления на этом устройстве работают.", "/", category=None)
-        return {"sent": True, "subscription_count": len(subscriptions)}
+        sent = send_push_to_user(db, user.id, "Family Center · Тест", "Push-уведомления на этом устройстве работают.", "/", category=None)
+        if not sent:
+            raise HTTPException(status_code=503, detail="Подписка найдена, но отправить push не удалось. Проверьте VAPID-ключи и разрешения устройства.")
+        return {"sent": True, "sent_count": sent, "subscription_count": len(subscriptions)}
 
     return router
