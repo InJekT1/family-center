@@ -8,15 +8,13 @@ _INCLUDE = re.compile(r'{%\s*include\s+["\']([^"\']+)["\']\s*%}')
 def read_v2_template(root: Path, relative: str = "templates/v2/today.html") -> str:
     path = root / relative
     source = path.read_text(encoding="utf-8")
-    if path.name != "today.html":
-        return source
-    base = path.parent
+    base = root / "templates/v2"
 
     def expand(match):
-        partial = (base / match.group(1)).resolve()
+        partial = (path.parent / match.group(1)).resolve()
         if base.resolve() not in partial.parents:
             raise ValueError("Template include escapes V2 template directory")
-        return read_v2_template(root, str(partial.relative_to(root)))
+        return partial.read_text(encoding="utf-8")
 
     previous = None
     while previous != source:
