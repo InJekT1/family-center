@@ -21,6 +21,13 @@
     "/assets/v2/english_content_c1.js",
     "/assets/v2/english_content_c2.js"
   ];
+  // Dynamic course scripts must use the same release version as the page.
+  // Otherwise a service-worker/browser cache can mix data from different deploys.
+  let assetVersion = "";
+  try {
+    assetVersion = new URL(document.currentScript?.src || window.location.href).searchParams.get("v") || "";
+  } catch (_) {}
+  const versioned = (src) => assetVersion ? src + "?v=" + encodeURIComponent(assetVersion) : src;
   const loaded = new Set();
   let ready = false;
   let loading = null;
@@ -28,7 +35,7 @@
 
   const loadScript = (src) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = src;
+    script.src = versioned(src);
     script.async = false;
     script.dataset.fcEnglishModule = "true";
     script.onload = () => { loaded.add(src); resolve(); };
@@ -60,23 +67,9 @@
   window.FCV2EnglishEnsureDeferred = ensureDeferred;
 
 
-  // Warm the cache after the first paint. The full module remains unexecuted
-  // until the user opens English, so the dashboard does not pay its parse cost.
-  const prefetch = () => {
-    sources.forEach((src) => {
-      if (document.querySelector('link[rel="prefetch"][href="' + src + '"]')) return;
-      const link = document.createElement("link");
-      link.rel = "prefetch";
-      link.as = "script";
-      link.href = src;
-      document.head.append(link);
-    });
-  };
-  if ("requestIdleCallback" in window) {
-    window.requestIdleCallback(prefetch, { timeout: 2500 });
-  } else {
-    window.setTimeout(prefetch, 1200);
-  }
+  // Course bundles are intentionally not prefetched on dashboard idle:
+  // the user may never open English, and B1/B2 packs are substantial on mobile.
+  // They are fetched only after an explicit tap on the English tile.
 
   document.addEventListener("click", async (event) => {
     const trigger = event.target.closest?.("#english-open");
@@ -156,6 +149,9 @@
     try {
       await ensureDeferred();
       window.FCV2EnglishRefreshVocabulary?.();
+      // A disabled button does not dispatch a synthetic click. Re-enable it
+      // before replaying so the module's own level-selection listener can run.
+      trigger.disabled = false;
       trigger.click();
     } catch (error) {
       const syncStatus = document.getElementById("english-sync-status");
