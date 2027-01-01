@@ -1,9 +1,3 @@
-  margin:0!important;
-  padding:0 8px;
-  flex:none;
-  white-space:nowrap;
-  font-size:12px;
-}
 #vehicle-card .fc-vehicle-funds-grid{gap:8px!important}
 #vehicle-card .fc-vehicle-fund{
   display:flex!important;
