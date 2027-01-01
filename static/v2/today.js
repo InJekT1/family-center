@@ -116,6 +116,8 @@
     get lastSuccessfulRefreshAt() { return lastSuccessfulRefreshAt; },
     set lastSuccessfulRefreshAt(value) { lastSuccessfulRefreshAt = value; }
   };
+  let loadShoppingFunds = () => {};
+  let updateShoppingSelectionControls = () => {};
   const renderDashboard = window.FCV2?.initDashboardRenderer?.({
     apiRequest,
     showDashboard: (...args) => showDashboard(...args),
@@ -208,7 +210,7 @@
     loginMessage
   });
 
-  window.FCV2?.initTodayFeatureBootstrap?.({
+  const featureBootstrap = window.FCV2?.initTodayFeatureBootstrap?.({
     loginForm,
     loginMessage,
     loginButton,
@@ -227,5 +229,7 @@
       get selectionMode() { return shoppingSelectionMode; },
       set selectionMode(value) { shoppingSelectionMode = Boolean(value); }
     }
-  });
+  }) || {};
+  loadShoppingFunds = featureBootstrap.loadShoppingFunds || loadShoppingFunds;
+  updateShoppingSelectionControls = featureBootstrap.updateShoppingSelectionControls || updateShoppingSelectionControls;
 })();
