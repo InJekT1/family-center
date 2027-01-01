@@ -867,7 +867,7 @@
     window.FamilyCenterCalendar?.render({ snapshot, apiRequest, refreshDashboard: showDashboard });
     window.FCV2.updateFamilyHubSummaries(snapshot);
     window.FCV2.observeFamilyHubSummarySources();
-    setSection(activeSection);
+    setSection(state.activeSection);
   };
 
     return renderDashboard;
