@@ -3,6 +3,9 @@
   window.FCV2.initShoppingManagement = function ({
     apiRequest, showDashboard, getSnapshot, renderDashboard, shoppingState
   }) {
+    const receiptsList = document.getElementById("shopping-receipts-archive-list");
+    const receiptsClear = document.getElementById("shopping-receipts-clear");
+    let receiptsLoaded = false;
   async function loadShoppingReceipts(force = false) {
     if (!receiptsList || (receiptsLoaded && !force)) return;
     receiptsList.replaceChildren();
