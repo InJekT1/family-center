@@ -528,3 +528,9 @@ body:has(dialog[open]){overflow:hidden}
   height:42px!important;
   min-height:42px!important;
   max-height:42px!important;
+  margin:0!important;
+  padding:0 8px;
+  flex:none;
+  white-space:nowrap;
+  font-size:12px;
+}
