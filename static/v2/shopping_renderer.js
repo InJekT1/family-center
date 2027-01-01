@@ -11,19 +11,55 @@
           const miniShoppingList=document.getElementById("today-shopping-mini-list");
           const miniShoppingCount=document.getElementById("today-shopping-mini-count");
           const pendingMiniShopping=shoppingItems.filter(item=>!item.is_purchased);
+          const checkedMiniShopping=shoppingItems.filter(item=>Boolean(item.is_purchased));
           if(miniShoppingCount)miniShoppingCount.textContent=String(pendingMiniShopping.length);
           if(miniShoppingList){
             miniShoppingList.replaceChildren();
-            if(!pendingMiniShopping.length){const empty=document.createElement("div");empty.className="fc-today-shopping-empty";empty.textContent="Все куплено";const add=document.createElement("button");add.type="button";add.className="fc-today-shopping-open";add.textContent="Добавить покупки";add.addEventListener("click",()=>window.FCV2SetSection?.("shopping"));miniShoppingList.append(empty,add);}
-            else pendingMiniShopping.slice(0,7).forEach(item=>{
-              const row=document.createElement("label");row.className="fc-today-shopping-row";
-              const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=false;checkbox.setAttribute("aria-label","Отметить купленным: "+(item.title||"товар"));
+            const renderMiniRow=(item,purchased)=>{
+              const row=document.createElement("label");row.className="fc-today-shopping-row"+(purchased?" is-purchased":"");
+              const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=purchased;checkbox.setAttribute("aria-label",(purchased?"Снять отметку покупки: ":"Отметить купленным: ")+(item.title||"товар"));
               const title=document.createElement("span");title.className="fc-today-shopping-title";title.textContent=item.title||"Без названия";
               row.append(checkbox,title);
-              if(item.quantity){const quantity=document.createElement("small");quantity.textContent=String(item.quantity);row.append(quantity);}
-              checkbox.addEventListener("change",async()=>{checkbox.disabled=true;try{const updated=await apiRequest("/api/v2/shopping/items/"+item.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_purchased:true})});Object.assign(item,updated);snapshot.shopping.active_count=shoppingItems.filter(entry=>!entry.is_purchased).length;renderDashboard(snapshot);}catch(error){checkbox.checked=false;checkbox.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message||"Не удалось обновить покупку.";}});
+              if(item.quantity){const quantity=document.createElement("small");quantity.className="fc-today-shopping-quantity";quantity.textContent=String(item.quantity);row.append(quantity);}
+              checkbox.addEventListener("change",async()=>{
+                checkbox.disabled=true;
+                try{
+                  const updated=await apiRequest("/api/v2/shopping/items/"+item.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_purchased:checkbox.checked})});
+                  Object.assign(item,updated);snapshot.shopping.active_count=shoppingItems.filter(entry=>!entry.is_purchased).length;renderDashboard(snapshot);
+                }catch(error){checkbox.checked=!checkbox.checked;checkbox.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message||"Не удалось обновить покупку.";}
+              });
               miniShoppingList.append(row);
-            });
+            };
+            if(!pendingMiniShopping.length){const empty=document.createElement("div");empty.className="fc-today-shopping-empty";empty.textContent="Все товары отмечены";miniShoppingList.append(empty);}
+            pendingMiniShopping.slice(0,7).forEach(item=>renderMiniRow(item,false));
+            if(pendingMiniShopping.length>7){const more=document.createElement("button");more.type="button";more.className="fc-today-shopping-more";more.textContent="Ещё "+(pendingMiniShopping.length-7)+" товаров →";more.addEventListener("click",()=>window.FCV2SetSection?.("shopping"));miniShoppingList.append(more);}
+            if(checkedMiniShopping.length){
+              const basket=document.createElement("div");basket.className="fc-today-shopping-basket-title";basket.textContent="В корзине · "+checkedMiniShopping.length;miniShoppingList.append(basket);
+              checkedMiniShopping.forEach(item=>renderMiniRow(item,true));
+              const checkout=document.createElement("button");checkout.type="button";checkout.className="fc-today-shopping-checkout";checkout.textContent="Закрыть чек ("+checkedMiniShopping.length+")";
+              checkout.addEventListener("click",async()=>{
+                checkout.disabled=true;
+                try{
+                  await loadShoppingFunds();
+                  const checked=(state.latestDashboardSnapshot?.shopping?.items||[]).filter(item=>item.is_purchased);
+                  if(!checked.length)return;
+                  const dialog=document.getElementById("shopping-checkout-dialog"),form=document.getElementById("shopping-checkout-form");
+                  if(!dialog||!form)throw new Error("Окно закрытия чека недоступно.");
+                  document.getElementById("shopping-checkout-count").textContent="В чеке будет "+checked.length+" отмеченных товаров.";
+                  form.elements.item_ids.value=JSON.stringify(checked.map(item=>item.id));
+                  form.elements.store_name.value=checked[0]?.store_name||"";
+                  form.elements.receipt_total.value="";
+                  form.elements.add_to_budget.checked=true;form.elements.add_to_budget.disabled=false;
+                  const funds=document.getElementById("shopping-checkout-fund");
+                  if(funds)funds.value=String([...funds.options].find(option=>option.textContent==="Продукты")?.value||"");
+                  dialog.showModal();
+                }catch(error){const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message||"Не удалось открыть закрытие чека.";}
+                finally{checkout.disabled=false;}
+              });
+              miniShoppingList.append(checkout);
+            }else if(!pendingMiniShopping.length){
+              const add=document.createElement("button");add.type="button";add.className="fc-today-shopping-open";add.textContent="Добавить покупки";add.addEventListener("click",()=>window.FCV2SetSection?.("shopping"));miniShoppingList.append(add);
+            }
           }
           const miniShoppingOpen=document.getElementById("today-shopping-open");if(miniShoppingOpen&&!miniShoppingOpen.dataset.initialized){miniShoppingOpen.dataset.initialized="true";miniShoppingOpen.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();window.FCV2SetSection?.("shopping");});}
           const shoppingSearchInput = document.getElementById("shopping-search");
