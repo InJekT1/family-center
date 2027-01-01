@@ -9,6 +9,7 @@ class V2AuthUiAssetsTests(unittest.TestCase):
     def test_login_and_registration_have_password_visibility_controls(self):
         template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (ROOT / "static/v2/today.js").read_text(encoding="utf-8")
+        core_ui = (ROOT / "static/v2/core_ui.js").read_text(encoding="utf-8")
         styles = (ROOT / "static/v2/premium.css").read_text(encoding="utf-8")
 
         self.assertIn('data-password-toggle="login-password"', template)
@@ -16,8 +17,9 @@ class V2AuthUiAssetsTests(unittest.TestCase):
         self.assertIn('minlength="12"', template)
         self.assertIn("Не менее 12 символов", template)
         self.assertIn('autocapitalize="none"', template)
-        self.assertIn("button.dataset.passwordToggle", script)
-        self.assertIn('input.type = reveal ? "text" : "password"', script)
+        self.assertIn('core_ui.js?v={{ asset_version }}', template)
+        self.assertIn("button.dataset.passwordToggle", core_ui)
+        self.assertIn('input.type = reveal ? "text" : "password"', core_ui)
         self.assertIn("loginPassword?.select()", script)
         self.assertIn(".fc-password-toggle::before", styles)
 
