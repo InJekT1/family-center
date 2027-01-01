@@ -3,6 +3,14 @@ import unittest
 
 from tests.v2_asset_helpers import read_v2_template, read_v2_styles
 
+def _read_extended_scripts(root):
+    names = (
+        "extended.js", "vehicle.js", "communication.js", "medication.js",
+        "archive.js", "notification_preferences.js", "microphone_access.js",
+    )
+    return "\n".join((root / "static/v2" / name).read_text(encoding="utf-8") for name in names)
+
+
 def _read_v2_styles(root):
     css_dir = root / "static/v2/css"
     return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
@@ -15,7 +23,7 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
         self.template = read_v2_template(self.root)
-        self.script = (self.root / "static/v2/extended.js").read_text(encoding="utf-8")
+        self.script = _read_extended_scripts(self.root)
         self.styles = read_v2_styles(self.root)
 
     def test_medication_courses_can_be_edited_and_dose_marks_undone(self):
@@ -31,7 +39,7 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
     def test_vehicle_profile_and_log_are_connected(self):
         for element_id in ("vehicle-card", "vehicle-form", "vehicle-log-form", "vehicle-summary", "vehicle-log-list"):
             self.assertIn(f'id="{element_id}"', self.template)
-        self.assertIn('ctx.apiRequest("/api/v2/vehicles",{method:"POST"', self.script)
+        self.assertIn('getContext().apiRequest("/api/v2/vehicles",{method:"POST"', self.script)
         self.assertIn('"/api/v2/vehicle/logs"', self.script)
         self.assertIn("last_oil_mileage", self.script)
         self.assertIn("oil_remaining_km", self.script)
@@ -160,7 +168,7 @@ class V2ProfileAndNotificationWorkflowTests(unittest.TestCase):
     def test_notification_categories_have_all_and_none_shortcuts(self):
         root = Path(__file__).resolve().parents[1]
         template = read_v2_template(root)
-        script = (root / "static/v2/extended.js").read_text(encoding="utf-8")
+        script = _read_extended_scripts(root)
         self.assertIn('id="notification-categories-all"', template)
         self.assertIn('id="notification-categories-none"', template)
         self.assertIn('$("notification-categories-all")?.addEventListener("click"', script)

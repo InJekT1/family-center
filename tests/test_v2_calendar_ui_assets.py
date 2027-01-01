@@ -22,7 +22,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         controller = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
         self.assertIn("today_calendar_controller.js", template)
         self.assertLess(template.index("today_calendar_controller.js"), template.index("today.js"))
-        self.assertIn("window.FCV2TodayCalendar = { buildAgendaQuery, init }", controller)
+        self.assertIn("window.FCV2TodayCalendar = { buildAgendaQuery, createState, init }", controller)
         self.assertIn("getTodayDate()", controller)
         self.assertIn('getViewMode() === "week" ? 7 : 1', controller)
 

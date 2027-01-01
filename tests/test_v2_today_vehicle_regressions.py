@@ -22,7 +22,7 @@ class V2TodayVehicleRegressionTests(unittest.TestCase):
         self.assertIn('id !== "today-fund-balances"', customizer)
 
     def test_vehicle_empty_state_initializes_tabs_and_funds_before_return(self):
-        script = (ROOT / "static/v2/extended.js").read_text(encoding="utf-8")
+        script = (ROOT / "static/v2/vehicle.js").read_text(encoding="utf-8")
         render_start = script.index("function renderVehicle(data)")
         empty_state = script.index("    if(!v){", render_start)
         tabs = script.index("// Keep the tab selection while refreshing balances or journal rows.", render_start)
