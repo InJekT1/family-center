@@ -2,6 +2,12 @@
 from pathlib import Path
 import unittest
 
+from tests.v2_asset_helpers import read_v2_template
+
+def _read_v2_scripts(root):
+    return "\\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
+
+
 def _read_v2_styles(root):
     css_dir = root / "static/v2/css"
     return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
@@ -16,9 +22,10 @@ class PremiumDashboardAssetTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.css = _read_v2_styles(ROOT)
-        cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
-        cls.script = (ROOT / "static/v2/today.js").read_text(encoding="utf-8")
+        cls.template = read_v2_template(ROOT)
+        cls.script = _read_v2_scripts(ROOT)
         cls.customizer = (ROOT / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
+        cls.medication = (ROOT / "static/v2/medication.js").read_text(encoding="utf-8")
 
     def test_premium_styles_load_after_base_styles(self):
         base = self.template.index("/assets/v2/family-center.css")
@@ -74,7 +81,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('event.key !== "Escape"', health)
 
     def test_medication_course_history_can_be_expanded(self):
-        extended = (ROOT / "static/v2/extended.js").read_text(encoding="utf-8")
+        extended = self.medication
         self.assertIn("medicationCoursesExpanded", extended)
         self.assertIn('id="medication-courses-toggle"', self.template)
         self.assertIn("visibleCourses.slice(0,6)", extended)
@@ -131,7 +138,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('id="today-todos-card"', self.template)
         self.assertIn('id="today-todos-list"', self.template)
         self.assertIn('id="today-todos-completed"', self.template)
-        self.assertIn('id="today-todos-timing"', self.template)
+        self.assertIn('id="today-todo-create-time-toggle"', self.template)
         self.assertIn('/api/v2/tasks?include_completed=true', self.script)
         self.assertIn('body:JSON.stringify({due_at:dueAt})', self.script)
 
@@ -229,7 +236,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('localStorage.getItem(KEY) !== null', self.customizer)
         self.assertIn('state.compact = hasSavedLayout ? Boolean(state.compact) : true;', self.customizer)
         self.assertIn('state.layout = "essential"', self.customizer)
-        self.assertIn('"tasks-card", "finance-card", "shopping-card"', self.customizer)
+        self.assertIn('"today-todos-card", "finance-card", "shopping-card"', self.customizer)
 
     def test_dashboard_customizer_supports_search_by_card_content_and_accessible_presets(self):
         self.assertIn('card.textContent || ""', self.customizer)
