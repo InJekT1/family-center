@@ -20,10 +20,28 @@ def build_finance_router(session_dependency):
     @router.get("/summary")
     def summary(request: Request, user: User = Depends(current_user), db: Session = Depends(session_dependency)):
         if not user.family_id:
+            timezone_name = request.app.state.settings.timezone_name
+            today = datetime.now(ZoneInfo(timezone_name)).date()
             period = service.get_or_create_user_period(
-                db, user, timezone_name=request.app.state.settings.timezone_name
+                db, user, today=today, timezone_name=timezone_name
             )
-            transactions = service.list_transactions(db, user, period.id)
+            _, cycle_mode = service.configured_cycle_settings(
+                db, owner_id=workspace_owner_id(user)
+            )
+            income_period = (
+                service.get_or_create_transaction_period(
+                    db, user, "income", today, timezone_name
+                ) if cycle_mode == "salary_overlap" else period
+            )
+            income_rows = [
+                item for item in service.list_transactions(db, user, income_period.id)
+                if item.entry_type == "income"
+            ]
+            expense_rows = [
+                item for item in service.list_transactions(db, user, period.id)
+                if item.entry_type == "expense"
+            ]
+            transactions = income_rows + expense_rows
             active_workspace_members = db.query(WorkspaceAccess).filter(
                 WorkspaceAccess.owner_id == workspace_owner_id(user),
                 WorkspaceAccess.is_active.is_(True),
