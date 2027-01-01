@@ -2,6 +2,13 @@ import unittest
 from html.parser import HTMLParser
 from pathlib import Path
 
+def _read_v2_styles(root):
+    css_dir = root / "static/v2/css"
+    return "\\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
+        "base.css", "today.css", "shopping.css", "family_finance.css", "english.css"
+    ))
+
+
 
 class _BalancedMarkupParser(HTMLParser):
     VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
@@ -48,7 +55,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
 
         self.assertIn('id="shopping-workspace" data-section="shopping"', template)
         self.assertIn('data-shopping-tab="list"', template)
@@ -67,7 +74,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
         self.assertIn('id="shopping-item-dialog"', template)
         self.assertIn('name="quantity"', template)
         self.assertIn('id="shopping-checkout-dialog"', template)
@@ -114,7 +121,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
 
         self.assertIn('id="shopping-stores-manage"', template)
         self.assertIn('id="shopping-stores-dialog"', template)
@@ -157,7 +164,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
         for marker in ('id="shopping-voice-panel"', 'id="shopping-voice-stop"',
                        'id="shopping-voice-transcript"', 'id="shopping-voice-meter"'):
             self.assertIn(marker, template)
@@ -217,7 +224,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
 
         self.assertIn("@media (max-width: 768px) {\n  .fc-heading { display: none !important; }", styles)
         self.assertIn("min-height: 40px !important;", styles)
@@ -253,7 +260,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
 
         self.assertIn('id="shopping-frequent-products"', template)
         self.assertIn('const renderFrequentShoppingProducts = () =>', script)
@@ -280,7 +287,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
     def test_shopping_template_nesting_and_mobile_entry_are_valid(self):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
         parser = _BalancedMarkupParser()
         parser.feed(template)
         parser.close()
@@ -295,7 +302,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
     def test_shopping_sections_are_force_hidden_and_store_accordion_persists(self):
         root = Path(__file__).resolve().parents[1]
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
         self.assertIn('panel.style.setProperty("display", "none", "important")', script)
         self.assertIn('englishEntry.style.setProperty("display", "none", "important")', script)
         self.assertIn('fc-v2-shopping-expanded-stores', script)
@@ -310,7 +317,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
-        styles = (root / "static/v2/premium.css").read_text(encoding="utf-8")
+        styles = _read_v2_styles(root)
         self.assertIn('if (dashboard.hidden) setView(true);', script)
         self.assertNotIn('window.scrollTo({ top: 0, behavior: "smooth" });', script)
         self.assertIn('document.getElementById("meal-slot-dialog").showModal();', script)
