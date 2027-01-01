@@ -107,11 +107,16 @@ class PremiumDashboardAssetTests(unittest.TestCase):
     def test_today_compact_headers_and_mini_shopping_checkout(self):
         self.assertIn('id="today-summary-tasks"', self.template)
         self.assertIn('id="today-summary-shopping"', self.template)
-        self.assertIn('id="today-shopping-add"', self.template)
+        self.assertNotIn('id="today-shopping-add"', self.template)
+        self.assertIn('id="today-shopping-open"', self.template)
+        self.assertIn('id="today-fund-budget"', self.template)
+        self.assertIn('id="today-fund-products"', self.template)
+        self.assertIn('id="today-fund-home"', self.template)
+        self.assertIn('id="today-fund-fuel"', self.template)
         self.assertIn('#quick-shopping-form input[name=title]', self.script)
         self.assertNotIn('fc-today-summary-chips', self.template)
         self.assertIn('fc-priority-title-short', self.template)
-        self.assertIn('grid-template-columns:repeat(3,minmax(0,1fr))', self.css)
+        self.assertIn('grid-template-columns:repeat(4,minmax(0,1fr))', self.css)
         self.assertIn('fc-today-shopping-basket-title', self.script)
         self.assertIn('checkedMiniShopping=shoppingItems.filter(item=>Boolean(item.is_purchased))', self.script)
         self.assertIn('is_purchased:checkbox.checked', self.script)
@@ -180,7 +185,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
     def test_authenticated_app_starts_on_today_and_restores_section_on_reload(self):
         self.assertIn('window.sessionStorage.getItem("fc-v2-session-initialized")', self.script)
         self.assertIn('window.localStorage.getItem("fc-v2-section")', self.script)
-        self.assertIn('setSection(initialized ? savedSection : "today")', self.script)
+        self.assertIn('setSection(preserveSection || initialized ? savedSection : "today")', self.script)
         self.assertIn('window.sessionStorage.setItem("fc-v2-session-initialized", "1")', self.script)
         self.assertIn('window.sessionStorage.removeItem("fc-v2-session-initialized")', self.script)
 
