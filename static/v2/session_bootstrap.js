@@ -56,4 +56,5 @@
         if (loginMessage) loginMessage.textContent = error.message || "Не удалось подключиться.";
       }
     })();
-  };\n})();
+  };
+})();
