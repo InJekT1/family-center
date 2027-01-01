@@ -222,4 +222,5 @@
     } catch (error) { note.textContent = error.message; note.hidden = false; }
     finally { button.disabled = false; }
   });
+  };
 })();
