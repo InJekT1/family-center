@@ -140,7 +140,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('id="today-todos-completed"', self.template)
         self.assertIn('id="today-todo-create-time-toggle"', self.template)
         self.assertIn('/api/v2/tasks?include_completed=true', self.script)
-        self.assertIn('body:JSON.stringify({due_at:dueAt})', self.script)
+        self.assertIn('due_at: dueAt', self.script)
 
     def test_today_quick_composer_supports_voice_list_and_null_deadlines(self):
         self.assertIn('placeholder="Новое дело…"', self.template)
@@ -148,7 +148,7 @@ class PremiumDashboardAssetTests(unittest.TestCase):
         self.assertIn('id="today-todo-voice"', self.template)
         self.assertIn('id="today-todo-voice-stop"', self.template)
         self.assertIn('parseTodoUtterance', self.script)
-        self.assertIn('due_at:item.time?todayLocalDate()+"T"+item.time+":00":null', self.script)
+        self.assertIn('due_at:item.time?getTodayDate()+"T"+item.time+":00":null', self.script)
 
     def test_recipe_library_supports_search_and_category_filter(self):
         self.assertIn('id="recipe-search"', self.template)
