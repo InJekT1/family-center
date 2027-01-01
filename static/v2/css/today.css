@@ -798,3 +798,175 @@
 }
 
 @media (min-width:380px) and (max-width:430px){#today-priority-details .fc-priority-title-full{display:inline}#today-priority-details .fc-priority-title-short{display:none}}
+
+
+/* Final compact header, single-line overdue rows and pull-to-refresh feedback. */
+@media (max-width: 600px) {
+  .fc-heading { gap: 7px; }
+  .fc-heading-greeting { flex: 1 1 auto; min-width: 0; }
+  .fc-heading-greeting #today-title {
+    flex: 0 0 auto;
+    max-width: none;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: nowrap;
+    font-size: 19px;
+  }
+  .fc-heading-tools { gap: 4px; }
+  .fc-heading-tools .fc-workspace-switch-label { display: none; }
+  #today-weather-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+    padding: 5px 8px;
+    font-size: 11px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  #today-weather-alert { display: none !important; }
+}
+@media (max-width: 379px) {
+  .fc-heading-greeting #today-title { font-size: 19px; }
+  #today-weather-strip { padding: 5px 6px; font-size: 10px; }
+}
+
+/* The five overdue-task controls must stay on one horizontal line. */
+.fc-todo-row {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 5px !important;
+  min-width: 0;
+}
+.fc-todo-row > input[type="checkbox"] { flex: 0 0 18px !important; }
+.fc-todo-row > .fc-todo-title {
+  flex: 1 1 0 !important;
+  width: 0;
+  min-width: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 26px !important;
+  padding: 3px 2px !important;
+}
+.fc-todo-row > .fc-todo-time-badge {
+  flex: 0 1 auto !important;
+  min-width: 0;
+  max-width: 112px;
+  min-height: 26px !important;
+  padding: 3px 5px !important;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+.fc-todo-reschedule-menu,
+.fc-todo-row .fc-todo-reschedule {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  box-sizing: border-box;
+}
+.fc-todo-reschedule-menu { position: relative; }
+.fc-todo-reschedule-menu > [data-reschedule-menu] {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 20;
+  display: grid;
+  gap: 4px;
+  min-width: 142px;
+  padding: 7px;
+  border: 1px solid var(--fc-border);
+  border-radius: 11px;
+  background: var(--fc-surface);
+  box-shadow: 0 8px 24px #0003;
+}
+.fc-todo-reschedule-menu > [data-reschedule-menu][hidden] { display: none !important; }
+.fc-todo-reschedule-menu > [data-reschedule-menu] button {
+  min-height: 32px !important;
+  padding: 5px 9px !important;
+  text-align: left;
+  white-space: nowrap;
+}
+.fc-todo-reschedule-menu > [data-reschedule-menu] input {
+  width: 100%;
+  min-height: 34px !important;
+}
+.fc-todo-row > .fc-todo-delete {
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  min-width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+}
+.fc-todo-row > .fc-todo-inline-editor { display: none; }
+.fc-todo-row > .fc-todo-inline-editor:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  top: 100%;
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--fc-surface);
+}
+
+/* Keep the complete "🥬 Продукты" label visible in the four fund tiles. */
+#today-budget-details .fc-wallet-mini { padding: 7px 3px !important; }
+#today-budget-details .fc-wallet-mini-title {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  font-size: 9.5px !important;
+  letter-spacing: -.02em !important;
+}
+
+/* Pull-to-refresh indicator; the lifecycle controller drives its state. */
+.fc-pull-refresh {
+  position: fixed;
+  z-index: 1200;
+  top: calc(env(safe-area-inset-top) + 4px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  max-width: calc(100% - 32px);
+  padding: 7px 13px;
+  border: 1px solid var(--fc-border);
+  border-radius: 999px;
+  background: var(--fc-surface);
+  color: var(--fc-text);
+  box-shadow: 0 5px 18px #0002;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -150%);
+  transition: transform .2s ease, opacity .2s ease;
+}
+.fc-pull-refresh.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.fc-pull-refresh.is-refreshing { color: var(--fc-accent); }
+.fc-pull-refresh-spinner {
+  display: inline-block;
+  margin-right: 7px;
+  animation: fc-pull-refresh-spin .8s linear infinite;
+}
+@keyframes fc-pull-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .fc-pull-refresh { transition: none; }
+  .fc-pull-refresh-spinner { animation: none; }
+}
