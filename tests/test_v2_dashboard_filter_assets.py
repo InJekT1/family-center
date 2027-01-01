@@ -200,12 +200,14 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
         self.assertIn('id="shopping-receipts-clear"', self.template.split('id="shopping-history-archive"', 1)[1])
 
     def test_dashboard_renderer_has_no_orphaned_legacy_shopping_loop_tail(self):
-        renderer = self.script.split("const renderDashboard = (snapshot) => {", 1)[1].split("const mealData = snapshot.meals || {};", 1)[0]
-        self.assertIn("orderedStoreGroups.forEach", renderer)
-        self.assertIn("updateShoppingSelectionControls();", renderer)
-        renderer_tail = renderer.rsplit("updateShoppingSelectionControls();", 1)[1]
-        self.assertNotIn("checkbox.disabled = true;", renderer_tail)
-        self.assertNotIn("row.append(checkbox, copy, edit);", renderer_tail)
+        renderer = (self.root / "static/v2/dashboard_renderer.js").read_text(encoding="utf-8")
+        shopping = (self.root / "static/v2/shopping_renderer.js").read_text(encoding="utf-8")
+        self.assertIn("renderShopping(snapshot);", renderer)
+        self.assertIn("orderedStoreGroups.forEach", shopping)
+        self.assertIn("updateShoppingSelectionControls();", shopping)
+        shopping_tail = shopping.rsplit("updateShoppingSelectionControls();", 1)[1]
+        self.assertNotIn("checkbox.disabled = true;", shopping_tail)
+        self.assertNotIn("row.append(checkbox, copy, edit);", shopping_tail)
 
     def test_shopping_accordion_opens_first_store_by_default_and_persists_choice(self):
         self.assertIn("shoppingAccordionInitialized", self.script)
@@ -235,7 +237,7 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
         script = _read_v2_scripts(root)
         customizer = (root / "static/v2/dashboard_customizer.js").read_text(encoding="utf-8")
         self.assertIn("window.FCV2SetSection = setSection", script)
-        self.assertIn("setSection(activeSection);", script)
+        self.assertIn("setSection(state.activeSection);", script)
         self.assertIn("window.FCV2SetSection(activeSection)", customizer)
         self.assertIn("document.documentElement.dataset.fcSection", customizer)
 
@@ -380,7 +382,7 @@ class V2FilterResetRegressionTests(unittest.TestCase):
 
     def test_today_checklist_timing_mode_is_one_tap(self):
         script = _read_v2_scripts(self.root)
-        self.assertIn('id="today-todos-timing"', self.template)
+        self.assertIn('id="today-todo-create-time-toggle"', self.template)
         self.assertIn('timingToggle.setAttribute("aria-pressed",String(enabled))', script)
         self.assertIn('time.type="time"', script)
 
@@ -398,7 +400,7 @@ class V2TaskListExpansionTests(unittest.TestCase):
 
     def test_today_checklist_renders_all_open_items_without_old_preview_limit(self):
         self.assertIn('id="today-todos-list"', self.template)
-        self.assertIn('active.forEach(task=>list.append(makeRow(task,false)))', self.script)
+        self.assertIn('items.forEach(task=>body.append(makeRow(task,false)))', self.script)
         self.assertIn('/api/v2/tasks?include_completed=true', self.script)
 
     def test_completed_items_are_grouped_in_a_collapsible_block(self):
