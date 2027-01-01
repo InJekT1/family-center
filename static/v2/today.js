@@ -11,8 +11,42 @@
   const loginPassword = document.getElementById("login-password");
   const logoutButton = document.getElementById("logout-button");
   const refreshButton = document.getElementById("refresh-button");
+  const dashboardNote = document.getElementById("dashboard-note");
+  const offlineBanner = document.getElementById("offline-banner");
+  let dashboardNoteTimer = null;
   let lastSuccessfulRefreshAt = 0;
-    if (!dashboard.hidden) refresh().catch((error) => { if (window.FCV2.dashboardNote) window.FCV2.dashboardNote.textContent = error.message; });
+  const clearDashboardNote = () => {
+    if (dashboardNoteTimer) window.clearTimeout(dashboardNoteTimer);
+    dashboardNoteTimer = null;
+    if (dashboardNote) {
+      dashboardNote.textContent = "";
+      dashboardNote.hidden = true;
+      dashboardNote.classList.remove("is-error");
+    }
+  };
+  const displayDashboardNote = () => {
+    if (!dashboardNote) return;
+    if (dashboardNoteTimer) window.clearTimeout(dashboardNoteTimer);
+    const message = dashboardNote.textContent.trim();
+    if (!message) {
+      dashboardNote.hidden = true;
+      dashboardNote.classList.remove("is-error");
+      dashboardNoteTimer = null;
+      return;
+    }
+    const isError = /^(Ошибка|Не удалось)/i.test(message) || /HTTP [45]\d\d/i.test(message);
+    dashboardNote.classList.toggle("is-error", isError);
+    dashboardNote.hidden = false;
+    dashboardNoteTimer = window.setTimeout(clearDashboardNote, isError ? 6000 : 4000);
+  };
+  if (dashboardNote) {
+    new MutationObserver(displayDashboardNote).observe(dashboardNote, { childList: true, characterData: true, subtree: true });
+  }
+  const syncOfflineBanner = () => { if (offlineBanner) offlineBanner.hidden = navigator.onLine; };
+  window.addEventListener("offline", () => { if (offlineBanner) offlineBanner.hidden = false; });
+  window.addEventListener("online", () => {
+    syncOfflineBanner();
+    if (!dashboard.hidden) refresh().catch((error) => { if (dashboardNote) dashboardNote.textContent = error.message; });
   });
   syncOfflineBanner();
 
@@ -46,7 +80,6 @@
   const sectionTargets = new Set(["today", "family", "shopping", "finance", "development"]);
 
   window.FCV2?.initFamilyWorkspaces?.({ getSnapshot: () => latestDashboardSnapshot, updateSummaries: (snapshot) => updateFamilyHubSummaries(snapshot) });
-  window.FCV2?.initStatusUI?.({ getDashboard: () => dashboard, refresh: () => refresh() });
 
   let activeSection = "today";
   // Read the persisted section before the first dashboard render; otherwise
@@ -58,7 +91,7 @@
 
   // Shopping stays a single section with three compact views. The existing
   // AJAX handlers and API endpoints remain the source of truth for all data.
-  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: () => latestDashboardSnapshot, renderDashboard: (snapshot) => renderDashboard(snapshot) });
+  window.FCV2?.initShoppingWorkspace?.({ getSnapshot: () => latestDashboardSnapshot, renderDashboard });
   const sectionMeta = {
     today: { title: "Сегодня", eyebrow: "Семейная панель", description: "Самое важное — коротко и на одном экране.", label: "Главное за сегодня" },
     family: { title: "Семья и быт", eyebrow: "Совместные и бытовые дела", description: "Календарь, дни рождения, автомобиль и дом.", label: "Раздел семьи и быта" },
@@ -1684,7 +1717,7 @@
     }
     try {
       await showDashboard();
-      if (!quiet && window.FCV2.dashboardNote) window.FCV2.dashboardNote.textContent = "Данные обновлены.";
+      if (!quiet && dashboardNote) dashboardNote.textContent = "Данные обновлены.";
     } finally {
       if (refreshButton && !quiet) {
         refreshButton.disabled = false;
@@ -1693,7 +1726,7 @@
     }
   };
   refreshButton?.addEventListener("click", () => {
-    refresh().catch(error => { if (window.FCV2.dashboardNote) window.FCV2.dashboardNote.textContent = error.message; });
+    refresh().catch(error => { if (dashboardNote) dashboardNote.textContent = error.message; });
   });
 
   document.addEventListener("fc-workspace-access-changed", () => {
@@ -1707,7 +1740,7 @@
     if (document.visibilityState === "visible" && !dashboard.hidden && Date.now() - lastSuccessfulRefreshAt > 20000) {
       workspaceOptionsLoaded = false;
       refresh({ quiet: true }).catch(error => {
-        if (window.FCV2.dashboardNote) window.FCV2.dashboardNote.textContent = error.message;
+        if (dashboardNote) dashboardNote.textContent = error.message;
       });
     }
   });
