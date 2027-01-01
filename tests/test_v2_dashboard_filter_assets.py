@@ -225,12 +225,12 @@ class V2ShoppingAccordionAndVoiceRegressionTests(unittest.TestCase):
         self.assertIn("background: var(--fc-surface-soft) !important", self.css)
         self.assertIn("font-size:16px !important", self.css)
 
-    def test_voice_parser_splits_unpunctuated_words_and_keeps_clear_phrases(self):
-        self.assertIn("flatMap(splitAtConjunctions)", self.script)
-        self.assertIn("adjectiveEndings", self.script)
-        self.assertIn('units.has(words[index].toLocaleLowerCase("ru-RU"))', self.script)
-        self.assertIn("normalized.split(/[,;\\n]+/)", self.script)
-        self.assertIn("explicitParts.flatMap((part) => splitWordsSmartly(part))", self.script)
+    def test_voice_parser_delegates_to_server_and_keeps_quantity_entry(self):
+        self.assertIn("parseShoppingQuantity", self.script)
+        self.assertIn("parseVoicePhrase", self.script)
+        self.assertIn("/api/v2/shopping/items/voice-parse", self.script)
+        self.assertIn("result.items", self.script)
+        self.assertIn("body: JSON.stringify({ phrase })", self.script)
 
     def test_active_section_is_reapplied_after_dashboard_and_customizer_updates(self):
         root = Path(__file__).resolve().parents[1]
