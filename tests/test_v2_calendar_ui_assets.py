@@ -16,6 +16,10 @@ def read_dashboard_template(root):
     return include_pattern.sub(expand, template)
 
 
+def read_dashboard_scripts(root):
+    return "\\n".join(path.read_text(encoding="utf-8") for path in sorted((root / "static/v2").glob("*.js")))
+
+
 class V2CalendarUiAssetTests(unittest.TestCase):
     def setUp(self):
         self.root = Path(__file__).resolve().parents[1]
@@ -75,9 +79,10 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn("refresh()", script)
 
     def test_agenda_fetch_uses_selected_local_day_and_keeps_date_after_refresh(self):
-        script = (self.root / "static/v2/today.js").read_text(encoding="utf-8")
-        self.assertIn('new Date(selectedDate + "T00:00:00")', script)
-        self.assertIn('new Date(selectedDate + "T23:59:59")', script)
+        script = read_dashboard_scripts(self.root)
+        controller = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
+        self.assertIn('new Date(selectedDate + "T00:00:00")', controller)
+        self.assertIn('new Date(selectedDate + "T23:59:59")', controller)
         self.assertIn("calendarDateInput.value = selectedCalendarDate", script)
         self.assertNotIn("agendaEnd.setDate(agendaEnd.getDate() + 30)", script)
 
@@ -87,13 +92,15 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         self.assertIn('id="calendar-view-mode"', template)
         self.assertIn('value="day">День', template)
         self.assertIn('value="week">Неделя', template)
-        self.assertIn('getViewMode() === "week" ? 7 : 1', script)
-        self.assertIn('const mondayOffset = (start.getDay() + 6) % 7', script)
-        self.assertIn('end.setDate(end.getDate() + 6)', script)
+        controller = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
+        self.assertIn('getViewMode() === "week" ? 7 : 1', controller)
+        self.assertIn('const mondayOffset = (start.getDay() + 6) % 7', controller)
+        self.assertIn('end.setDate(end.getDate() + 6)', controller)
 
     def test_week_view_requests_undated_tasks_as_backlog_but_day_view_does_not(self):
         script = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
-        self.assertIn('"&include_undated=" + (viewMode === "week" ? "true" : "false")', script)
+        controller = (self.root / "static/v2/today_calendar_controller.js").read_text(encoding="utf-8")
+        self.assertIn('"&include_undated=" + (viewMode === "week" ? "true" : "false")', controller)
 
     def test_calendar_renders_undated_backlog_with_clear_labels(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
@@ -135,7 +142,7 @@ class V2CalendarUiAssetTests(unittest.TestCase):
         parser = (self.root / "static/v2/family-center.js").read_text(encoding="utf-8")
         self.assertIn('id="today-todos-card"', template)
         self.assertIn('parseTodoUtterance', script)
-        self.assertIn('due_at:item.time?todayLocalDate()+"T"+item.time+":00":null', script)
+        self.assertIn('due_at:item.time?getTodayDate()+"T"+item.time+":00":null', script)
         self.assertIn('утра|дня|вечера|ночи', parser)
         self.assertIn('return title ? [{ title, time: null }] : []', parser)
 
@@ -172,7 +179,7 @@ class V2DashboardFilterAndSummaryTests(unittest.TestCase):
         self.assertNotIn('id="tasks-card"', template)
         self.assertIn('id="today-todos-card"', template)
         self.assertIn('id="today-todos-completed"', template)
-        self.assertIn('id="today-todos-timing"', template)
+        self.assertIn('id="today-todo-create-time-toggle"', template)
         self.assertIn('id="calendar-stats-summary"', template)
         self.assertIn('calendarStats.events_upcoming_7d', script)
         self.assertIn('due_at:dueAt', script)
