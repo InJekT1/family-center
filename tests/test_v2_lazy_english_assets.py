@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import unittest
 
+from tests.v2_asset_helpers import read_v2_template
+
 def _read_v2_styles(root):
     css_dir = root / "static/v2/css"
     return "\n".join((css_dir / name).read_text(encoding="utf-8") for name in (
@@ -16,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class LazyEnglishAssetsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.template = (ROOT / "templates/v2/today.html").read_text(encoding="utf-8")
+        cls.template = read_v2_template(ROOT)
         cls.loader = (ROOT / "static/v2/english_loader.js").read_text(encoding="utf-8")
         cls.css = _read_v2_styles(ROOT)
         cls.e2e = (ROOT / "scripts/v2_browser_e2e.py").read_text(encoding="utf-8")
