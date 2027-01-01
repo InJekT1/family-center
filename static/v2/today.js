@@ -889,13 +889,15 @@
       const active=all.filter(task=>!task.is_completed&&!task.is_archived);
       const done=all.filter(task=>task.is_completed&&!task.is_archived).sort((a,b)=>Number(b.id||0)-Number(a.id||0));
       const todayDate=new Date(todayKey+"T00:00:00");
-      const horizon=new Date(todayDate);horizon.setDate(horizon.getDate()+30);
+      const horizon=new Date(todayDate);horizon.setDate(horizon.getDate()+90);
       const horizonKey=dayKey(horizon);
       const overdueTasks=active.filter(task=>task.due_at&&dayKey(task.due_at)<todayKey);
       const todayTasks=active.filter(task=>task.due_at&&dayKey(task.due_at)===todayKey);
       const futureTasks=active.filter(task=>task.due_at&&dayKey(task.due_at)>todayKey&&dayKey(task.due_at)<=horizonKey);
       const noDateTasks=active.filter(task=>!task.due_at);
       let activeCountValue=active.length,completedCountValue=done.length;
+      window.FCV2TodayTaskCount=activeCountValue;
+      const priorityCount=document.getElementById("today-priority-task-count");if(priorityCount)priorityCount.textContent=String(activeCountValue);
       const parseStamp=task=>{const d=task.due_at?new Date(task.due_at):null;return d&&Number.isFinite(d.getTime())?d.getTime():Number.MAX_SAFE_INTEGER;};
       const sortTasks=(a,b)=>parseStamp(a)-parseStamp(b)||String(a.title||"").localeCompare(String(b.title||""),"ru");
       [overdueTasks,todayTasks,futureTasks,noDateTasks].forEach(items=>items.sort(sortTasks));
@@ -952,7 +954,7 @@
         return row;
       };
       const showTodoError=error=>{const note=document.getElementById("dashboard-note");if(note)note.textContent=error?.message||"Не удалось сохранить задачу.";};
-      const updateCounts=()=>{const activeCount=document.getElementById("today-todos-active-count");if(activeCount)activeCount.textContent="· "+activeCountValue;const count=document.getElementById("today-todos-completed-count");if(count)count.textContent=String(completedCountValue);};
+      const updateCounts=()=>{window.FCV2TodayTaskCount=activeCountValue;const priorityCount=document.getElementById("today-priority-task-count");if(priorityCount)priorityCount.textContent=String(activeCountValue);const activeCount=document.getElementById("today-todos-active-count");if(activeCount)activeCount.textContent="· "+activeCountValue;const count=document.getElementById("today-todos-completed-count");if(count)count.textContent=String(completedCountValue);};
       const renderGroup=(label,items,key,open=false)=>{
         if(!items.length)return;
         const section=document.createElement("details");section.className="fc-todo-group fc-todo-group-"+key;section.open=open;
@@ -966,7 +968,7 @@
       list.replaceChildren();
       renderGroup("Просрочено",overdueTasks,"overdue",true);
       renderGroup("Сегодня",todayTasks,"today",true);
-      renderGroup("Ближайшие 30 дней",futureTasks,"future",false);
+      renderGroup("Ближайшие 90 дней",futureTasks,"future",false);
       renderGroup("Без даты",noDateTasks,"no-date",false);
       if(!active.length){const empty=document.createElement("p");empty.className="fc-list-empty";empty.textContent="На сегодня пока нет активных дел.";list.append(empty);}
       completedList.replaceChildren();done.forEach(task=>completedList.append(makeRow(task,true)));
@@ -1132,6 +1134,24 @@
     const shoppingList = document.getElementById("shopping-list");
     shoppingList.replaceChildren();
     const shoppingItems = snapshot.shopping?.items || [];
+    const miniShoppingList=document.getElementById("today-shopping-mini-list");
+    const miniShoppingCount=document.getElementById("today-shopping-mini-count");
+    const pendingMiniShopping=shoppingItems.filter(item=>!item.is_purchased);
+    if(miniShoppingCount)miniShoppingCount.textContent=String(pendingMiniShopping.length);
+    if(miniShoppingList){
+      miniShoppingList.replaceChildren();
+      if(!pendingMiniShopping.length){const empty=document.createElement("div");empty.className="fc-today-shopping-empty";empty.textContent="Все куплено";const add=document.createElement("button");add.type="button";add.className="fc-today-shopping-open";add.textContent="Добавить покупки";add.addEventListener("click",()=>window.FCV2SetSection?.("shopping"));miniShoppingList.append(empty,add);}
+      else pendingMiniShopping.slice(0,7).forEach(item=>{
+        const row=document.createElement("label");row.className="fc-today-shopping-row";
+        const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=false;checkbox.setAttribute("aria-label","Отметить купленным: "+(item.title||"товар"));
+        const title=document.createElement("span");title.className="fc-today-shopping-title";title.textContent=item.title||"Без названия";
+        row.append(checkbox,title);
+        if(item.quantity){const quantity=document.createElement("small");quantity.textContent=String(item.quantity);row.append(quantity);}
+        checkbox.addEventListener("change",async()=>{checkbox.disabled=true;try{const updated=await apiRequest("/api/v2/shopping/items/"+item.id,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({is_purchased:true})});Object.assign(item,updated);snapshot.shopping.active_count=shoppingItems.filter(entry=>!entry.is_purchased).length;renderDashboard(snapshot);}catch(error){checkbox.checked=false;checkbox.disabled=false;const note=document.getElementById("dashboard-note");if(note)note.textContent=error.message||"Не удалось обновить покупку.";}});
+        miniShoppingList.append(row);
+      });
+    }
+    const miniShoppingOpen=document.getElementById("today-shopping-open");if(miniShoppingOpen&&!miniShoppingOpen.dataset.initialized){miniShoppingOpen.dataset.initialized="true";miniShoppingOpen.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();window.FCV2SetSection?.("shopping");});}
     const shoppingSearchInput = document.getElementById("shopping-search");
     const shoppingStoreSelect = document.getElementById("shopping-store-filter");
     const stores = snapshot.shopping?.stores || [];
