@@ -9,7 +9,6 @@ from app.v2.core.database import Base, build_engine, build_session_factory
 from app.v2.core.passwords import hash_password
 from app.v2.main import create_app
 from app.v2.modules.family.models import Family
-from app.v2.modules.finance.models import FinanceCycleSettings
 from app.v2.modules.identity.models import User
 from app.v2.modules.finance.models import FinanceCycleSettings
 
@@ -154,18 +153,10 @@ class V2ExtendedWorkflowTests(unittest.TestCase):
         self.assertIsNone(self.outsider.get("/api/v2/vehicle").json()["vehicle"])
 
     def test_vehicle_log_spends_and_refunds_the_selected_vehicle_fund(self):
-        # Keep the current period aligned to the calendar month. In salary-overlap
-        # mode the income transaction is assigned to the following expense period,
-        # so this case verifies the income-window query rather than period_id alone.
-        with Session(self.engine) as db:
-            db.add(FinanceCycleSettings(
-                family_id=self.family_id,
-                workspace_owner_id=None, close_day=31, cycle_mode="salary_overlap",
-            ))
-            db.commit()
         income = self.owner.post("/api/v2/finance/transactions", json={
             "entry_type": "income", "category": "Income", "amount": 1000,
             "comment": "Vehicle fund seed", "is_shared": True,
+            "occurred_on": (date.today() - timedelta(days=10)).isoformat(),
         }, headers=self._headers(self.owner))
         self.assertEqual(income.status_code, 201, income.text)
         funds = self.owner.get("/api/v2/vehicles/funds")
