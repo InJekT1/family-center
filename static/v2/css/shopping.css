@@ -561,12 +561,14 @@ html[data-fc-section="shopping"] #family-status-card {
 }
 #shopping-entry .fc-shopping-form .fc-shopping-voice,
 #shopping-entry .fc-shopping-form .fc-shopping-trash-button,
+#shopping-entry .fc-shopping-form #shopping-voice-stop,
 #shopping-entry .fc-shopping-form > button[type="submit"] {
   grid-row: 1; width: 42px !important; height: 42px !important;
   min-width: 42px !important; min-height: 42px !important;
   padding: 0 !important; flex-shrink: 0; box-sizing: border-box;
 }
-#shopping-entry .fc-shopping-form .fc-shopping-voice { grid-column: 2; }
+#shopping-entry .fc-shopping-form .fc-shopping-voice,
+#shopping-entry .fc-shopping-form #shopping-voice-stop { grid-column: 2; }
 #shopping-entry .fc-shopping-form .fc-shopping-trash-button { grid-column: 3; }
 #shopping-entry .fc-shopping-form > button[type="submit"] { grid-column: 4; }
 #shopping-entry .fc-shopping-quantity {
