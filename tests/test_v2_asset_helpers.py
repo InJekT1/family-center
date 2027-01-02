@@ -42,7 +42,7 @@ class V2AssetHelperTests(unittest.TestCase):
             root = Path(directory)
             css_dir = root / "static/v2/css"
             css_dir.mkdir(parents=True)
-            names = ("base.css", "today.css", "shopping.css", "family_finance.css", "english.css")
+            names = ("base.css", "today.css", "today_overrides.css", "shopping.css", "family_finance.css", "english.css")
             for name in names:
                 (css_dir / name).write_text(name, encoding="utf-8")
 
