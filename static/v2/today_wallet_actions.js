@@ -23,7 +23,7 @@
       if(select){
         select.replaceChildren();
         const funds=[...(getSnapshot()?.shopping_funds?.items||[]),...(getSnapshot()?.vehicle_funds?.items||[])];
-        ["Продукты","Дом и быт","Бензин","ТО и ремонт"].forEach(name=>{const fund=funds.find(item=>item.name===name);if(fund)select.add(new Option(name,String(fund.id)));});
+        ["Продукты","Дом и быт"].forEach(name=>{const fund=funds.find(item=>item.name===name);if(fund)select.add(new Option(name,String(fund.id)));});["Бензин","ТО и ремонт"].forEach(name=>{const fund=funds.find(item=>item.name===name);if(fund)select.add(new Option(name,"vehicle:"+name));});
       }
       setTodayBudgetMode("income");setTodayFormError("today-budget-error");showTodayDialog("today-budget-dialog");
     }else if(action==="fuel"){
@@ -65,9 +65,10 @@
     const button=form.querySelector('button[type="submit"]');button.disabled=true;setTodayFormError("today-budget-error");
     try{
       if(mode==="transfer"){
-        const accountId=Number(values.get("fund_account_id")),amount=Number(values.get("transfer_amount"));
-        if(!accountId||!(amount>0))throw new Error("Выберите фонд и укажите сумму.");
-        await apiRequest("/api/v2/finance/accounts/shopping-funds/"+accountId+"/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"add",amount,comment:"Быстрый перевод с главного экрана"})});
+        const fundValue=String(values.get("fund_account_id")||""),amount=Number(values.get("transfer_amount"));
+        if(!fundValue||!(amount>0))throw new Error("Выберите фонд и укажите сумму.");
+        if(fundValue.startsWith("vehicle:")){await apiRequest("/api/v2/vehicles/funds/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fund_name:fundValue.slice(8),amount})});}
+        else{const accountId=Number(fundValue);if(!accountId)throw new Error("Не удалось определить фонд.");await apiRequest("/api/v2/finance/accounts/shopping-funds/"+accountId+"/topup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"add",amount,comment:"Быстрый перевод с главного экрана"})});}
       }else{
         const income=mode==="income",amount=Number(values.get(income?"income_amount":"expense_amount"));
         const category=String(values.get(income?"income_category":"expense_category")||"").trim();
