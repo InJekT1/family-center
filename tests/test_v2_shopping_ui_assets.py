@@ -36,10 +36,18 @@ class _BalancedMarkupParser(HTMLParser):
         self.stack.pop()
 
 
+def _read_v2_scripts(root):
+    """Read the modular V2 browser assets as one logical application bundle."""
+    return "\\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted((root / "static/v2").glob("*.js"))
+    )
+
+
 class V2ShoppingUiAssetTests(unittest.TestCase):
     def test_archive_uses_receipts_only_and_keeps_repeat_inside_receipt_dialog(self):
         root = Path(__file__).resolve().parents[1]
-        script = (root / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(root)
         template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
         self.assertIn("/api/v2/shopping/items/receipts?limit=50", script)
         self.assertIn("loadShoppingReceipts", script)
@@ -137,7 +145,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn('.fc-shopping-store-row', styles)
 
     def test_personal_mode_keeps_budget_off_and_recipes_private_by_default(self):
-        script = (Path(__file__).resolve().parents[1] / "static/v2/today.js").read_text(encoding="utf-8")
+        script = _read_v2_scripts(Path(__file__).resolve().parents[1])
         self.assertIn('form.elements.add_to_budget.disabled = false', script)
         self.assertIn('const addToBudget = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name)', script)
         self.assertIn('const hasSharedWorkspace = Boolean(latestDashboardSnapshot?.family?.id || latestDashboardSnapshot?.family?.name)', script)
