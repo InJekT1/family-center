@@ -610,3 +610,5 @@ html[data-fc-section="shopping"] #family-status-card {
 #shopping-recipes-archive .fc-recipe-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
 #shopping-recipes-archive [data-wake-lock-status]{display:none}
 @media(max-width:480px){#shopping-card .fc-shopping-form-main{gap:5px}#shopping-card .fc-shopping-form-meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#shopping-card .fc-shopping-form-meta select[name="quantity_unit"]{flex-basis:52px;width:52px}#shopping-recipes-archive .fc-shopping-section-head h2{font-size:13px;white-space:nowrap}#shopping-recipes-archive .fc-recipe-actions{gap:4px}#shopping-recipes-archive [data-wake-lock-toggle]{font-size:10px!important;padding-inline:6px!important;white-space:nowrap}#shopping-recipes-archive #recipe-create-open{font-size:10px!important;padding-inline:6px!important;white-space:nowrap}}
+
+#shopping-card .fc-shopping-form-main>[hidden]{display:none!important}
