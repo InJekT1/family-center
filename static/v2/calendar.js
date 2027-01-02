@@ -250,7 +250,7 @@
     if (deleteEventsSelected && !deleteEventsSelected.dataset.initialized) {
       deleteEventsSelected.addEventListener("click", async () => {
         const ids = Array.from(selectedBatchEventIds);
-        if (!ids.length || !window.confirm("Удалить выбранные события? Это действие нельзя отменить.")) return;
+        if (!ids.length || !window.FCV2.confirmOnSecondClick(deleteEventsSelected)) return;
         deleteEventsSelected.disabled = true;
         try {
           await latestRenderArgs.apiRequest("/api/v2/calendar/events/delete-batch", {
@@ -531,7 +531,7 @@
           archive.className = "fc-small-button";
           archive.textContent = "В архив";
           archive.addEventListener("click", async () => {
-            if (!window.confirm("Переместить дело в архив?")) return;
+            if (!window.FCV2.confirmOnSecondClick(archive)) return;
             archive.disabled = true;
             try {
               await apiRequest("/api/v2/tasks/" + item.id, {
@@ -550,7 +550,7 @@
           series.textContent = "Архивировать открытые повторы";
           series.hidden = !item.recurrence_root_id && item.repeat_interval === "once";
           series.addEventListener("click", async () => {
-            if (!window.confirm("Архивировать все незавершённые дела этой серии? История выполнения сохранится.")) return;
+            if (!window.FCV2.confirmOnSecondClick(series)) return;
             series.disabled = true;
             try {
               await apiRequest("/api/v2/tasks/" + item.id + "/series/archive", { method: "POST" });
