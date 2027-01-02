@@ -45,6 +45,8 @@ def create_family(db: Session, user: User, name: str) -> dict:
     user.is_admin = True
     db.commit()
     db.refresh(user)
+    from ..finance.account_service import ensure_shopping_funds
+    ensure_shopping_funds(db, user)
     return get_family_overview(db, user)
 
 
@@ -83,6 +85,8 @@ def join_family(db: Session, user: User, invite_code: str) -> dict:
     user.is_admin = False
     db.commit()
     db.refresh(user)
+    from ..finance.account_service import ensure_shopping_funds
+    ensure_shopping_funds(db, user)
     return get_family_overview(db, user)
 
 
