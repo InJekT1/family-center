@@ -117,7 +117,7 @@
         revoke.type = "button"; revoke.className = "fc-small-button"; revoke.textContent = "Отозвать доступ";
         revoke.hidden = !member.is_active;
         revoke.addEventListener("click", async () => {
-          if (!window.confirm("Полностью отозвать доступ пользователя «" + member.username + "» к вашему пространству?")) return;
+          if (!window.FCV2.confirmOnSecondClick(revoke)) return;
           revoke.disabled = true;
           try {
             await apiRequest("/api/v2/workspaces/access/" + member.member_id, { method: "DELETE" });
@@ -253,7 +253,7 @@
           adminToggle.textContent = member.is_admin ? "Снять права" : "Сделать администратором";
           adminToggle.addEventListener("click", async () => {
             const action = member.is_admin ? "revoke" : "grant";
-            if (!window.confirm(member.is_admin ? "Снять права администратора у «" + (member.display_name || "участника") + "»?" : "Добавить «" + (member.display_name || "участника") + "» в администраторы семьи?")) return;
+            if (!window.FCV2.confirmOnSecondClick(adminToggle)) return;
             adminToggle.disabled = true;
             try {
               await apiRequest("/api/v2/family/admin/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ member_id: member.id }) });
@@ -270,7 +270,7 @@
           transfer.textContent = "Передать права";
           transfer.setAttribute("aria-label", "Передать права администратора: " + (member.display_name || "участнику"));
           transfer.addEventListener("click", async () => {
-            if (!window.confirm("Передать права администратора участнику «" + (member.display_name || "участнику") + "»? Вы станете обычным участником семьи.")) return;
+            if (!window.FCV2.confirmOnSecondClick(transfer)) return;
             transfer.disabled = true;
             try {
               await apiRequest("/api/v2/family/admin/transfer", {
@@ -294,7 +294,7 @@
           remove.textContent = "Исключить";
           remove.setAttribute("aria-label", "Исключить из семьи: " + (member.display_name || "участник"));
           remove.addEventListener("click", async () => {
-            if (!window.confirm("Исключить «" + (member.display_name || "участника") + "» из семьи? Его личные данные не удалятся.")) return;
+            if (!window.FCV2.confirmOnSecondClick(remove)) return;
             remove.disabled = true;
             try {
               await apiRequest("/api/v2/family/members/" + member.id, { method: "DELETE" });
@@ -490,7 +490,7 @@
 
   document.getElementById("family-leave-button")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
-    if (!window.confirm("Покинуть семейное пространство? Доступ к общим данным семьи будет прекращён. Ваш личный профиль сохранится.")) return;
+    if (!window.FCV2.confirmOnSecondClick(button)) return;
     button.disabled = true;
     try {
       await apiRequest("/api/v2/family/leave", { method: "POST" });
@@ -504,7 +504,7 @@
 
   document.getElementById("auth-revoke-other-sessions")?.addEventListener("click", async (event) => {
     const button = event.currentTarget;
-    if (!window.confirm("Завершить все остальные сеансы? Текущий сеанс на этом устройстве останется активным.")) return;
+    if (!window.FCV2.confirmOnSecondClick(button)) return;
     button.disabled = true;
     try {
       const result = await apiRequest("/api/v2/auth/sessions/revoke-others", { method: "POST" });
