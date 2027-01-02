@@ -22,14 +22,18 @@
         <article class="fc-card fc-shopping-view" id="shopping-card">
           <div class="fc-shopping-entry" id="shopping-entry">
           <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
-            <input name="title" maxlength="200" placeholder="Что купить..." aria-label="Добавить продукт" autocomplete="off" required>
-            <div class="fc-shopping-quantity"><input name="quantity" maxlength="20" placeholder="Кол-во" aria-label="Количество или вес" inputmode="decimal">
-              <select name="quantity_unit" aria-label="Единица измерения"><option value="">ед.</option><option value="шт">шт</option><option value="кг">кг</option><option value="г">г</option><option value="л">л</option><option value="мл">мл</option><option value="дес">дес</option><option value="уп">уп</option></select></div>
-            <select name="store_name" aria-label="Магазин"><option value="">Без магазина</option><option value="__manage_stores__">＋ Добавить / изменить магазины</option></select>
-            <button type="button" class="fc-shopping-voice" id="shopping-voice-button" aria-label="Начать голосовой ввод" title="Надиктовать продукты">🎙</button>
-            <button type="button" class="fc-shopping-voice-stop" id="shopping-voice-stop" hidden>Стоп</button>
-            <button type="button" class="fc-icon-button fc-shopping-trash-button" id="shopping-trash-open" aria-label="Управление корзиной" title="Корзина"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="m5 7 1 13h12l1-13"/><path d="M9 7V4h6v3"/></svg></button>
-            <button type="submit" aria-label="Добавить товар">＋</button>
+            <div class="fc-shopping-form-main">
+              <input name="title" maxlength="200" placeholder="Что купить..." aria-label="Добавить продукт" autocomplete="off" required>
+              <button type="button" class="fc-shopping-voice" id="shopping-voice-button" aria-label="Начать голосовой ввод" title="Надиктовать продукты">🎙</button>
+              <button type="button" class="fc-shopping-voice-stop" id="shopping-voice-stop" hidden>Стоп</button>
+              <button type="button" class="fc-icon-button fc-shopping-trash-button" id="shopping-trash-open" aria-label="Корзина / массовый выбор" title="Корзина"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="m5 7 1 13h12l1-13"/><path d="M9 7V4h6v3"/></svg></button>
+              <button type="submit" aria-label="Добавить товар">＋</button>
+            </div>
+            <div class="fc-shopping-form-meta">
+              <div class="fc-shopping-quantity"><input name="quantity" maxlength="20" placeholder="Кол-во" aria-label="Количество или вес" inputmode="decimal">
+                <select name="quantity_unit" aria-label="Единица измерения"><option value="">ед.</option><option value="шт">шт</option><option value="кг">кг</option><option value="г">г</option><option value="л">л</option><option value="мл">мл</option><option value="дес">дес</option><option value="уп">уп</option></select></div>
+              <select name="store_name" aria-label="Магазин"><option value="">Магазин</option><option value="__manage_stores__">＋ Добавить / изменить магазины</option></select>
+            </div>
           </form>
           <div class="fc-shopping-frequent" id="shopping-frequent-products" aria-label="Частые покупки" hidden></div>
           <div class="fc-product-suggestions" id="shopping-product-suggestions" role="listbox" aria-label="Подходящие товары" hidden></div>
