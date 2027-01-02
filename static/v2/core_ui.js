@@ -48,6 +48,29 @@
     if (document.visibilityState === "visible" && wakeLockEnabled) requestScreenWakeLock();
   });
 
+  window.FCV2.confirmOnSecondClick = (button) => {
+    if (!button) return false;
+    const now = Date.now();
+    const until = Number(button.dataset.fcConfirmUntil || 0);
+    if (until >= now) {
+      button.textContent = button.dataset.fcConfirmLabel || button.textContent;
+      delete button.dataset.fcConfirmUntil;
+      delete button.dataset.fcConfirmLabel;
+      return true;
+    }
+    button.dataset.fcConfirmLabel = button.textContent;
+    button.dataset.fcConfirmUntil = String(now + 4000);
+    button.textContent = "Точно?";
+    window.setTimeout(() => {
+      if (Number(button.dataset.fcConfirmUntil || 0) <= Date.now()) {
+        button.textContent = button.dataset.fcConfirmLabel || button.textContent;
+        delete button.dataset.fcConfirmUntil;
+        delete button.dataset.fcConfirmLabel;
+      }
+    }, 4050);
+    return false;
+  };
+
   document.querySelectorAll("[data-password-toggle]").forEach((button) => {
     button.addEventListener("click", () => {
       const input = document.getElementById(button.dataset.passwordToggle);
