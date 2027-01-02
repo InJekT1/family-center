@@ -3,6 +3,7 @@
   window.FCV2.initShoppingEntry = function ({
     apiRequest, showDashboard, getSnapshot, renderShoppingStoreManager, quickShoppingForm
   }) {
+  const quickStorePicker = quickShoppingForm?.elements.store_name || null;
   quickStorePicker?.addEventListener("change", async () => {
     if (quickStorePicker.value !== "__manage_stores__") {
       quickStorePicker.dataset.previousValue = quickStorePicker.value;
