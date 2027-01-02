@@ -18,9 +18,9 @@
           <button type="button" data-shopping-tab="menu">Меню</button>
           <button type="button" data-shopping-tab="archive">Рецепты и история</button>
         </nav>
-        <div class="fc-wake-lock-control"><button type="button" class="fc-small-button" data-wake-lock-toggle aria-pressed="false">☀ Не гасить экран</button><span class="fc-form-hint" data-wake-lock-status role="status" aria-live="polite"></span></div>
 
-        <div class="fc-shopping-entry" id="shopping-entry">
+        <article class="fc-card fc-shopping-view" id="shopping-card">
+          <div class="fc-shopping-entry" id="shopping-entry">
           <form class="fc-quick-form fc-shopping-form" id="quick-shopping-form">
             <input name="title" maxlength="200" placeholder="Что купить..." aria-label="Добавить продукт" autocomplete="off" required>
             <div class="fc-shopping-quantity"><input name="quantity" maxlength="20" placeholder="Кол-во" aria-label="Количество или вес" inputmode="decimal">
@@ -39,9 +39,7 @@
             <p id="shopping-voice-transcript" class="fc-shopping-voice-transcript">Слушаю вас…</p>
           </div>
           <p class="fc-shopping-voice-status" id="shopping-voice-status" aria-live="polite"></p>
-        </div>
-
-        <article class="fc-card fc-shopping-view" id="shopping-card">
+          </div>
           <div class="fc-calendar-task-tools fc-shopping-filters" hidden><input id="shopping-search" type="search" maxlength="120" placeholder="Найти товар" aria-label="Поиск товара"><select id="shopping-store-filter" aria-label="Фильтр по магазину"><option value="">Все магазины</option></select><button type="button" class="fc-small-button" id="shopping-filter-reset">Сбросить</button></div>
           <button type="button" class="fc-small-button" id="shopping-stores-manage" hidden>Магазины</button>
           <dialog class="fc-shopping-dialog" id="shopping-trash-dialog" aria-labelledby="shopping-trash-title"><div class="fc-meal-form"><div class="fc-card-head"><h2 id="shopping-trash-title">Корзина</h2><button type="button" class="fc-text-button fc-dialog-close" data-dialog-close="shopping-trash-dialog" aria-label="Закрыть">✕</button></div><p class="fc-form-hint">Можно отметить отдельные товары для удаления или очистить всю корзину.</p><button type="button" class="fc-small-button" id="shopping-trash-select">Выбрать отдельные товары</button><button type="button" class="fc-small-button" id="shopping-trash-delete-all">Удалить всю корзину</button></div></dialog>
@@ -75,7 +73,7 @@
           <div class="fc-meal-day-slots fc-meal-day-slots-selected" id="meal-week-list"><p class="fc-list-empty">Меню пока не заполнено.</p></div>
           <button type="button" class="fc-primary-button" id="weekly-menu-ingredients-open">Отправить ингредиенты недели в список покупок</button>
           <div class="fc-archive-recipes" id="shopping-recipes-archive">
-            <div class="fc-shopping-section-head"><h2>Мои рецепты</h2><div class="fc-recipe-actions"><button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button></div></div>
+            <div class="fc-shopping-section-head"><h2>Мои рецепты</h2><div class="fc-recipe-actions"><button type="button" class="fc-small-button" data-wake-lock-toggle aria-pressed="false">☀ Не гасить экран</button><button type="button" class="fc-small-button" id="recipe-create-open">＋ Создать рецепт</button><span class="fc-form-hint" data-wake-lock-status role="status" aria-live="polite"></span></div></div>
             <div class="fc-calendar-task-tools fc-recipe-filters"><input id="recipe-search" type="search" maxlength="120" placeholder="Найти рецепт..." aria-label="Поиск рецептов"><select id="recipe-category-filter" aria-label="Фильтр рецептов по категории"><option value="">Все категории</option></select></div>
             <div class="fc-data-list" id="recipe-list"><p class="fc-list-empty">Рецептов пока нет.</p></div>
           </div>
