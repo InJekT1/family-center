@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+  <meta name="theme-color" content="#10141c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="apple-touch-icon" href="/assets/v2/icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/v2/icon-192.png">
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", async () => {
+        try {
+          const registration = await navigator.serviceWorker.register("/sw.js", {
+            scope: "/",
+            updateViaCache: "none"
+          });
+
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") {
+              registration.update().catch((error) =>
+                console.warn("Family Center service worker update check failed", error)
+              );
+            }
+          });
+        } catch (error) {
+          console.warn("Family Center service worker registration failed", error);
+        }
+      });
+    }
+  </script>
+  <title>Сегодня · Family Center</title>
+  <link rel="stylesheet" href="/assets/v2/family-center.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/assets/v2/css/base.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/assets/v2/css/today.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/assets/v2/css/today_overrides.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/assets/v2/css/shopping.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/assets/v2/css/family_finance.css?v={{ asset_version }}">
+  <link rel="stylesheet" href="/assets/v2/css/english.css?v={{ asset_version }}">
+</head>
+<body>
+  <main class="fc-app">
+
+      <div class="fc-offline-banner" id="offline-banner" role="status" aria-live="polite" hidden>Нет соединения с сервером. Изменения могут не сохраниться.</div>
+    <section class="fc-login-card" id="fc-auth-loading" role="status" aria-live="polite">
+      <div class="fc-eyebrow">Личное пространство</div>
+      <h1>Загружаем семейное пространство…</h1>
+      <p id="fc-auth-loading-message">Проверяем защищённый сеанс.</p>
+    </section>
+
+    <section class="fc-login-card" id="login-panel" aria-labelledby="login-title" hidden>
+      <div class="fc-eyebrow">Личное пространство</div>
+      <h1 id="login-title">Войти в Family Center</h1>
+      <p>Ваши семейные данные доступны только после входа.</p>
+      <form id="login-form" class="fc-login-form" autocomplete="on">
+        <label for="login-username">Логин</label>
+        <input id="login-username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required maxlength="120">
+        <label for="login-password">Пароль</label>
+        <div class="fc-password-field">
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-describedby="login-password-hint">
+          <button type="button" class="fc-password-toggle" data-password-toggle="login-password" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+        </div>
+        <p id="login-password-hint" class="fc-password-hint">Пароль чувствителен к регистру и пробелам. При регистрации новый пароль должен быть не короче 12 символов.</p>
+        <button type="submit" class="fc-primary-button" id="login-submit">Войти</button>
+        <p id="login-message" class="fc-login-message" role="status" aria-live="polite"></p>
+      </form>
+      <button type="button" class="fc-text-button" id="show-registration">Создать аккаунт</button>
+      <form id="registration-form" class="fc-login-form" autocomplete="on" hidden>
+        <h2>Новый аккаунт</h2>
+        <label for="register-name">Ваше имя</label>
+        <input id="register-name" name="display_name" maxlength="60" autocomplete="name" required>
+        <label for="register-username">Логин</label>
+        <input id="register-username" name="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <label for="register-password">Пароль</label>
+        <div class="fc-password-field">
+          <input id="register-password" name="password" type="password" minlength="12" maxlength="1024" autocomplete="new-password" aria-describedby="register-password-hint" required>
+          <button type="button" class="fc-password-toggle" data-password-toggle="register-password" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+        </div>
+        <p id="register-password-hint" class="fc-password-hint">Не менее 12 символов. Можно использовать длинную фразу из нескольких слов. Учитываются регистр букв и пробелы.</p>
+        <button type="submit" class="fc-primary-button" id="register-submit">Создать аккаунт</button>
+        <button type="button" class="fc-text-button" id="show-login">У меня уже есть аккаунт</button>
+        <p id="registration-message" class="fc-login-message" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <div id="dashboard-content" hidden>
+    <section class="fc-heading" aria-labelledby="today-title">
+      <div class="fc-heading-greeting">
+        <h1 id="today-title" tabindex="-1">Добро пожаловать!</h1>
+        <p id="today-date-line">Четверг, 31 декабря</p>
+      </div>
+      <div class="fc-heading-tools"><div class="fc-date-chip" id="today-weather-strip" role="status" aria-live="polite"><span id="today-weather-icon">🌤️</span><span id="today-weather-range">Погода загружается…</span><span id="today-weather-alert" hidden></span></div><label class="fc-workspace-switch-label" for="workspace-switch">Пространство</label><select id="workspace-switch" class="fc-workspace-switch" aria-label="Выбрать пространство" hidden><option value="">Личное пространство</option></select><button class="fc-icon-button" type="button" id="refresh-button" aria-label="Обновить данные" title="Обновить данные">↻</button></div>
+    </section>
+
+    <section class="fc-grid" aria-label="Сводка семьи">
+      {% include "partials/section_today.html" %}
+      {% include "partials/section_family.html" %}
+      {% include "partials/section_finance.html" %}
+      {% include "partials/section_shopping.html" %}
+      {% include "partials/section_services.html" %}
+      {% include "partials/section_family_home_vehicle.html" %}
+      {% include "partials/section_services_communication.html" %}
+      {% include "partials/section_family_medication.html" %}
+      {% include "partials/section_services_settings.html" %}
+    </section>
+    {% include "partials/today_action_dialogs.html" %}
+        <p class="fc-footer-note fc-toast" id="dashboard-note" role="status" aria-live="polite" hidden></p>
+    </div>
+  </main>
+
+  <nav class="fc-bottom-nav" aria-label="Основная навигация" hidden>
+    <button class="fc-nav-item" type="button" data-section-target="today" aria-current="page"><span aria-hidden="true">⌂</span><span>Сегодня</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="family"><span aria-hidden="true">♧</span><span>Семья и быт</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="shopping"><span aria-hidden="true">⌑</span><span>Покупки</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="finance"><span aria-hidden="true">₽</span><span>Финансы</span></button>
+    <button class="fc-nav-item" type="button" data-section-target="development"><span aria-hidden="true">✧</span><span>Сервисы</span></button>
+  </nav>
+  <script src="/assets/v2/push.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/settings.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/communication.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/medication.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/vehicle.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/archive.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/notification_preferences.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/microphone_access.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/extended.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/calendar.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/finance.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/priorities.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/birthdays.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/health.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/home.js?v={{ asset_version }}" defer></script>
+  <!-- English is loaded on demand; keep dependency order in english_loader.js:
+       english_a1_full.js, english_grammar_a1.js, imported/english_vocabulary_registry.js,
+       english_content_a2.js, english_content_b1.js, english_content_b2.js, english_content_c1.js, english_content_c2.js,
+       english_practice.js, english_practice_levels.js, english.js, english_assessment.js, english_study_plan.js, english_sync.js
+  -->
+  <script src="/assets/v2/english_loader.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/family-center.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/weather.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/core_ui.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/family_hub_summaries.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/family_workspaces.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/shopping_workspace.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/today_wallet_actions.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/today_calendar_controller.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/today_data_loader.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/quick_entry.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/api_runtime.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/session_view.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/session_bootstrap.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/auth_session_actions.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/meal_renderer.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/shopping_renderer.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/task_renderer.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/dashboard_renderer.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/dashboard_controller.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/workspace_access.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/section_navigation.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/shopping_management.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/shopping_entry.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/meal_planning.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/recipe_management.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/shopping_dialogs.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/calendar_entry_forms.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/auth_forms.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/finance_forms.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/today_feature_bootstrap.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/today_lifecycle.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/today_dashboard_state.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/today.js?v={{ asset_version }}" defer></script>
+  <script src="/assets/v2/dashboard_customizer.js?v={{ asset_version }}" defer></script>
+</body>
+</html>

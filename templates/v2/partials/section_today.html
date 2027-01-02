@@ -1,0 +1,61 @@
+      <details class="fc-card fc-card-wide fc-today-priority-card" id="today-priority-details" data-section="today">
+        <summary class="fc-today-priority-summary">
+          <span class="fc-today-priority-title"><span class="fc-priority-title-full">✦ Важные дела</span><span class="fc-priority-title-short">✦ Важное</span></span>
+          <span class="fc-today-priority-tools">
+            <button type="button" class="fc-summary-chip" id="today-summary-tasks" aria-label="Перейти к делам">✓ <strong id="today-priority-task-count">0</strong></button>
+            <button type="button" class="fc-summary-chip" id="today-summary-shopping" aria-label="Перейти к покупкам">🛒 <strong id="today-priority-shopping-count">0</strong></button>
+            <span class="fc-priority-filter" role="group" aria-label="Период важных событий"><button type="button" data-priority-filter="today" aria-pressed="true">Сегодня</button><button type="button" data-priority-filter="week" aria-pressed="false">7д</button></span>
+            <span class="fc-card-collapse" aria-hidden="true">−</span>
+          </span>
+        </summary>
+        <div class="fc-priority-list" id="today-priority-list" aria-live="polite"><div class="fc-empty"><span class="fc-empty-symbol">✓</span><span>Здесь появятся дела, события и дни рождения.</span></div></div>
+      </details>
+
+      <details class="fc-card fc-card-wide fc-today-fund-card" id="today-budget-details" data-section="today" aria-label="Остатки по бюджету и фондам" open>
+        <summary class="fc-today-disclosure-summary fc-today-budget-summary">
+          <span class="fc-card-title"><span class="fc-card-icon">₽</span> Бюджет и фонды</span>
+          <span class="fc-card-collapse" aria-hidden="true">−</span>
+        </summary>
+        <div class="fc-today-fund-grid" id="today-fund-balances">
+          <button type="button" class="fc-wallet-card fc-wallet-mini fc-wallet-budget-tile" data-wallet-action="budget">
+            <span class="fc-wallet-mini-title">Бюджет</span><strong id="today-fund-budget">—</strong>
+          </button>
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-action="products">
+            <span class="fc-wallet-mini-title">🥬Продукты</span><strong id="today-fund-products">—</strong>
+          </button>
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-action="home">
+            <span class="fc-wallet-mini-title">🏠 Дом</span><strong id="today-fund-home">—</strong>
+          </button>
+          <button type="button" class="fc-wallet-card fc-wallet-mini" data-wallet-action="fuel">
+            <span class="fc-wallet-mini-title">⛽ Бензин</span><strong id="today-fund-fuel">—</strong>
+          </button>
+        </div>
+      </details>
+
+
+
+<details class="fc-card fc-card-wide fc-today-todos-card" id="today-todos-details" data-section="today" open>
+  <summary class="fc-today-disclosure-summary"><span class="fc-card-title"><span class="fc-card-icon">✓</span> Дела на сегодня <span class="fc-todos-active-count" id="today-todos-active-count" aria-live="polite">· 0</span></span><span class="fc-card-collapse" aria-hidden="true">−</span></summary>
+<section class="fc-today-quick-add" id="today-quick-add" data-section="today" aria-label="Быстрое добавление дел">
+  <div class="fc-today-quick-input-row">
+    <textarea id="today-quick-text" rows="1" maxlength="1200" placeholder="Новое дело…" aria-label="Новое дело"></textarea>
+    <button type="button" class="fc-today-voice-button" id="today-todo-voice" aria-label="Голосовой ввод" title="Надиктовать дела">🎙</button>
+    <button type="button" class="fc-today-create-time-toggle" id="today-todo-create-time-toggle" aria-label="Задать время для одиночного дела" aria-pressed="false" title="Время">🕒</button>
+    <button type="button" id="today-quick-task" aria-label="Добавить дело" title="Добавить">＋</button>
+  </div>
+  <div class="fc-todo-quick-options" id="today-todo-quick-options" hidden>
+    <input type="time" id="today-todo-create-time" class="fc-todo-create-time" aria-label="Время дела">
+    <button type="button" class="fc-today-list-mode" id="today-todo-list-mode" aria-pressed="false">Списком</button>
+  </div>
+  <div class="fc-todo-quick-preview" id="today-todo-preview" hidden aria-live="polite"></div>
+  <div class="fc-todo-voice-panel" id="today-todo-voice-panel" hidden><span class="fc-todo-recording-dot"></span><strong>Идёт запись</strong><span id="today-todo-voice-status" role="status" aria-live="polite">Слушаю вас…</span><button type="button" id="today-todo-voice-stop">Стоп</button></div>
+</section>
+
+  <div class="fc-today-todos-list" id="today-todos-list" aria-live="polite"><p class="fc-list-empty">Загрузка дел…</p></div>
+  <details class="fc-todos-completed" id="today-todos-completed" hidden><summary>Выполнено (<span id="today-todos-completed-count">0</span>)</summary><div class="fc-today-todos-completed-list" id="today-todos-completed-list"></div></details>
+</details>
+
+<details class="fc-card fc-card-wide fc-today-shopping-mini" id="today-shopping-details" data-section="today" open>
+  <summary class="fc-today-shopping-mini-head"><span class="fc-today-shopping-heading">🛒 Актуальные покупки <span class="fc-today-shopping-count" id="today-shopping-mini-count">0</span></span><span class="fc-today-shopping-mini-tools"><button type="button" class="fc-today-shopping-open" id="today-shopping-open">Покупки ↗</button><span class="fc-card-collapse" aria-hidden="true">−</span></span></summary>
+  <div class="fc-today-shopping-mini-list" id="today-shopping-mini-list"><p class="fc-list-empty">Загрузка списка…</p></div>
+</details>

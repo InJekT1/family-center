@@ -1,17 +1,25 @@
-name: Validate application
+name: Validate V2 application
 
 on:
   push:
     branches:
       - main
-      - feature/family-center-overhaul
+      - rewrite/family-center-v2
   pull_request:
     branches:
       - main
 
 jobs:
-  smoke-test:
+  v2-validation:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      FC_ENV: test
+      FC_SESSION_SECRET: ci-only-v2-session-secret-at-least-32-bytes
+      FC_TIMEZONE: Europe/Moscow
+      FC_COOKIE_SECURE: "0"
+      SESSION_SECRET: ci-only-session-secret
+      VOICE_UPLOAD_DIR: /tmp/family-center-voice
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -28,92 +36,68 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Compile Python modules
-        run: python -m compileall -q app
+      - name: Compile active application and migration code
+        run: python -m compileall -q app/v2 migrations scripts
 
-      - name: Import application and initialize database
+      - name: Audit legacy files and references
+        run: python scripts/audit_legacy_usage.py --fail-on-candidates
+
+      - name: Verify standalone V2 deployment routes
         env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
+          FC_DATABASE_URL: "sqlite:///:memory:"
+        run: python scripts/check_v2_smoke.py
+
+      - name: Enforce V2 Python file size limit
+        run: python scripts/check_python_file_lengths.py --max-lines 1000
+
+      - name: Run every V2 test module in isolation
+        env:
+          FC_DATABASE_URL: "sqlite:///:memory:"
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          from app.main import app
-          from app.database import engine
-          from app.models import Base
+          set -e
+          for file in tests/test_v2*.py; do
+            module="${file%.py}"
+            module="${module//\//.}"
+            echo "=== Running ${module} ==="
+            if [[ "$file" == "tests/test_v2_migrations.py" ]]; then
+              FC_DATABASE_URL="" timeout 180s python -m unittest "${module}" -v
+            else
+              timeout 120s python -m unittest "${module}" -v
+            fi
+          done
 
-          assert app is not None
-          assert len(app.routes) > 0
-          Base.metadata.create_all(bind=engine)
-          required_tables = {"families", "users", "dated_meal_plans"}
-          existing_tables = set(Base.metadata.tables)
-          missing = required_tables - existing_tables
-          assert not missing, f"Missing SQLAlchemy models: {sorted(missing)}"
-          print(f"Application imported; {len(app.routes)} routes registered.")
-          PY
-
-      - name: Run unit tests
+      - name: Run legacy-data migration verification modules
         env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_helpers -v
-
-      - name: Run route authorization tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_routes -v
-
-      - name: Run database migration safety tests
-        env:
-          SESSION_SECRET: ci-only-session-secret
-          VOICE_UPLOAD_DIR: /tmp/family-center-voice
-        run: python -m unittest tests.test_database_migrations -v
+          FC_DATABASE_URL: ""
+        run: |
+          set -e
+          for file in tests/test_calendar_migration_dry_run.py tests/test_finance_migration_*.py tests/test_identity_migration_dry_run.py tests/test_import_legacy_identity.py tests/test_legacy_domain_inventory.py; do
+            if [[ -f "$file" ]]; then
+              module="${file%.py}"
+              module="${module//\//.}"
+              echo "=== Running ${module} ==="
+              timeout 120s python -m unittest "${module}" -v
+            fi
+          done
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Check standalone JavaScript syntax
-        run: node --check static/english_course.js
-
-      - name: Check inline JavaScript syntax
+      - name: Check V2 JavaScript syntax
         run: |
-          python - <<'PY'
-          import re
-          import subprocess
-          import tempfile
-          from pathlib import Path
+          for file in static/v2/*.js; do
+            node --check "$file"
+          done
 
-          source = Path("templates/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>", source, re.IGNORECASE)
-          assert scripts, "No inline JavaScript found in index.html"
-
-          for number, script in enumerate(scripts, start=1):
-              # Replace Jinja control tags and expressions with neutral placeholders
-              # so Node can validate the resulting JavaScript syntax.
-              script = re.sub(r"\{%[\s\S]*?%\}", "", script)
-              script = re.sub(r"\{\{[\s\S]*?\}\}", "null", script)
-              with tempfile.NamedTemporaryFile(
-                  mode="w", suffix=".js", encoding="utf-8", delete=False
-              ) as handle:
-                  handle.write(script)
-                  path = handle.name
-              subprocess.run(["node", "--check", path], check=True)
-
-          print(f"JavaScript syntax passed for {len(scripts)} inline script block(s).")
-          PY
-
-      - name: Parse all Jinja templates
+      - name: Install Chromium for browser smoke tests
+        timeout-minutes: 8
         run: |
-          python - <<'PY'
-          from pathlib import Path
-          from app.main import templates
-          templates_dir = Path("templates")
-          files = sorted(templates_dir.glob("*.html"))
-          assert files, "No HTML templates found"
-          for path in files:
-              templates.env.get_template(path.name)
-          print(f"Parsed {len(files)} Jinja templates using app filters.")
-          PY
+          python -m pip install playwright
+          python -m playwright install chromium
+
+      - name: Run V2 desktop and mobile browser smoke tests
+        timeout-minutes: 10
+        run: python scripts/v2_browser_e2e.py
+

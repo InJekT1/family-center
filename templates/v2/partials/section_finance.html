@@ -1,0 +1,108 @@
+      <article class="fc-card fc-card-half" id="finance-card" data-section="finance">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">₽</span> Финансы</div>
+          <span class="fc-card-link">Подробно</span>
+        </div>
+        <div class="fc-finance-metrics" id="finance-metrics">
+          <div><small>Доходы семьи</small><strong id="finance-income">—</strong></div>
+          <div><small>Расходы семьи</small><strong id="finance-expense">—</strong></div>
+          <div><small>Остаток периода</small><strong id="finance-balance">—</strong></div>
+          <div><small>Личные расходы</small><strong id="finance-personal">—</strong></div>
+        </div>
+        <div class="fc-finance-period" id="finance-period">Финансовый период загружается…</div>
+        <p class="fc-form-hint" id="finance-spending-forecast" aria-live="polite">Рассчитываем ориентир расходов…</p>
+        <div class="fc-finance-period-actions" id="finance-period-actions">
+          <button type="button" class="fc-small-button" id="finance-period-close" hidden>Закрыть период</button>
+          <button type="button" class="fc-small-button" id="finance-period-reopen" hidden>Открыть период снова</button>
+        </div>
+        <div class="fc-finance-close-snapshot" id="finance-close-snapshot" hidden></div>
+        <dialog class="fc-finance-close-wizard" id="finance-close-wizard-dialog" aria-labelledby="finance-close-wizard-title">
+          <form id="finance-close-wizard-form" method="dialog">
+            <header class="fc-dialog-head">
+              <div><h3 id="finance-close-wizard-title">Закрытие месяца и распределение остатков</h3><p id="finance-close-wizard-period" class="fc-form-hint"></p></div>
+              <button type="button" class="fc-icon-button" id="finance-close-wizard-dismiss" aria-label="Закрыть мастер">×</button>
+            </header>
+            <p id="finance-close-wizard-free-balance" class="fc-finance-close-free-balance"></p>
+            <div id="finance-close-wizard-accounts" class="fc-finance-close-accounts"><p class="fc-list-empty">Загружаем остатки фондов…</p></div>
+            <footer class="fc-finance-close-actions">
+              <button type="button" class="fc-text-button" id="finance-close-wizard-cancel">Отмена</button>
+              <button type="submit" class="fc-small-button" id="finance-close-wizard-submit">Закрыть период и применить распределение</button>
+            </footer>
+          </form>
+        </dialog>
+        <details class="fc-meal-tools" id="finance-cycle-tools">
+          <summary>Даты поступлений и бюджетный период</summary>
+          <div class="fc-finance-cycle-summary" id="finance-cycle-summary">Загрузка дат поступлений…</div>
+          <form class="fc-meal-form" id="finance-cycle-form" hidden>
+            <div class="fc-finance-cycle-settings">
+              <label>День закрытия месяца (1–28)
+                <input id="finance-cycle-close-day" name="close_day" type="number" min="1" max="28" required value="10">
+              </label>
+              <label>Правило учёта доходов
+                <select id="finance-cycle-mode" name="cycle_mode">
+                  <option value="salary_overlap">Зарплатный цикл с перехлёстом</option>
+                  <option value="calendar_shift">Сдвинутый период</option>
+                </select>
+              </label>
+            </div>
+            <div class="fc-finance-income-rows" id="finance-income-date-rows"></div>
+            <button type="button" class="fc-text-button" id="finance-add-income-date">＋ Добавить поступление</button>
+            <button type="submit" class="fc-small-button">Сохранить даты</button>
+            <p class="fc-form-hint" id="finance-cycle-note" aria-live="polite"></p>
+          </form>
+        </details>
+        <div class="fc-calendar-task-tools fc-finance-filters">
+          <input id="finance-transaction-search" type="search" maxlength="120" placeholder="Поиск по категории или комментарию" aria-label="Поиск финансовых операций">
+          <select id="finance-transaction-type" aria-label="Тип финансовых операций"><option value="all">Все операции</option><option value="income">Доходы</option><option value="expense">Расходы</option></select>
+          <button type="button" class="fc-small-button" id="finance-transaction-reset">Сбросить</button>
+        </div>
+        <p id="finance-filter-summary" class="fc-form-hint" role="status" aria-live="polite"></p><div class="fc-data-list" id="finance-transactions"><p class="fc-list-empty">Операций пока нет.</p></div><button type="button" class="fc-text-button" id="finance-transactions-toggle" aria-controls="finance-transactions" aria-expanded="false" hidden>Показать ещё операции</button>
+        <details class="fc-meal-tools" id="finance-breakdown-tools">
+          <summary>Аналитика текущего периода</summary>
+          <div class="fc-data-list" id="finance-breakdown" aria-live="polite"><p class="fc-list-empty">Загрузка аналитики…</p></div>
+        </details>
+        <form class="fc-quick-form fc-finance-form" id="quick-finance-form">
+          <select name="entry_type" aria-label="Тип операции"><option value="expense">Расход</option><option value="income">Доход</option></select>
+          <input name="category" maxlength="80" placeholder="Категория" aria-label="Категория" required>
+          <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="₽" aria-label="Сумма" required>
+          <button type="submit" aria-label="Добавить операцию">＋</button>
+          <input name="comment" maxlength="500" placeholder="Комментарий (необязательно)" aria-label="Комментарий" class="fc-finance-comment">
+          <label class="fc-finance-date">Дата операции <input name="occurred_on" type="date" aria-label="Дата операции"></label>
+          <label class="fc-check-line"><input name="is_personal" type="checkbox"> Личная операция</label>
+        </form>
+        <details class="fc-meal-tools">
+          <summary>Накопления и фонды</summary>
+          <div class="fc-data-list" id="finance-accounts"><p class="fc-list-empty">Счетов пока нет.</p></div>
+          <form class="fc-meal-form" id="finance-account-transfer-form" hidden>
+            <strong>Перевод между фондами</strong>
+            <select name="source_account_id" aria-label="Счёт списания" required></select>
+            <select name="destination_account_id" aria-label="Счёт зачисления" required></select>
+            <input name="amount" type="number" min="0.01" step="0.01" placeholder="Сумма перевода ₽" required>
+            <input name="comment" maxlength="300" placeholder="Комментарий (необязательно)">
+            <button type="submit" class="fc-small-button">Перевести</button>
+          </form>
+          <form class="fc-meal-form" id="quick-finance-account-form">
+            <input name="name" maxlength="100" placeholder="Название фонда" required>
+            <input name="target_amount" type="number" min="0" step="0.01" placeholder="Цель ₽">
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий фонд пространства</label>
+            <button type="submit" class="fc-small-button">Создать фонд</button>
+          </form>
+        </details>
+        <details class="fc-meal-tools">
+          <summary>Обязательные платежи</summary>
+          <label class="fc-form-hint" for="finance-mandatory-filter">Показать платежи</label>
+          <select id="finance-mandatory-filter" aria-label="Фильтр обязательных платежей">
+            <option value="all">Все платежи</option><option value="unpaid">Не оплачено</option>
+            <option value="overdue">Просрочено</option><option value="paid">Оплачено</option>
+          </select>
+          <div class="fc-data-list" id="finance-mandatory"><p class="fc-list-empty">Платежей пока нет.</p></div>
+          <form class="fc-meal-form" id="quick-finance-mandatory-form">
+            <input name="title" maxlength="120" placeholder="Название платежа" required>
+            <input name="expected_amount" type="number" min="0" step="0.01" placeholder="Сумма ₽" required>
+            <input name="due_day" type="number" min="1" max="31" value="1" placeholder="День оплаты">
+            <input name="category" maxlength="80" value="Обязательные платежи" placeholder="Категория">
+            <label class="fc-check-line"><input name="is_shared" type="checkbox" checked> Общий платёж пространства</label>
+            <button type="submit" class="fc-small-button">Добавить платеж</button>
+          </form>
+        </details>
+      </article>

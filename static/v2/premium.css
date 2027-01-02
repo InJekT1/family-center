@@ -1,0 +1,6 @@
+/* Compatibility entry point; the V2 template loads these files directly. */
+@import url("/assets/v2/css/base.css");
+@import url("/assets/v2/css/today.css");
+@import url("/assets/v2/css/shopping.css");
+@import url("/assets/v2/css/family_finance.css");
+@import url("/assets/v2/css/english.css");

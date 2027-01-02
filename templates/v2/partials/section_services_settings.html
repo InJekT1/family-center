@@ -1,0 +1,117 @@
+      <article class="fc-card fc-card-wide fc-settings-card" id="settings-card" data-section="development">
+        <div class="fc-card-head">
+          <div class="fc-card-title"><span class="fc-card-icon">⚙</span> Профиль и настройки</div>
+          <span class="fc-card-link">Личное и семейное</span>
+        </div>
+        <details class="fc-meal-tools">
+          <summary>Мой профиль</summary><div class="fc-settings-account-actions"><button type="button" class="fc-small-button" id="theme-toggle" aria-label="Переключить тему" title="Переключить тему">◐ Оформление: сменить тему</button><button type="button" class="fc-small-button" id="logout-button" hidden aria-label="Выйти" title="Выйти">↪ Выйти из аккаунта</button><button type="button" class="fc-small-button" id="settings-period-archive">Архив закрытых периодов</button><dialog id="settings-period-archive-dialog" class="fc-vehicle-calc-dialog"><div class="fc-dialog-head"><h2>Архив закрытых периодов</h2><button type="button" class="fc-icon-button" data-dialog-close aria-label="Закрыть">×</button></div><label class="fc-form-field">Месяц архива<input id="settings-archive-month" type="month"></label><section><h3>Финансы · закрытые периоды и операции</h3><div id="settings-archive-finance-list" class="fc-data-list"><p class="fc-list-empty">Загрузка архива…</p></div></section><section><h3>Автомобиль · траты за месяц</h3><div id="settings-archive-auto-list" class="fc-data-list"><p class="fc-list-empty">Выберите месяц.</p></div></section></dialog></div>
+          <form class="fc-meal-form" id="profile-form">
+            <input name="display_name" maxlength="60" placeholder="Как к вам обращаться" aria-label="Имя" required>
+            <div class="fc-meal-form-row">
+              <input name="birth_date" type="date" aria-label="Дата рождения">
+              <select name="gender" aria-label="Пол">
+                <option value="M">Мужской</option><option value="F">Женский</option>
+              </select>
+            </div>
+            <select name="theme" aria-label="Тема оформления">
+              <option value="dark">Тёмная тема</option><option value="light">Светлая тема</option>
+            </select>
+            <details class="fc-meal-tools fc-weather-settings">
+              <summary>Место для прогноза погоды</summary>
+              <label class="fc-form-field">Город<input name="weather_city" maxlength="120" placeholder="Например, Бухарест"></label>
+              <p class="fc-form-hint">Координаты определяются автоматически по названию города.</p>
+              <label class="fc-check-line"><input name="weather_alerts_enabled" type="checkbox" checked> Уведомлять за 2 часа до снега или дождя</label>
+              <p class="fc-form-hint">Город и координаты синхронизируются с профилем на сервере. Прогноз берётся из Open-Meteo.</p>
+            </details>
+            <details class="fc-meal-tools">
+              <summary>Доступы и голосовой ввод</summary>
+              <p>Микрофон: <strong id="microphone-permission-status" class="fc-status">Проверяем…</strong></p>
+              <p id="microphone-permission-note" class="fc-form-hint"></p>
+              <button type="button" class="fc-small-button" id="microphone-permission-request">Разрешить микрофон</button>
+            </details>
+            <div class="fc-settings-checks">
+              <label class="fc-check-line"><input name="show_budget" type="checkbox"> Финансы</label>
+              <label class="fc-check-line"><input name="show_shopping" type="checkbox"> Покупки</label>
+              <label class="fc-check-line"><input name="show_tasks" type="checkbox"> Дела</label>
+              <label class="fc-check-line"><input name="show_health" type="checkbox"> Здоровье</label>
+              <label class="fc-check-line"><input name="show_english" type="checkbox"> Английский</label>
+              <label class="fc-check-line"><input name="show_auto" type="checkbox"> Автомобиль</label>
+              <label class="fc-check-line"><input name="show_chat" type="checkbox"> Чат</label>
+              <label class="fc-check-line"><input name="show_recipes" type="checkbox"> Рецепты</label>
+              <label class="fc-check-line"><input name="show_bdays" type="checkbox"> Дни рождения</label>
+              <label class="fc-check-line"><input name="show_storage" type="checkbox"> Дом и вещи</label>
+              <label class="fc-check-line"><input name="show_statuses" type="checkbox"> Семейные статусы</label>
+            </div>
+            <button type="submit" class="fc-small-button">Сохранить профиль</button>
+          </form>
+        </details>
+        <details class="fc-meal-tools" id="workspace-access-details">
+          <summary>Доступ к моему пространству</summary>
+          <p class="fc-form-hint">Добавляйте зарегистрированных пользователей и отдельно выбирайте, какие разделы им доступны. Их личные данные остаются в их собственном пространстве.</p>
+          <form class="fc-meal-form" id="workspace-access-form">
+            <label>Логин пользователя<input name="username" maxlength="120" autocomplete="off" placeholder="Логин уже зарегистрированного пользователя" required></label>
+            <div class="fc-settings-checks">
+              <label class="fc-check-line"><input name="can_shopping" type="checkbox"> Покупки</label>
+              <label class="fc-check-line"><input name="can_recipes" type="checkbox"> Рецепты</label>
+              <label class="fc-check-line"><input name="can_finance" type="checkbox"> Финансы</label>
+              <label class="fc-check-line"><input name="can_tasks" type="checkbox"> Дела и календарь</label>
+              <label class="fc-check-line"><input name="can_auto" type="checkbox"> Автомобиль</label>
+              <label class="fc-check-line"><input name="can_home" type="checkbox"> Дом и вещи</label>
+              <label class="fc-check-line"><input name="can_health" type="checkbox"> Здоровье</label>
+              <label class="fc-check-line"><input name="can_chat" type="checkbox"> Чат</label>
+            </div>
+            <button type="submit" class="fc-small-button">Выдать доступ</button>
+          </form>
+          <div class="fc-data-list" id="workspace-access-members"><p class="fc-list-empty">Права участников загружаются…</p></div>
+        </details>
+        <details class="fc-meal-tools" id="family-settings-details" hidden>
+          <summary>Настройки семьи и приглашения</summary>
+          <form class="fc-meal-form" id="family-form" hidden>
+            <input name="name" maxlength="160" placeholder="Название семьи" aria-label="Название семьи" required>
+            <button type="submit" class="fc-small-button" id="family-save-button">Сохранить название</button>
+          </form>
+          <div id="family-invite-admin" hidden>
+            <p class="fc-list-empty">Код приглашения доступен администратору семьи.</p>
+            <code id="family-invite-code"></code>
+            <div class="fc-inline-actions">
+              <button type="button" class="fc-small-button" id="family-invite-copy">Скопировать код</button>
+              <button type="button" class="fc-small-button" id="family-invite-rotate">Обновить код приглашения</button>
+            </div>
+          </div>
+          <div class="fc-data-list" id="family-members"><p class="fc-list-empty">Состав семьи загружается…</p></div>
+          <button type="button" class="fc-small-button" id="family-leave-button" hidden>Покинуть семью</button>
+          <form class="fc-meal-form" id="family-create-form" hidden>
+            <input name="name" maxlength="160" placeholder="Название новой семьи" aria-label="Название новой семьи" required>
+            <button type="submit" class="fc-small-button">Создать семью</button>
+          </form>
+          <form class="fc-meal-form" id="family-join-form" hidden>
+            <input name="invite_code" maxlength="80" placeholder="Код приглашения" aria-label="Код приглашения" required>
+            <button type="submit" class="fc-small-button">Присоединиться к семье</button>
+          </form>
+        </details>
+        <details class="fc-meal-tools">
+          <summary>Уведомления и безопасность</summary>
+          <form class="fc-meal-form" id="notification-form">
+            <label class="fc-check-line"><input name="push_enabled" type="checkbox"> Разрешить уведомления</label>
+            <select name="mute_minutes" aria-label="Приостановка уведомлений">
+              <option value="0">Без паузы</option><option value="30">На 30 минут</option>
+              <option value="60">На 1 час</option><option value="180">На 3 часа</option>
+              <option value="480">На 8 часов</option><option value="1440">На 24 часа</option>
+            </select>
+            <button type="submit" class="fc-small-button">Сохранить уведомления</button>
+          </form>
+          <button type="button" class="fc-small-button" id="v2-push-subscribe">Подключить push на этом устройстве</button>
+          <button type="button" class="fc-small-button" id="v2-push-test" hidden>Отправить тестовое уведомление</button>
+          <p class="fc-form-hint" id="v2-push-note" role="status" aria-live="polite"></p>
+          <form class="fc-meal-form" id="notification-categories-form"><strong>Какие события показывать в уведомлениях</strong><div class="fc-settings-checks">
+            <label class="fc-check-line"><input type="checkbox" name="tasks" checked> Дела</label><label class="fc-check-line"><input type="checkbox" name="calendar" checked> Календарь</label><label class="fc-check-line"><input type="checkbox" name="birthdays" checked> Дни рождения</label><label class="fc-check-line"><input type="checkbox" name="shopping" checked> Покупки</label><label class="fc-check-line"><input type="checkbox" name="health" checked> Здоровье</label><label class="fc-check-line"><input type="checkbox" name="chat" checked> Чат</label><label class="fc-check-line"><input type="checkbox" name="finance" checked> Финансы</label>
+          </div><div class="fc-settings-checks"><button type="button" class="fc-text-button" id="notification-categories-all">Включить всё</button><button type="button" class="fc-text-button" id="notification-categories-none">Отключить всё</button></div><button type="submit" class="fc-small-button">Сохранить категории</button><p class="fc-form-hint" id="notification-categories-note" role="status" aria-live="polite"></p></form>
+          <form class="fc-meal-form" id="password-form">
+            <input name="current_password" type="password" maxlength="1024" placeholder="Текущий пароль" autocomplete="current-password" required>
+            <input name="new_password" type="password" minlength="12" maxlength="1024" placeholder="Новый пароль (от 12 символов)" autocomplete="new-password" required>
+            <button type="submit" class="fc-small-button">Изменить пароль</button>
+          </form>
+          <div class="fc-data-list" id="auth-sessions-list"><p class="fc-list-empty">Сеансы загружаются…</p></div>
+          <button type="button" class="fc-small-button" id="auth-revoke-other-sessions">Завершить остальные сеансы</button>
+        </details>
+      </article>
