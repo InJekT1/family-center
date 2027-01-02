@@ -212,8 +212,11 @@
     const createForm = document.getElementById("family-create-form");
     const inviteAdmin = document.getElementById("family-invite-admin");
     const membersList = document.getElementById("family-members");
+    const familyDetails = document.getElementById("family-settings-details");
+    if (familyDetails) familyDetails.hidden = true;
     try {
       const family = await apiRequest("/api/v2/family");
+      if (familyDetails) familyDetails.hidden = false;
       if (!family.has_family) {
         familyForm.hidden = true;
         inviteAdmin.hidden = true;
@@ -315,6 +318,7 @@
       }
       }
     } catch (error) {
+      if (familyDetails) familyDetails.hidden = true;
       familyForm.hidden = true;
       inviteAdmin.hidden = true;
       const leaveButton = document.getElementById("family-leave-button");
