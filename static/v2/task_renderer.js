@@ -192,21 +192,7 @@
                 const openTitleEditor=()=>{editor.hidden=false;controls.hidden=true;nameInput.hidden=false;saveTitle.hidden=false;nameInput.focus();nameInput.select();};
                 const openDateEditor=()=>{editor.hidden=false;controls.hidden=false;nameInput.hidden=true;saveTitle.hidden=true;dateInput.focus();};
                 title.addEventListener("click",openTitleEditor);
-                if(overdueTasks.includes(task)){
-                  const menuWrap=document.createElement("span");menuWrap.className="fc-todo-reschedule-menu";
-                  const reschedule=document.createElement("button");reschedule.type="button";reschedule.className="fc-todo-reschedule";reschedule.textContent="📅";reschedule.setAttribute("aria-label","Перенести дело");reschedule.setAttribute("aria-expanded","false");
-                  const menu=document.createElement("span");menu.hidden=true;menu.dataset.rescheduleMenu="";
-                  const quickDate=(offset)=>{const d=new Date(todayKey+"T12:00:00");d.setDate(d.getDate()+offset);dateInput.value=dayKey(d);saveDate();};
-                  const todayAction=document.createElement("button");todayAction.type="button";todayAction.textContent="На сегодня";todayAction.addEventListener("click",()=>quickDate(0));
-                  const tomorrowAction=document.createElement("button");tomorrowAction.type="button";tomorrowAction.textContent="На завтра";tomorrowAction.addEventListener("click",()=>quickDate(1));
-                  const chooseDate=document.createElement("input");chooseDate.type="date";chooseDate.setAttribute("aria-label","Выбрать дату переноса");chooseDate.value=todayKey;chooseDate.addEventListener("change",()=>{if(chooseDate.value){dateInput.value=chooseDate.value;saveDate();}});
-                  menu.append(todayAction,tomorrowAction,chooseDate);menuWrap.append(reschedule,menu);row.append(menuWrap);
-                  const toggleMenu=()=>{menu.hidden=!menu.hidden;reschedule.setAttribute("aria-expanded",String(!menu.hidden));};
-                  reschedule.addEventListener("click",toggleMenu);
-                  row.querySelector(".fc-todo-time-badge")?.addEventListener("click",toggleMenu);
-                }else{
-                  row.querySelector(".fc-todo-time-badge")?.addEventListener("click",openDateEditor);
-                }
+                row.querySelector(".fc-todo-time-badge")?.addEventListener("click",openDateEditor);
               }
               if(!isDone){const remove=document.createElement("button");remove.type="button";remove.className="fc-todo-delete";remove.textContent="×";remove.setAttribute("aria-label","Удалить дело: "+(task.title||"Без названия"));remove.title="Удалить дело";remove.addEventListener("click",async()=>{const parent=row.parentElement,next=row.nextSibling;row.remove();remove.disabled=true;activeCountValue=Math.max(0,activeCountValue-1);updateCounts();try{await apiRequest("/api/v2/tasks/"+task.id,{method:"DELETE"});await renderTodayTodos();}catch(error){if(parent)parent.insertBefore(row,next);activeCountValue++;remove.disabled=false;updateCounts();showTodoError(error);}});row.append(remove);}
               return row;
@@ -221,7 +207,36 @@
               const count=document.createElement("span");count.className="fc-todo-group-count";count.textContent=String(items.length);
               const arrow=document.createElement("span");arrow.className="fc-todo-group-arrow";arrow.textContent="⌄";
               summary.append(name,count,arrow);section.append(summary);
-              const body=document.createElement("div");body.className="fc-todo-group-items";items.forEach(task=>body.append(makeRow(task,false)));section.append(body);list.append(section);
+              const body=document.createElement("div");body.className="fc-todo-group-items";items.forEach(task=>body.append(makeRow(task,false)));section.append(body);
+              if(key==="overdue"){
+                const openBulk=document.createElement("button");openBulk.type="button";openBulk.className="fc-small-button fc-todo-bulk-open";openBulk.textContent="📅 Перенести";
+                const panel=document.createElement("div");panel.className="fc-todo-bulk-reschedule";panel.hidden=true;
+                const head=document.createElement("div");head.className="fc-todo-bulk-head";
+                const caption=document.createElement("strong");caption.textContent="Перенос просроченных дел";
+                const close=document.createElement("button");close.type="button";close.className="fc-text-button";close.textContent="✕";close.setAttribute("aria-label","Закрыть перенос");
+                head.append(caption,close);
+                const selection=document.createElement("div");selection.className="fc-todo-bulk-list";
+                const checks=[];
+                items.forEach(task=>{const label=document.createElement("label");const input=document.createElement("input");input.type="checkbox";input.checked=true;input.dataset.taskId=String(task.id);const title=document.createElement("span");title.textContent=task.title||"Без названия";label.append(input,title);selection.append(label);checks.push(input);});
+                const actions=document.createElement("div");actions.className="fc-todo-bulk-actions";
+                const selectAll=document.createElement("button");selectAll.type="button";selectAll.className="fc-text-button";selectAll.textContent="Снять выделение";
+                const count=document.createElement("span");const updateCount=()=>{const selected=checks.filter(x=>x.checked).length;count.textContent="Выбрано: "+selected;submit.textContent="Перенести ("+selected+")";selectAll.textContent=selected===checks.length?"Снять выделение":"Выбрать все";submit.disabled=!selected;};checks.forEach(x=>x.addEventListener("change",updateCount));
+                selectAll.addEventListener("click",()=>{const all=checks.every(x=>x.checked);checks.forEach(x=>x.checked=!all);updateCount();});
+                actions.append(selectAll,count);
+                const fields=document.createElement("div");fields.className="fc-todo-bulk-fields";
+                const date=document.createElement("input");date.type="date";date.value=todayKey;date.setAttribute("aria-label","Новая дата");
+                const time=document.createElement("input");time.type="time";time.setAttribute("aria-label","Новое время");
+                const quick=document.createElement("div");quick.className="fc-todo-bulk-actions";
+                const today=document.createElement("button");today.type="button";today.className="fc-text-button";today.textContent="Сегодня";today.addEventListener("click",()=>{date.value=todayKey;});
+                const tomorrow=document.createElement("button");tomorrow.type="button";tomorrow.className="fc-text-button";tomorrow.textContent="Завтра";tomorrow.addEventListener("click",()=>{const d=new Date(todayKey+"T12:00:00");d.setDate(d.getDate()+1);date.value=dayKey(d);});
+                quick.append(today,tomorrow);fields.append(date,time);
+                const submit=document.createElement("button");submit.type="button";submit.className="fc-primary-button";submit.textContent="Перенести ("+items.length+")";
+                submit.addEventListener("click",async()=>{const selected=checks.filter(x=>x.checked);if(!selected.length||!date.value)return;submit.disabled=true;const due=date.value+"T"+(time.value||"23:59")+":00";try{const results=await Promise.allSettled(selected.map(input=>apiRequest("/api/v2/tasks/"+encodeURIComponent(input.dataset.taskId),{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({due_at:due})})));const failed=results.filter(x=>x.status==="rejected");if(failed.length)showTodoError(new Error("Не удалось перенести "+failed.length+" дел. Остальные перенесены."));await renderTodayTodos();}catch(error){showTodoError(error);}finally{submit.disabled=false;}});
+                close.addEventListener("click",()=>{panel.hidden=true;openBulk.setAttribute("aria-expanded","false");});
+                openBulk.addEventListener("click",()=>{panel.hidden=!panel.hidden;openBulk.setAttribute("aria-expanded",String(!panel.hidden));});
+                panel.append(head,selection,actions,fields,quick,submit);section.insertBefore(openBulk,body);section.insertBefore(panel,body);updateCount();
+              }
+              list.append(section);
             };
             list.replaceChildren();
             renderGroup("Просрочено",overdueTasks,"overdue",true);
