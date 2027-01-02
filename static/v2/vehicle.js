@@ -210,7 +210,6 @@
           const monthDialog=$("vehicle-month-dialog"),tripDialog=$("vehicle-trip-dialog");
           const openDialog=(dialog)=>{if(dialog&&!dialog.open)dialog.showModal();};
           $("vehicle-month-open")?.addEventListener("click",()=>openDialog(monthDialog));
-          $("vehicle-trip-open")?.addEventListener("click",()=>openDialog(tripDialog));
           document.querySelectorAll("[data-dialog-close]").forEach(button=>{if(!button.dataset.closeBound){button.addEventListener("click",()=>button.closest("dialog")?.close());button.dataset.closeBound="true";}});
           const tripPresetButtons=document.querySelectorAll("#vehicle-trip-dialog [data-trip-distance]");
           tripPresetButtons.forEach(button=>button.addEventListener("click",()=>{const input=$("vehicle-trip-distance");if(input){input.value=button.dataset.tripDistance;input.dispatchEvent(new Event("input",{bubbles:true}));}}));
@@ -634,7 +633,7 @@
         $("vehicle-log-form")?.addEventListener("submit",async e=>{
           e.preventDefault();const form=e.currentTarget,b=form.querySelector("button[type=submit]");b.disabled=true;
           const data=Object.fromEntries(new FormData(form));data.mileage=Number(data.mileage);data.amount=Number(data.amount||0);data.liters=String(data.liters??"").trim()===""?null:Number(data.liters);data.add_to_budget=data.amount>0;
-          try{const endpoint=activeVehicleId?"/api/v2/vehicles/"+activeVehicleId+"/logs":"/api/v2/vehicle/logs";await getContext().apiRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();$("vehicle-log-dialog")?.close();await refreshVehicleData(true);note("Запись автомобиля добавлена.");}
+          try{if(!activeVehicleId)throw new Error("Сначала добавьте автомобиль.");const endpoint="/api/v2/vehicles/"+activeVehicleId+"/logs";await getContext().apiRequest(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});form.reset();$("vehicle-log-dialog")?.close();await refreshVehicleData(true);note("Запись автомобиля добавлена.");}
           catch(error){note(error.message);}finally{b.disabled=false;}
         });
       
