@@ -73,7 +73,7 @@
     finally { button.disabled = false; }
   });
   receiptsClear?.addEventListener("click", async () => {
-    if (!window.confirm("Очистить историю чеков? Список покупок и финансовые операции останутся без изменений.")) return;
+    if (!window.FCV2.confirmOnSecondClick(receiptsClear)) return;
     receiptsClear.disabled = true;
     try {
       const result = await apiRequest("/api/v2/shopping/items/receipts", { method: "DELETE" });
@@ -185,7 +185,7 @@
         const remove = document.createElement("button");
         remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
         remove.addEventListener("click", async () => {
-          if (!window.confirm("Удалить магазин «" + store.store_name + "»? История чеков сохранится.")) return;
+          if (!window.FCV2.confirmOnSecondClick(remove)) return;
           remove.disabled = true;
           try {
             await apiRequest("/api/v2/shopping/items/stores/" + store.id, { method: "DELETE" });
@@ -290,18 +290,20 @@
       await showDashboard();
     } finally { if (button) button.disabled = shoppingState.selectedIds.size === 0; }
   };
-  document.getElementById("shopping-delete-selected")?.addEventListener("click", () => {
+  document.getElementById("shopping-delete-selected")?.addEventListener("click", (event) => {
+    const button = event.currentTarget;
     const ids = [...shoppingState.selectedIds];
-    if (ids.length && window.confirm("Удалить выбранные товары (" + ids.length + ")?")) deleteShoppingItems(ids);
+    if (ids.length && window.FCV2.confirmOnSecondClick(button)) deleteShoppingItems(ids);
   });
-  document.getElementById("shopping-trash-delete-all")?.addEventListener("click", () => {
+  document.getElementById("shopping-trash-delete-all")?.addEventListener("click", (event) => {
+    const button = event.currentTarget;
     const ids = (getSnapshot()?.shopping?.items || []).map((item) => item.id);
     if (!ids.length) {
       document.getElementById("dashboard-note").textContent = "Корзина уже пуста.";
       shoppingTrashDialog?.close();
       return;
     }
-    if (!window.confirm("Удалить всю корзину (" + ids.length + " товаров)? Это действие нельзя отменить.")) return;
+    if (!window.FCV2.confirmOnSecondClick(button)) return;
     shoppingTrashDialog?.close();
     shoppingState.selectedIds.clear();
     shoppingState.selectionMode = false;
