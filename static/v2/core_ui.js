@@ -58,7 +58,7 @@
       delete button.dataset.fcConfirmLabel;
       return true;
     }
-    button.dataset.fcConfirmLabel = button.textContent;
+    if (!button.dataset.fcConfirmLabel) button.dataset.fcConfirmLabel = button.textContent;
     button.dataset.fcConfirmUntil = String(now + 4000);
     button.textContent = "Точно?";
     window.setTimeout(() => {
