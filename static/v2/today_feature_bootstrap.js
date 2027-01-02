@@ -10,11 +10,6 @@
         getCsrfToken, showDashboard, clearDashboardNote: window.FCV2?.clearDashboardNote || (() => {})
       });
       window.FCV2?.initFinanceForms?.({ apiRequest, showDashboard });
-      window.FCV2?.initQuickTaskEntry?.({
-        apiRequest,
-        getSnapshot,
-        renderDashboard
-      });
       const shoppingManagement = window.FCV2?.initShoppingManagement?.({
         apiRequest,
         showDashboard,
