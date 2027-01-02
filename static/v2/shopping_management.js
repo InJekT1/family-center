@@ -279,7 +279,9 @@
     const button = document.getElementById("shopping-delete-selected");
     if (button) button.disabled = true;
     try {
-      for (const id of ids) await apiRequest("/api/v2/shopping/items/" + id, { method: "DELETE" });
+      const results = await Promise.allSettled(ids.map((id) => apiRequest("/api/v2/shopping/items/" + id, { method: "DELETE" })));
+      const failed = results.filter((result) => result.status === "rejected");
+      if (failed.length) throw new Error("Не удалось удалить " + failed.length + " из " + ids.length + " товаров.");
       ids.forEach((id) => shoppingState.selectedIds.delete(id));
       await showDashboard();
       updateShoppingSelectionControls();
