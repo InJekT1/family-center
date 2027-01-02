@@ -402,7 +402,8 @@ class V2TaskListExpansionTests(unittest.TestCase):
     def test_today_checklist_renders_all_open_items_without_old_preview_limit(self):
         self.assertIn('id="today-todos-list"', self.template)
         self.assertIn('items.forEach(task=>body.append(makeRow(task,false)))', self.script)
-        self.assertIn('/api/v2/tasks?include_completed=true', self.script)
+        self.assertNotIn('/api/v2/tasks?include_completed=true', self.script)
+        self.assertIn('snapshot.tasks?.items||[]', self.script)
 
     def test_completed_items_are_grouped_in_a_collapsible_block(self):
         self.assertIn('id="today-todos-completed"', self.template)
