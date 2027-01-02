@@ -956,3 +956,61 @@
   .fc-pull-refresh { transition: none; }
   .fc-pull-refresh-spinner { animation: none; }
 }
+
+
+/* Final Today mobile fit: compact weather, full wallet values and stable todo row. */
+@media (max-width: 479px) {
+  #today-weather-strip > :not(#today-weather-icon):not(#today-weather-range) { display: none !important; }
+  #today-weather-strip { gap: 3px; padding-inline: 5px; }
+  .fc-heading-greeting { min-width: 0; }
+  .fc-heading-greeting #today-title { min-width: 0; max-width: 100%; font-size: 18px; }
+}
+#today-budget-details .fc-wallet-mini {
+  padding: 6px 3px !important;
+  overflow: hidden;
+}
+#today-budget-details .fc-wallet-mini-title {
+  font-size: 9px !important;
+  letter-spacing: -0.02em !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+#today-budget-details .fc-wallet-mini > strong {
+  max-width: 100%;
+  font-size: 11px !important;
+  letter-spacing: -0.03em !important;
+  font-variant-numeric: tabular-nums;
+}
+#today-priority-details .fc-card-collapse {
+  font-size: 0 !important;
+}
+#today-priority-details[open] .fc-card-collapse::after {
+  content: "−"; font-size: 15px; line-height: 1;
+}
+#today-priority-details:not([open]) .fc-card-collapse::after {
+  content: "+"; font-size: 15px; line-height: 1;
+}
+.fc-todo-row > * { flex-basis: auto !important; }
+.fc-todo-row > input[type="checkbox"] { flex: 0 0 18px !important; }
+.fc-todo-row > .fc-todo-title { flex: 1 1 0 !important; min-width: 0 !important; }
+.fc-todo-row > .fc-todo-time-badge { flex: 0 1 auto !important; min-width: 0 !important; }
+.fc-todo-row > .fc-todo-reschedule-menu,
+.fc-todo-row > .fc-todo-reschedule {
+  display: inline-flex !important;
+  flex: 0 0 26px !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+.fc-todo-row > .fc-todo-delete {
+  flex: 0 0 26px !important; width: 26px !important; min-width: 26px !important;
+  height: 26px !important; min-height: 26px !important; margin: 0 !important;
+  padding: 0 !important; box-sizing: border-box !important;
+}
+.fc-app { padding-bottom: calc(105px + env(safe-area-inset-bottom)) !important; }
