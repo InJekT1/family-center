@@ -61,7 +61,7 @@ class V2ShoppingUiAssetTests(unittest.TestCase):
         self.assertIn("Очистить историю", template)
     def test_shopping_workspace_has_three_persistent_views_and_mobile_layout(self):
         root = Path(__file__).resolve().parents[1]
-        template = (root / "templates/v2/today.html").read_text(encoding="utf-8")
+        template = (root / "templates/v2/today.html").read_text(encoding="utf-8") + (root / "templates/v2/partials/section_shopping.html").read_text(encoding="utf-8")
         script = (root / "static/v2/today.js").read_text(encoding="utf-8")
         styles = _read_v2_styles(root)
 
