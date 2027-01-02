@@ -1,6 +1,6 @@
 (() => {
   window.FCV2 = window.FCV2 || {};
-  window.FCV2.initTaskRenderer = function ({ apiRequest, state, todayLocalDate }) {
+  window.FCV2.initTaskRenderer = function ({ apiRequest, showDashboard, state, todayLocalDate }) {
     return function renderTasks(snapshot) {
           const taskOpenCount = document.getElementById("task-open-count");
           if (taskOpenCount) taskOpenCount.textContent = snapshot.tasks?.open ?? 0;
@@ -109,8 +109,7 @@
             const completedWrap=document.getElementById("today-todos-completed");
             if(!list||!completedList||!completedWrap)return;
             const todayKey=snapshot.date||todayLocalDate();
-            let all=Array.isArray(localTasks)?localTasks:(snapshot.tasks?.items||[]);
-            if(!Array.isArray(localTasks)){try{const fullTaskList=await apiRequest("/api/v2/tasks?include_completed=true");if(Array.isArray(fullTaskList.items))all=fullTaskList.items;}catch(_){}}
+            const all=Array.isArray(localTasks)?localTasks:(snapshot.tasks?.items||[]);
             const dayKey=value=>{
               if(!value)return "";
               const raw=String(value);
