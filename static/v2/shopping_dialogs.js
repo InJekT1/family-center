@@ -31,7 +31,7 @@
     const form = document.getElementById("shopping-item-edit-form");
     const id = Number(form.elements.item_id.value);
     const button = document.getElementById("shopping-item-delete");
-    if (!id || !window.confirm("Удалить этот товар из списка?")) return;
+    if (!id || !window.FCV2.confirmOnSecondClick(button)) return;
     button.disabled = true;
     try { await apiRequest("/api/v2/shopping/items/" + id, { method: "DELETE" }); document.getElementById("shopping-item-dialog").close(); await showDashboard(); }
     catch (error) { document.getElementById("dashboard-note").textContent = error.message; }
