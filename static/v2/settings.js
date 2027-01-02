@@ -420,36 +420,6 @@
     } finally { button.disabled = false; }
   });
 
-  const notificationCategoriesForm = document.getElementById("notification-categories-form");
-  notificationCategoriesForm?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const categories = {};
-    ["tasks", "calendar", "birthdays", "shopping", "health", "chat", "finance"].forEach((key) => {
-      categories[key] = Boolean(form.elements[key]?.checked);
-    });
-    const button = form.querySelector('button[type="submit"]');
-    const note = document.getElementById("notification-categories-note");
-    if (button) button.disabled = true;
-    try {
-      await apiRequest("/api/v2/profile/notification-preferences", {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ categories })
-      });
-      if (note) note.textContent = "Категории уведомлений сохранены.";
-    } catch (error) {
-      if (note) note.textContent = "Не удалось сохранить категории: " + error.message;
-    } finally {
-      if (button) button.disabled = false;
-    }
-  });
-  document.getElementById("notification-categories-all")?.addEventListener("click", () => {
-    notificationCategoriesForm?.querySelectorAll('input[type="checkbox"]').forEach((input) => { input.checked = true; });
-  });
-  document.getElementById("notification-categories-none")?.addEventListener("click", () => {
-    notificationCategoriesForm?.querySelectorAll('input[type="checkbox"]').forEach((input) => { input.checked = false; });
-  });
-
   document.getElementById("password-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
