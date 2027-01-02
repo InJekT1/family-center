@@ -100,7 +100,12 @@ def build_tasks_router(session_dependency):
     @router.patch("/{task_id}")
     def patch_task(task_id: int, payload: TaskUpdate, _csrf=Depends(require_csrf),
                    user: User = Depends(current_user), db: Session = Depends(session_dependency)):
-        task = service.update_task(db, user, task_id, payload)
+        try:
+            task = service.update_task(db, user, task_id, payload)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
         if task is None:
             raise HTTPException(status_code=404, detail="Задача не найдена")
         return service.serialize_task(task, db)
