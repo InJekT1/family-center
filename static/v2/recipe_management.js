@@ -65,7 +65,7 @@
         editor.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); saveRename(); } if (event.key === "Escape") { editor.hidden = true; save.hidden = true; rename.hidden = false; } });
         const remove = document.createElement("button"); remove.type = "button"; remove.className = "fc-text-button"; remove.textContent = "Удалить";
         remove.addEventListener("click", async () => {
-          if (!window.confirm("Удалить категорию «" + category + "»? Рецепты сохранятся и будут перенесены в другую доступную категорию.")) return;
+          if (!window.FCV2.confirmOnSecondClick(remove)) return;
           remove.disabled = true;
           try {
             await apiRequest("/api/v2/recipes/categories/" + encodeURIComponent(category), { method: "DELETE" });
@@ -170,7 +170,7 @@
     const recipeId = button.dataset.recipeId;
     const recipe = (getSnapshot()?.meals?.recipes || []).find((item) => String(item.id) === recipeId);
     if (!recipe || recipe.owner_id !== getSnapshot()?.current_user_id) return;
-    if (!window.confirm("Удалить рецепт «" + recipe.title + "»?")) return;
+    if (!window.FCV2.confirmOnSecondClick(button)) return;
     button.disabled = true;
     try {
       await apiRequest("/api/v2/recipes/" + recipeId, { method: "DELETE" });
