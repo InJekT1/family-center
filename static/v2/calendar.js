@@ -731,7 +731,7 @@
             if (choice === null) return;
             scope = ({ "1": "single", "2": "following", "3": "all" })[choice];
             if (!scope) { document.getElementById("dashboard-note").textContent = "Выберите 1, 2 или 3."; return; }
-          } else if (!window.confirm("Удалить событие «" + item.title + "»?")) return;
+          } else if (!window.FCV2.confirmOnSecondClick(remove)) return;
           remove.disabled = true;
           try {
             await apiRequest("/api/v2/calendar/events/" + item.id + "?scope=" + scope, { method: "DELETE" });
