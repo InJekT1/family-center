@@ -524,7 +524,7 @@ input, select, textarea { color-scheme: inherit; }
 
 /* V2 compact mobile-first pass: less chrome, tighter density, predictable safe areas. */
 [hidden] { display: none !important; }
-.fc-app { width: min(100%, 980px); padding: 14px 18px calc(104px + env(safe-area-inset-bottom)); }
+.fc-app { width: min(100%, 980px); padding: 14px 18px calc(105px + env(safe-area-inset-bottom)) !important; }
 .fc-topbar { top: max(5px, env(safe-area-inset-top)); margin-bottom: 16px; padding: 7px 10px; border-radius: 15px; }
 .fc-brand { gap: 9px; }
 .fc-brand-mark { width: 36px; height: 36px; border-radius: 11px; }
