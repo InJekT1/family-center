@@ -164,6 +164,8 @@ def build_auth_router(session_dependency):
             db.rollback()
             raise HTTPException(status_code=409, detail="Такой логин уже занят") from exc
         db.refresh(user)
+        from ..finance.account_service import ensure_shopping_funds
+        ensure_shopping_funds(db, user, settings.timezone_name)
         response.set_cookie(
             settings.session_cookie_name, token, httponly=True,
             secure=settings.cookie_secure, samesite="lax", path="/",
