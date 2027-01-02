@@ -42,7 +42,7 @@
 
     const renderMeals = window.FCV2.initMealRenderer({ apiRequest, showDashboard, state, renderDashboard });
     const renderShopping = window.FCV2.initShoppingRenderer({ apiRequest, showDashboard, state, loadShoppingFunds, updateShoppingSelectionControls, renderDashboard });
-    const renderTasks = window.FCV2.initTaskRenderer({ apiRequest, state, todayLocalDate });
+    const renderTasks = window.FCV2.initTaskRenderer({ apiRequest, showDashboard, state, todayLocalDate });
     return renderDashboard;
   };
 })();
