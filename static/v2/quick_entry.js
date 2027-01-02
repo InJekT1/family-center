@@ -118,7 +118,7 @@
       const results=await Promise.allSettled(todos.map(item=>apiRequest("/api/v2/tasks",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...item,repeat_interval:"once",is_shared:Boolean(getSnapshot()?.family?.id)})})));added=results.filter(result=>result.status==="fulfilled").length;failedItems=todos.filter((item,index)=>results[index].status==="rejected");if(failedItems.length)throw new Error("Не удалось добавить "+failedItems.length+" дел.");
       input.value="";input.rows=1;input.classList.remove("is-list-mode");quickTodoListEnabled=false;quickTodoListMode?.setAttribute("aria-pressed","false");input.placeholder="Новое дело…";input.style.height="40px";quickTodoCreateTimeEnabled=false;quickTodoCreateTimeToggle?.setAttribute("aria-pressed","false");if(quickTodoOptions)quickTodoOptions.hidden=true;if(quickTodoCreateTime)quickTodoCreateTime.value="";renderQuickTodoPreview();fitQuickTodoInput();await refresh();
       const note=document.getElementById("dashboard-note");if(note&&todos.length>1)note.textContent="Добавлено дел: "+added+".";
-    }catch(error){if(failedItems.length)input.value=failedItems.map(item=>item.due_at?item.title+" в "+item.due_at.slice(11,16):item.title).join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
+    }catch(error){if(added)await refresh().catch(()=>{});if(failedItems.length)input.value=failedItems.map(item=>item.due_at?item.title+" в "+item.due_at.slice(11,16):item.title).join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+todos.length+". "+error.message;}
     finally{button.disabled=false;}
   });
   document.getElementById("today-quick-shopping")?.addEventListener("click",async()=>{
@@ -129,7 +129,7 @@
       const results=await Promise.allSettled(products.map(title=>apiRequest("/api/v2/shopping/items",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title,quantity:"",store_name:"",notes:"",is_shared:Boolean(getSnapshot()?.family?.id)})})));added=results.filter(result=>result.status==="fulfilled").length;failedProducts=products.filter((title,index)=>results[index].status==="rejected");if(failedProducts.length)throw new Error("Не удалось добавить "+failedProducts.length+" товаров.");
       input.value="";await refresh();
       const note=document.getElementById("dashboard-note");if(note&&products.length>1)note.textContent="Добавлено покупок: "+added+".";
-    }catch(error){if(failedProducts.length)input.value=failedProducts.join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+products.length+". "+error.message;}
+    }catch(error){if(added)await refresh().catch(()=>{});if(failedProducts.length)input.value=failedProducts.join(quickTodoListEnabled?"\n":", ");const note=document.getElementById("dashboard-note");if(note)note.textContent="Добавлено "+added+" из "+products.length+". "+error.message;}
     finally{button.disabled=false;}
   });
 
