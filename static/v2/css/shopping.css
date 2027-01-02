@@ -543,3 +543,50 @@ html[data-fc-section="shopping"] #family-status-card {
   #shopping-entry .fc-shopping-form .fc-shopping-voice { grid-column:3; grid-row:1; }
   #shopping-entry .fc-shopping-form button[type="submit"] { grid-column:4; grid-row:1; }
 }
+
+
+/* Final mobile composer: two deliberate rows, no squeezed controls. */
+#shopping-entry .fc-shopping-form {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 42px 42px 42px !important;
+  grid-template-rows: 42px 38px;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+#shopping-entry .fc-shopping-form > input[name="title"] {
+  grid-column: 1; grid-row: 1;
+  flex: 1 1 auto; min-width: 0; width: 100%; height: 42px;
+  box-sizing: border-box; font-size: 16px !important;
+}
+#shopping-entry .fc-shopping-form .fc-shopping-voice,
+#shopping-entry .fc-shopping-form .fc-shopping-trash-button,
+#shopping-entry .fc-shopping-form > button[type="submit"] {
+  grid-row: 1; width: 42px !important; height: 42px !important;
+  min-width: 42px !important; min-height: 42px !important;
+  padding: 0 !important; flex-shrink: 0; box-sizing: border-box;
+}
+#shopping-entry .fc-shopping-form .fc-shopping-voice { grid-column: 2; }
+#shopping-entry .fc-shopping-form .fc-shopping-trash-button { grid-column: 3; }
+#shopping-entry .fc-shopping-form > button[type="submit"] { grid-column: 4; }
+#shopping-entry .fc-shopping-quantity {
+  grid-column: 1; grid-row: 2; display: flex; align-items: center; gap: 4px;
+  width: 100%; min-width: 0; height: 38px;
+}
+#shopping-entry .fc-shopping-quantity input[name="quantity"] {
+  flex: 1 1 0; width: 1px; min-width: 0; height: 38px;
+  box-sizing: border-box; font-size: 16px !important;
+}
+#shopping-entry .fc-shopping-quantity select[name="quantity_unit"] {
+  flex: 0 0 54px; width: 54px; min-width: 0; height: 38px;
+  box-sizing: border-box; font-size: 16px !important;
+}
+#shopping-entry .fc-shopping-form select[name="store_name"] {
+  grid-column: 2 / 5; grid-row: 2; width: 100%; min-width: 0; height: 38px;
+  box-sizing: border-box; font-size: 16px !important;
+}
+#shopping-list .fc-shopping-row .fc-shopping-edit {
+  width: 30px; min-width: 30px; height: 30px; padding: 0 !important;
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box;
+}
