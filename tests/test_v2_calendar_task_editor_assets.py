@@ -13,7 +13,7 @@ class V2CalendarTaskEditorAssetTests(unittest.TestCase):
         self.assertIn('"/api/v2/tasks/" + item.id', script)
         self.assertIn('"/api/v2/tasks/" + item.id + "/series/archive"', script)
         self.assertIn('is_archived: true', script)
-        self.assertIn("История выполнения сохранится", script)
+        self.assertIn("confirmOnSecondClick(series)", script)
 
     def test_task_editor_is_available_to_creator_and_family_admin_for_shared_tasks(self):
         script = (self.root / "static/v2/calendar.js").read_text(encoding="utf-8")
