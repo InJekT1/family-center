@@ -40,7 +40,8 @@ class V2ExtendedUiAssetTests(unittest.TestCase):
         for element_id in ("vehicle-card", "vehicle-form", "vehicle-log-form", "vehicle-summary", "vehicle-log-list"):
             self.assertIn(f'id="{element_id}"', self.template)
         self.assertIn('getContext().apiRequest("/api/v2/vehicles",{method:"POST"', self.script)
-        self.assertIn('"/api/v2/vehicle/logs"', self.script)
+        self.assertNotIn('"/api/v2/vehicle/logs"', self.script)
+        self.assertIn('if(!activeVehicleId)throw new Error("Сначала добавьте автомобиль.")', self.script)
         self.assertIn("last_oil_mileage", self.script)
         self.assertIn("oil_remaining_km", self.script)
         self.assertIn("oil_due_soon", self.script)
