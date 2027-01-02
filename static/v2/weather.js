@@ -2,6 +2,9 @@
  "use strict";
  const update=async()=>{
   const greeting=document.getElementById("today-title"),dateLine=document.getElementById("today-date-line"),now=new Date();
+  const weatherStrip=document.getElementById("today-weather-strip");
+  const syncWeatherStrip=()=>{if(!weatherStrip)return;const compact=window.matchMedia("(max-width: 479px)").matches;weatherStrip.classList.toggle("is-compact",compact);const temperature=document.getElementById("today-weather-range");if(temperature)weatherStrip.setAttribute("aria-label","Погода: "+temperature.textContent.trim());};
+  syncWeatherStrip();
   if(dateLine)dateLine.textContent=now.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"}).replace(/^./,ch=>ch.toLocaleUpperCase("ru-RU"));
   let profile={};try{const r=await fetch("/api/v2/profile",{credentials:"same-origin"});if(r.ok)profile=await r.json();}catch(_){}
   const name=String(profile.display_name||"").trim();if(greeting){greeting.dataset.displayName=name;greeting.textContent=name?"Привет, "+name+"!":"Добро пожаловать!";}
@@ -21,4 +24,5 @@
  window.FCV2UpdateTodayGreetingAndWeather=update;
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{if(!document.getElementById("dashboard-content")?.hidden)update();});else if(!document.getElementById("dashboard-content")?.hidden)update();
  window.addEventListener("fc-v2-profile-updated",update);
+ window.addEventListener("resize",()=>{const strip=document.getElementById("today-weather-strip");if(strip){const compact=window.matchMedia("(max-width: 479px)").matches;strip.classList.toggle("is-compact",compact);}});
 })();
