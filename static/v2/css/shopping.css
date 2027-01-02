@@ -592,3 +592,21 @@ html[data-fc-section="shopping"] #family-status-card {
   flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
   box-sizing: border-box;
 }
+
+
+/* Shopping composer is visually part of the list card and uses two full-width rows. */
+#shopping-card .fc-shopping-entry{margin:0 0 7px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+#shopping-card .fc-shopping-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;width:100%}
+#shopping-card .fc-shopping-form-main{display:flex;align-items:center;gap:6px;min-width:0;width:100%}
+#shopping-card .fc-shopping-form-main>input[name="title"]{flex:1 1 auto!important;min-width:0!important;width:0!important;height:42px;min-height:42px;font-size:16px!important}
+#shopping-card .fc-shopping-form-main>button{flex:0 0 42px!important;width:42px!important;min-width:42px!important;height:42px!important;min-height:42px!important;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
+#shopping-card .fc-shopping-form-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:0;width:100%;min-width:0}
+#shopping-card .fc-shopping-form-meta .fc-shopping-quantity{display:flex;align-items:center;gap:4px;width:100%;min-width:0}
+#shopping-card .fc-shopping-form-meta input[name="quantity"]{display:block!important;flex:1 1 0;width:0!important;min-width:0!important;height:40px;font-size:16px!important}
+#shopping-card .fc-shopping-form-meta select[name="quantity_unit"]{flex:0 0 58px;width:58px;min-width:0;height:40px;font-size:16px!important}
+#shopping-card .fc-shopping-form-meta select[name="store_name"]{display:block!important;width:100%!important;min-width:0!important;height:40px;font-size:16px!important}
+#shopping-card .fc-shopping-edit{width:28px!important;min-width:28px!important;height:28px!important;min-height:28px!important;padding:0!important;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
+#shopping-recipes-archive .fc-shopping-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap}
+#shopping-recipes-archive .fc-recipe-actions{display:flex;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
+#shopping-recipes-archive [data-wake-lock-status]{display:none}
+@media(max-width:480px){#shopping-card .fc-shopping-form-main{gap:5px}#shopping-card .fc-shopping-form-meta{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#shopping-card .fc-shopping-form-meta select[name="quantity_unit"]{flex-basis:52px;width:52px}#shopping-recipes-archive .fc-shopping-section-head h2{font-size:13px;white-space:nowrap}#shopping-recipes-archive .fc-recipe-actions{gap:4px}#shopping-recipes-archive [data-wake-lock-toggle]{font-size:10px!important;padding-inline:6px!important;white-space:nowrap}#shopping-recipes-archive #recipe-create-open{font-size:10px!important;padding-inline:6px!important;white-space:nowrap}}
