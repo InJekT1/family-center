@@ -1014,3 +1014,34 @@
   padding: 0 !important; box-sizing: border-box !important;
 }
 .fc-app { padding-bottom: calc(105px + env(safe-area-inset-bottom)) !important; }
+
+
+/* Today tasks: keep titles visible and provide a single bulk overdue rescheduler. */
+.fc-todo-row > .fc-todo-title {
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.fc-todo-bulk-reschedule { display:grid; gap:8px; margin:8px 0; padding:9px; border:1px solid var(--fc-border); border-radius:12px; background:var(--fc-surface-soft); }
+.fc-todo-bulk-head,.fc-todo-bulk-actions { display:flex; align-items:center; justify-content:space-between; gap:7px; flex-wrap:wrap; }
+.fc-todo-bulk-list { display:grid; gap:5px; max-height:180px; overflow:auto; }
+.fc-todo-bulk-list label { display:flex; align-items:center; gap:7px; min-width:0; font-size:12px; }
+.fc-todo-bulk-list label span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fc-todo-bulk-fields { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.fc-todo-bulk-fields input { min-width:0; width:100%; }
+.fc-todo-bulk-reschedule [hidden] { display:none !important; }
+.fc-todo-group-overdue > .fc-todo-group-summary { flex-wrap:wrap; }
+.fc-todo-bulk-open { min-height:30px; padding:4px 9px; font-size:11px; }
+.fc-today-priority-card { border-radius:16px; }
+.fc-today-priority-summary { min-height:46px; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.fc-today-priority-tools { display:flex; align-items:center; justify-content:flex-end; gap:5px; margin-left:auto; }
+.fc-today-priority-summary .fc-card-collapse { margin-left:2px; }
+.fc-today-priority-card:not([open]) .fc-card-collapse::before { content:"+"; }
+.fc-today-priority-card[open] .fc-card-collapse::before { content:"−"; }
+.fc-today-priority-card .fc-card-collapse { font-size:0; }
+.fc-today-priority-card .fc-card-collapse::before { font-size:18px; }
+@media(max-width:480px){.fc-todo-bulk-fields{grid-template-columns:1fr 1fr}.fc-today-priority-summary{padding:9px 10px}.fc-today-priority-tools{gap:3px}.fc-priority-title-full{display:inline}.fc-priority-title-short{display:none}}
